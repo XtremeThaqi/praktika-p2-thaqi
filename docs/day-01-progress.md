@@ -18,7 +18,10 @@
 - The independent `praktika_p2` database was created and Laravel's three default migrations ran successfully. `php artisan migrate:status` reported all three as ran.
 - Laravel's test suite: 4 tests passed, 7 assertions. The new tests cover health JSON and JSON 404 handling.
 - Frontend lint and production build passed. npm reported zero vulnerabilities at installation time.
+- GitHub Actions run [42842341509](https://github.com/XtremeThaqi/praktika-p2-thaqi/actions/runs/42842341509) completed successfully; both backend and frontend jobs passed.
+
+An attempted parallel rerun hit the Windows paging-file limit. Running the checks sequentially resolved this environment issue; the final Laravel tests, Pint check, frontend lint, and frontend build all passed.
 
 ## Boundaries and next work
 
-Day 1 does not include authentication, restaurant entities, menu data, carts, orders, WebSockets, QR verification, or payments. Day 2 should begin with the ER diagram and business migrations, using UTC timestamps and integer cents as required by the specification. The health endpoint shows API availability only; database connectivity is verified separately through migrations. GitHub Actions results and the PR link should be checked after the branch is pushed.
+Day 1 does not include authentication, restaurant entities, menu data, carts, orders, WebSockets, QR verification, or payments. Day 2 should begin with the ER diagram and business migrations, using UTC timestamps and integer cents as required by the specification. The health endpoint shows API availability only; database connectivity is verified separately through migrations. [Pull Request #1](https://github.com/XtremeThaqi/praktika-p2-thaqi/pull/1) is open for review against `main` and has not been merged.
