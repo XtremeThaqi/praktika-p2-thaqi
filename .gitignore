@@ -10,6 +10,7 @@
 .local-composer/
 .local-composer-cache/
 .tmp-pdf/
+.tmp-browser/
 docs/*.pdf
 .DS_Store
 Thumbs.db
