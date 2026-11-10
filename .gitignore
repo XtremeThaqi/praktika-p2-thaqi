@@ -1,0 +1,15 @@
+**/node_modules/
+**/vendor/
+**/dist/
+**/coverage/
+**/*.sqlite
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+.local-composer/
+.local-composer-cache/
+.tmp-pdf/
+docs/*.pdf
+.DS_Store
+Thumbs.db
