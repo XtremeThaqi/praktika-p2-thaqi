@@ -8,7 +8,7 @@ erDiagram
     RESTAURANTS ||--o{ BRANCHES : operates
     USERS ||--o{ STAFF_MEMBERSHIPS : holds
     BRANCHES ||--o{ STAFF_MEMBERSHIPS : assigns
-    USERS ||--o{ RESTAURANTS : approves
+    USERS |o--o{ RESTAURANTS : approves
 
     BRANCHES ||--o{ MENU_CATEGORIES : organizes
     MENU_CATEGORIES ||--o{ PRODUCTS : contains
@@ -18,11 +18,11 @@ erDiagram
     PRODUCTS ||--o{ PRODUCT_OPTION_GROUPS : configures
     OPTION_GROUPS ||--o{ PRODUCT_OPTION_GROUPS : applies_to
     BRANCHES ||--o{ STATIONS : operates
-    STATIONS ||--o{ PRODUCTS : prepares
+    STATIONS |o--o{ PRODUCTS : prepares
 
     BRANCHES ||--o{ OPENING_HOURS : schedules
     BRANCHES ||--o{ PICKUP_SLOTS : allocates
-    PICKUP_SLOTS ||--o{ ORDERS : reserves
+    PICKUP_SLOTS |o--o{ ORDERS : reserves
 
     USERS ||--o{ ORDERS : places
     BRANCHES ||--o{ ORDERS : receives
@@ -39,17 +39,17 @@ erDiagram
     ORDERS ||--o{ READY_TIME_HISTORY : records
     USERS ||--o{ READY_TIME_HISTORY : changes
     USERS ||--o{ NOTIFICATIONS : receives
-    ORDERS ||--o{ NOTIFICATIONS : concerns
-    USERS ||--o{ AUDIT_LOGS : acts
-    BRANCHES ||--o{ AUDIT_LOGS : scopes
+    ORDERS |o--o{ NOTIFICATIONS : concerns
+    USERS |o--o{ AUDIT_LOGS : acts
+    BRANCHES |o--o{ AUDIT_LOGS : scopes
 
     ORDERS ||--|| PAYMENTS : settles
-    USERS ||--o{ PAYMENTS : records
+    USERS |o--o{ PAYMENTS : records
     ORDERS ||--|| PICKUP_TOKENS : secures
-    USERS ||--o{ PICKUP_TOKENS : verifies
+    USERS |o--o{ PICKUP_TOKENS : verifies
     USERS ||--o{ IDEMPOTENCY_KEYS : submits
     BRANCHES ||--o{ IDEMPOTENCY_KEYS : scopes
-    ORDERS ||--o{ IDEMPOTENCY_KEYS : resolves_to
+    ORDERS |o--o{ IDEMPOTENCY_KEYS : resolves_to
 
     USERS {
         bigint id PK

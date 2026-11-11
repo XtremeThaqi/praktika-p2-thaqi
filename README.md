@@ -1,12 +1,12 @@
 # Sofra — Restaurant Food Ordering Platform
 
-Sofra is a restaurant pickup ordering platform being built for Project 02 of the Shkolla Digjitale Lipjan professional internship. This repository contains a React frontend and a Laravel API. Day 1 establishes the foundation only: a responsive application shell, API health check, MySQL configuration, tests, and CI. Restaurant and order features are scheduled for later days.
+Sofra is a restaurant pickup ordering platform being built for Project 02 of the Shkolla Digjitale Lipjan professional internship. This repository contains a React frontend and a Laravel API. Day 1 established the application foundation. Day 2 adds the core restaurant/branch database schema, Eloquent relationships, a full ER design, integrity tests, and fictional seed data. Ordering and authentication features are scheduled for later days.
 
 ## Stack and structure
 
 - `backend/` — Laravel 12 API (PHP 8.2+)
 - `frontend/` — React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router
-- `docs/` — progress and setup notes
+- `docs/` — progress, setup notes, and [database design](docs/database/schema-design.md)
 - `.github/workflows/` — backend and frontend checks
 - MySQL/MariaDB — separate local database named `praktika_p2`
 
@@ -40,6 +40,7 @@ Set `DB_USERNAME` and `DB_PASSWORD` in `backend/.env` for your local MySQL accou
 
 ```powershell
 php artisan migrate
+php artisan migrate:status
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
@@ -53,6 +54,14 @@ npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
 Open `http://127.0.0.1:5173`. The page requests `GET http://127.0.0.1:8000/api/health` and displays its real connection state. The API health response reports API availability; it does not test MySQL connectivity. Use `php artisan migrate:status` to verify the local database connection.
+
+To add the optional **fictional foundation data**, stop the backend server or use another terminal in `backend/` and run:
+
+```powershell
+php artisan db:seed
+```
+
+This creates six business categories, three restaurants, four branches, five demo users, and four staff memberships. It is safe to rerun. Demo email addresses use `.invalid` and passwords are randomly generated, so these accounts cannot be used for login until the Day 3 authentication setup explicitly provisions credentials. No login endpoint exists yet.
 
 ## Environment and security
 
@@ -74,8 +83,10 @@ npm run build
 
 The health endpoint has an automated feature test. CI runs the Laravel test suite with in-memory SQLite and runs frontend lint and build. Local MySQL migration verification is separate from CI.
 
+The [ER diagram](docs/database/er-diagram.md) covers the planned platform, while [schema design](docs/database/schema-design.md) distinguishes the Day 2 tables from later migrations. New schema tests cover relationships, unique constraints, foreign keys, deletion restrictions, and repeatable seeding.
+
 ## Git workflow and status
 
-Work is developed on a `feat/day-XX-*` branch and reviewed through a Pull Request into `main`. Day 1 is on `feat/day-01-foundation`. Keep unrelated changes and secrets out of commits.
+Work is developed on a `feat/day-XX-*` branch and reviewed through a Pull Request into `main`. Day 2 is on `feat/day-02-database-architecture`. Keep unrelated changes and secrets out of commits.
 
-**Current status:** Day 1 foundation. No restaurant catalogue, authentication, ordering, kitchen, WebSocket, or payment functionality has been implemented. See [Day 1 report](docs/day-01-progress.md) for observed checks and remaining setup.
+**Current status:** Day 2 database architecture. Restaurant, branch, category, and staff membership tables/models are implemented; the remaining entities are design-only. No restaurant catalogue API, authentication, ordering, kitchen, WebSocket, or payment functionality has been implemented. See the [Day 1 report](docs/day-01-progress.md) and [Day 2 report](docs/day-02-progress.md) for observed checks.
