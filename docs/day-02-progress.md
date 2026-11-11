@@ -20,6 +20,7 @@ The remaining 19 product entities are `menu_categories`, `products`, `option_gro
 - MariaDB 10.4.32: the existing `praktika_p2` database contained only Day 1 framework tables and zero users before migration. All five new migrations ran as batch 2 without resetting existing tables; `migrate:status` reported all as ran.
 - Seeding the MariaDB database twice produced **6 categories, 3 restaurants, 4 branches, 5 users, and 4 memberships** with no duplicates. The demo pizzeria has two branches and its demo manager has two branch memberships.
 - MariaDB rejected a duplicate `(user_id, branch_id)` with error 1062 and an invalid staff user FK with error 1452. The membership count remained four. `information_schema` confirmed all new foreign keys use `RESTRICT` on deletion.
+- GitHub Actions [pull-request run 43019861774](https://github.com/XtremeThaqi/praktika-p2-thaqi/actions/runs/43019861774) completed successfully; both backend and frontend jobs passed.
 
 The XAMPP MariaDB process was stopped at the start of verification; it was started locally. No `migrate:fresh`, database reset, destructive migration, or change to Project 01 was used. Direct role/status value validation and authorization are for the Day 3 write endpoints; no such endpoints exist yet.
 
@@ -36,3 +37,5 @@ php vendor/bin/pint --test
 ```
 
 `php artisan db:seed` is optional and safe to rerun; do not use the random-password demo accounts for login. Day 3 should add registration/authentication, ensure public signup cannot set `is_platform_admin` or staff roles, validate allowed role/status values and transitions, and enforce active branch membership on every protected request. The database is ready for that work, while the rest of the ER design awaits later migrations.
+
+[Pull Request #2](https://github.com/XtremeThaqi/praktika-p2-thaqi/pull/2) targets `main` and remains open for review.
