@@ -26,7 +26,7 @@ export function AccountPage() {
     <p className="text-sm font-semibold text-orange-700">Your account</p>
     <h1 className="mt-2 text-4xl font-bold tracking-tight">Hello, {user?.name}</h1>
     <p className="mt-3 text-stone-600">{user?.email}</p>
-    {staff ? <section className="mt-12">
+    {staff ? <section id="branches" className="mt-12">
       <h2 className="text-2xl font-semibold">Your branches</h2>
       {status === 'loading' && <p role="status" className="mt-5 text-stone-600">Loading authorized branches…</p>}
       {status === 'error' && <p role="alert" className="mt-5 text-red-700">{error}</p>}

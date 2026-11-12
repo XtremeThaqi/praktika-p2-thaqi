@@ -23,7 +23,7 @@ export function SiteLayout() {
             Sofra
           </Link>
           <nav aria-label="Account" className="flex items-center gap-4 text-sm font-semibold">
-            {!loading && (user ? <><Link to="/account" className="text-stone-700 hover:text-orange-700">Account</Link><button type="button" onClick={handleSignOut} disabled={signingOut} className="rounded-xl bg-stone-900 px-4 py-2 text-white hover:bg-stone-700 disabled:opacity-60">{signingOut ? 'Signing out…' : 'Sign out'}</button></> : <><Link to="/login" className="text-stone-700 hover:text-orange-700">Sign in</Link><Link to="/register" className="rounded-xl bg-orange-600 px-4 py-2 text-white hover:bg-orange-700">Join Sofra</Link></>)}
+            {!loading && (user ? <>{(user.is_platform_admin || user.memberships.length > 0) && <Link to="/account#branches" className="hidden text-stone-700 hover:text-orange-700 sm:inline">Branches</Link>}<Link to="/account" className="text-stone-700 hover:text-orange-700">Account</Link><button type="button" onClick={handleSignOut} disabled={signingOut} className="rounded-xl bg-stone-900 px-4 py-2 text-white hover:bg-stone-700 disabled:opacity-60">{signingOut ? 'Signing out…' : 'Sign out'}</button></> : <><Link to="/login" className="text-stone-700 hover:text-orange-700">Sign in</Link><Link to="/register" className="rounded-xl bg-orange-600 px-4 py-2 text-white hover:bg-orange-700">Join Sofra</Link></>)}
           </nav>
         </div>
         {signOutError && <p role="alert" className="mx-auto max-w-6xl px-6 pb-3 text-sm text-red-700">{signOutError}</p>}

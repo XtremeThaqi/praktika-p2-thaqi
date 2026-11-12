@@ -15,7 +15,7 @@
 - Existing `praktika_p2` MariaDB 10.4.32 data was preserved. The audit migration ran as batch 3; after migration it still had 5 users, 3 restaurants, 4 branches, 4 memberships, and 0 audit rows. No development database reset was used.
 - SQLite suite: **34 passed, 187 assertions**.
 - Isolated MariaDB suite on `praktika_p2_test`: **34 passed, 187 assertions**. The base test class restricts MySQL tests to that database name.
-- Laravel Pint: passed. Frontend Oxlint: passed with no warnings. TypeScript/Vite production build: passed. GitHub Actions: pending push.
+- Laravel Pint: passed. Frontend Oxlint: passed with no warnings. TypeScript/Vite production build: passed. GitHub Actions [run 43258074180](https://github.com/XtremeThaqi/praktika-p2-thaqi/actions/runs/43258074180): SQLite backend, MariaDB backend, and frontend jobs all passed. The PR checks report the current head's run.
 - Browser at `http://127.0.0.1:5173`: a newly registered customer reached the account page, remained signed in after reload, signed out to login, and signed back in. The browser used the real Laravel backend and local MariaDB. A separate automated test confirmed that missing CSRF tokens produce 419 and a matching token allows registration.
 
 The headless Chromium script exited without diagnostics in this Windows environment. The in-app browser completed the interactive flow. A build during parallel PHP/Node checks hit Windows virtual memory pressure; the sequential final build completed successfully.
@@ -23,3 +23,5 @@ The headless Chromium script exited without diagnostics in this Windows environm
 ## Scope and next day
 
 No restaurant CRUD, menu, cart, order, kitchen, WebSocket, tracking, or payment functionality was added. Day 4 can build on the authenticated branch-scoped API and existing database design. Every new branch operation must continue checking its branch on the backend.
+
+[Pull Request #3](https://github.com/XtremeThaqi/praktika-p2-thaqi/pull/3) targets `main` and remains open for review.
