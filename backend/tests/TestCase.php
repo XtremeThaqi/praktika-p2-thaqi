@@ -3,15 +3,25 @@
 namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Tests\Support\TestDatabaseSafety;
 
 abstract class TestCase extends BaseTestCase
 {
-    protected function setUp(): void
+    public function createApplication()
     {
-        parent::setUp();
+        $app = parent::createApplication();
 
-        if (config('database.default') === 'mysql' && config('database.connections.mysql.database') !== 'praktika_p2_test') {
-            throw new \RuntimeException('MariaDB tests may run only against praktika_p2_test.');
-        }
+        // Laravel calls this before setUpTraits(), which can run migrate:fresh.
+        TestDatabaseSafety::assertSafe($app['config']->get('database'));
+
+        return $app;
+    }
+
+    protected function setUpTraits()
+    {
+        // Recheck after application-created callbacks, before any database trait runs.
+        TestDatabaseSafety::assertSafe($this->app['config']->get('database'));
+
+        return parent::setUpTraits();
     }
 }

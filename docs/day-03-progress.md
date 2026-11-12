@@ -13,8 +13,8 @@
 ## Verification performed
 
 - Existing `praktika_p2` MariaDB 10.4.32 data was preserved. The audit migration ran as batch 3; after migration it still had 5 users, 3 restaurants, 4 branches, 4 memberships, and 0 audit rows. No development database reset was used.
-- SQLite suite: **34 passed, 187 assertions**.
-- Isolated MariaDB suite on `praktika_p2_test`: **34 passed, 187 assertions**. The base test class restricts MySQL tests to that database name.
+- SQLite suite: **37 passed, 203 assertions** after the database safety correction.
+- Isolated MariaDB suite on `praktika_p2_test`: **37 passed, 203 assertions** after the database safety correction. The base test class validates the connection before any database test trait runs.
 - Laravel Pint: passed. Frontend Oxlint: passed with no warnings. TypeScript/Vite production build: passed. GitHub Actions [run 43258074180](https://github.com/XtremeThaqi/praktika-p2-thaqi/actions/runs/43258074180): SQLite backend, MariaDB backend, and frontend jobs all passed. The PR checks report the current head's run.
 - Browser at `http://127.0.0.1:5173`: a newly registered customer reached the account page, remained signed in after reload, signed out to login, and signed back in. The browser used the real Laravel backend and local MariaDB. A separate automated test confirmed that missing CSRF tokens produce 419 and a matching token allows registration.
 
