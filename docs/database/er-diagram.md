@@ -1,6 +1,6 @@
 # Sofra relational model
 
-This is the complete product-level ER design. **Only `users`, `business_categories`, `restaurants`, `branches`, and `staff_memberships` are implemented on Day 2.** Laravel's existing framework tables remain in the database but are omitted from this product diagram. Future entities are design commitments to refine before their migrations are written.
+This is the complete product-level ER design. **Day 2 implemented `users`, `business_categories`, `restaurants`, `branches`, and `staff_memberships`; Day 3 implemented `audit_logs`.** Laravel's existing framework tables remain in the database but are omitted from this product diagram. Future entities are design commitments to refine before their migrations are written.
 
 ```mermaid
 erDiagram
