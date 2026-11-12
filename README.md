@@ -1,6 +1,6 @@
 # Sofra — Restaurant Food Ordering Platform
 
-Sofra is a restaurant pickup ordering platform being built for Project 02 of the Shkolla Digjitale Lipjan professional internship. This repository contains a React frontend and a Laravel API. Day 1 established the application foundation. Day 2 adds the core restaurant/branch database schema, Eloquent relationships, a full ER design, integrity tests, and fictional seed data. Ordering and authentication features are scheduled for later days.
+Sofra is a restaurant pickup ordering platform being built for Project 02 of the Shkolla Digjitale Lipjan professional internship. Day 1 established the React/Laravel foundation, Day 2 added restaurant and branch data, and Day 3 adds real customer authentication and branch-scoped staff authorization. Ordering features belong to later days.
 
 ## Stack and structure
 
@@ -36,7 +36,7 @@ Copy-Item .env.example .env
 php artisan key:generate
 ```
 
-Set `DB_USERNAME` and `DB_PASSWORD` in `backend/.env` for your local MySQL account. The example assumes the common XAMPP development account (`root` with an empty password); use your own local credentials if different. Keep `DB_DATABASE=praktika_p2`. Then run:
+Set `DB_USERNAME` and `DB_PASSWORD` in `backend/.env` for your local MySQL account. The example assumes the common XAMPP development account (`root` with an empty password); use your own local credentials if different. Keep `DB_DATABASE=praktika_p2`, `SANCTUM_STATEFUL_DOMAINS=127.0.0.1:5173,localhost:5173`, and `FRONTEND_ORIGINS=http://127.0.0.1:5173,http://localhost:5173`. Then run:
 
 ```powershell
 php artisan migrate
@@ -53,7 +53,7 @@ Copy-Item .env.example .env
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Open `http://127.0.0.1:5173`. The page requests `GET http://127.0.0.1:8000/api/health` and displays its real connection state. The API health response reports API availability; it does not test MySQL connectivity. Use `php artisan migrate:status` to verify the local database connection.
+Open `http://127.0.0.1:5173`. Register or sign in through the React UI. Use the same `127.0.0.1` hostname on both ports. The home page requests the health API; this only reports API availability. Use `php artisan migrate:status` for database connectivity.
 
 To add the optional **fictional foundation data**, stop the backend server or use another terminal in `backend/` and run:
 
@@ -61,11 +61,11 @@ To add the optional **fictional foundation data**, stop the backend server or us
 php artisan db:seed
 ```
 
-This creates six business categories, three restaurants, four branches, five demo users, and four staff memberships. It is safe to rerun. Demo email addresses use `.invalid` and passwords are randomly generated, so these accounts cannot be used for login until the Day 3 authentication setup explicitly provisions credentials. No login endpoint exists yet.
+This creates six business categories, three restaurants, four branches, five demo users, and four staff memberships. It is safe to rerun. Demo email addresses use `.invalid`; their passwords are random. To explicitly set a local password for all five fictional accounts, run `php artisan sofra:demo-passwords` and enter it at the hidden prompt. This command is local-only and requires confirmation; it never runs during seeding. To create the first administrator, run `php artisan sofra:admin-create`. An existing account can only be promoted with the explicit `--promote-existing` option and confirmation. Do not use a real password for demo accounts.
 
 ## Environment and security
 
-`backend/.env.example` defines the application URL, MySQL connection, and `FRONTEND_ORIGINS` (a comma-separated list of permitted browser origins). `frontend/.env.example` defines `VITE_API_BASE_URL`. Use matching hostnames and ports when changing either side. Only variables prefixed `VITE_` are exposed to browser code; never put secrets there. Both `.env` files are excluded from Git. Set `APP_ENV=production` and `APP_DEBUG=false` in production. The API sends JSON errors for `/api/*` requests.
+`backend/.env.example` defines MySQL, `FRONTEND_ORIGINS`, `SANCTUM_STATEFUL_DOMAINS`, and session settings. `frontend/.env.example` defines `VITE_API_BASE_URL`. The browser uses credentialed session cookies and Sanctum's CSRF cookie; no bearer token is stored in browser storage. Both `.env` files are excluded from Git. For HTTPS production, set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://...`, the exact HTTPS frontend origin/stateful domain, and `SESSION_SECURE_COOKIE=true`. Set cookie domain only when the deployed hostnames need it. See [authentication and authorization](docs/authentication.md) for API contracts and roles.
 
 ## Verification
 
@@ -73,6 +73,7 @@ This creates six business categories, three restaurants, four branches, five dem
 cd backend
 php artisan test
 php artisan migrate:status
+php vendor/bin/pint --test
 ```
 
 ```powershell
@@ -81,12 +82,12 @@ npm run lint
 npm run build
 ```
 
-The health endpoint has an automated feature test. CI runs the Laravel test suite with in-memory SQLite and runs frontend lint and build. Local MySQL migration verification is separate from CI.
+CI runs the Laravel suite with SQLite and MariaDB 10.4 plus frontend lint/build. For an isolated **local test database**, create `praktika_p2_test` and run `php vendor/bin/phpunit -c phpunit.mariadb.xml` from `backend/`. Before Laravel's database test traits run, the test guard allows only in-memory SQLite or local `praktika_p2_test`; database URLs and read/write connection overrides are rejected. Never run `migrate:fresh` on `praktika_p2`.
 
 The [ER diagram](docs/database/er-diagram.md) covers the planned platform, while [schema design](docs/database/schema-design.md) distinguishes the Day 2 tables from later migrations. New schema tests cover relationships, unique constraints, foreign keys, deletion restrictions, and repeatable seeding.
 
 ## Git workflow and status
 
-Work is developed on a `feat/day-XX-*` branch and reviewed through a Pull Request into `main`. Day 2 is on `feat/day-02-database-architecture`. Keep unrelated changes and secrets out of commits.
+Work is developed on a `feat/day-XX-*` branch and reviewed through a Pull Request into `main`. Day 3 uses `feat/day-03-authentication-authorization`. Keep unrelated changes and secrets out of commits.
 
-**Current status:** Day 2 database architecture. Restaurant, branch, category, and staff membership tables/models are implemented; the remaining entities are design-only. No restaurant catalogue API, authentication, ordering, kitchen, WebSocket, or payment functionality has been implemented. See the [Day 1 report](docs/day-01-progress.md) and [Day 2 report](docs/day-02-progress.md) for observed checks.
+**Current status:** Day 3 authentication and branch authorization. Customer registration/login/logout, safe profiles, staff branch context, manager/admin membership changes, audit records, and a minimal React account UI are implemented. There is no restaurant catalogue API, ordering, kitchen workflow, WebSocket tracking, or payment functionality yet. See the [Day 1](docs/day-01-progress.md), [Day 2](docs/day-02-progress.md), and [Day 3](docs/day-03-progress.md) reports.

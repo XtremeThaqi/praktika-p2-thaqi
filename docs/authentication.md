@@ -1,0 +1,46 @@
+# Authentication and branch authorization
+
+## Session architecture
+
+Sofra's first-party React app uses Laravel Sanctum's stateful API middleware with Laravel's `web` session guard. The browser calls `GET /sanctum/csrf-cookie`, then sends the readable `XSRF-TOKEN` cookie value in `X-XSRF-TOKEN` on writes. All frontend API calls use `credentials: include`. Laravel's session cookie is HttpOnly; the frontend stores no authentication token in localStorage or sessionStorage. The frontend and API use `127.0.0.1` on ports 5173 and 8000, respectively. Cookie and CORS origins must match the deployed hosts exactly.
+
+The API returns JSON for `/api/*`. Validation failures are 422, unauthenticated access 401, customer access to the staff branch list 403, and unauthorized branch IDs 404 to avoid disclosing branch existence. Login failures use one generic 401 message. Login is limited to five attempts per minute per normalized email and IP; registration to ten attempts per hour per IP. Laravel regenerates the session on successful login/registration and invalidates it on logout. A 401 from a protected frontend request clears the local profile state.
+
+## API contract
+
+| Method and path | Access | Request | Response |
+| --- | --- | --- | --- |
+| `POST /api/auth/register` | Visitor with stateful session and CSRF | `name`, `email`, `password`, `password_confirmation` | 201, safe profile |
+| `POST /api/auth/login` | Visitor with stateful session and CSRF | `email`, `password` | 200, safe profile |
+| `POST /api/auth/logout` | Authenticated with CSRF | None | 204 |
+| `GET /api/auth/me` | Authenticated | None | 200, safe profile |
+| `GET /api/staff/branches` | Active staff or administrator | None | Authorized branch list with role |
+| `GET /api/staff/branches/{branch}/context` | Active membership in branch or administrator | None | Minimal branch identity and current role |
+| `GET /api/staff/branches/{branch}/memberships` | Branch manager or administrator | None | Branch membership list |
+| `POST /api/staff/branches/{branch}/memberships` | Branch manager or administrator | `user_id`, `role` | 201, assignment; reactivates an existing row |
+| `PATCH /api/staff/branches/{branch}/memberships/{membership}` | Branch manager or administrator | `role` and/or `is_active` | 200, updated membership |
+
+Public registration rejects **any** unexpected field, including `is_platform_admin`, `role`, `branch_id`, or `staff_memberships`; nothing is partially created. Email is trimmed and lowercased for both registration and login. Passwords must be at least 12 characters and are hashed by Laravel's `hashed` model cast. The safe profile contains ID, name, email, administrator flag, and active staff memberships with branch and restaurant names. Password hashes, tokens, and unrelated users are absent.
+
+## Roles and permissions
+
+- Visitor: no user row or protected API access.
+- Customer: registered account with no active staff membership; can access own profile only.
+- Manager: active `manager` membership in a specific branch; can view its context and memberships, assign kitchen/pickup staff, change those roles, or deactivate/reactivate those memberships. Cannot edit their own membership, another manager, an administrator, another branch, or grant a manager/admin role.
+- Kitchen: active `kitchen` membership; can view only that branch's minimal staff context.
+- Pickup: active `pickup` membership; same limited context permission for that branch.
+- Platform administrator: `users.is_platform_admin=true`; can view all branches and provision/change manager memberships. There is no public administrator creation API.
+
+A user can have different roles in different branches. Inactive memberships grant nothing. `BranchPolicy` checks the branch from route model binding; `BranchAccess` scopes lists and profile context. Staff writes recheck the actor and target inside a transaction with row locks, preserve the unique `(user_id, branch_id)` row, and write an audit entry in the same transaction. Audit snapshots contain only user ID, role, and active state. CLI administrator provisioning writes an audit entry with a null actor. No API endpoint deletes audit records.
+
+## Local setup and trusted provisioning
+
+Use the environment examples from the repository. Set `FRONTEND_ORIGINS=http://127.0.0.1:5173` and `SANCTUM_STATEFUL_DOMAINS=127.0.0.1:5173`; the examples also include `localhost` for switching both hosts together. Keep `SESSION_DRIVER=file` and `SESSION_COOKIE=sofra_session` for the local setup. After configuring `backend/.env`, run `php artisan migrate` against the existing `praktika_p2` database, then start Laravel and Vite as in the README.
+
+From `backend/`, run `php artisan sofra:admin-create` to create the first administrator. The command prompts for email/name and hides password input. Existing accounts are refused unless `--promote-existing` is passed and confirmed; promotion preserves their current password. Run `php artisan db:seed` for fictional Day 2 accounts, then `php artisan sofra:demo-passwords` to deliberately set a local-only password for all five demo accounts. The reset requires confirmation, never runs automatically, and does not affect roles. Do not reuse production passwords. There is no hardcoded credential in seed data or commands.
+
+For production HTTPS, use exact HTTPS frontend/backend origins, set `APP_DEBUG=false`, `APP_ENV=production`, `SESSION_SECURE_COOKIE=true`, and configure `SESSION_DOMAIN` only if needed for the chosen hostnames. Deploy the backend and frontend so cookies can be shared safely under the browser's site rules; test CORS and CSRF after deployment. Use HTTPS throughout.
+
+## Verification
+
+`php artisan test` runs the SQLite security suite. `php vendor/bin/phpunit -c phpunit.mariadb.xml` runs it against **only** the separate `praktika_p2_test` database. The test guard runs during application creation and immediately before database test traits. It allows in-memory SQLite or a local MySQL/MariaDB connection named `praktika_p2_test`; it rejects `DB_URL`, split read/write settings, remote hosts, and other database names before migrations or refreshes can run. The test database can be reset by `RefreshDatabase`; never point it at `praktika_p2`. Tests cover the guard's failure path, CSRF, direct ID manipulation, cross-branch access, no mutations on denied writes, rate limiting, safe profiles, administrator CLI provisioning, and audit records. CI has separate SQLite and MariaDB 10.4 jobs.

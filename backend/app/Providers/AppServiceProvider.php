@@ -2,7 +2,14 @@
 
 namespace App\Providers;
 
+use App\Models\Branch;
+use App\Policies\BranchPolicy;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -19,6 +26,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Gate::policy(Branch::class, BranchPolicy::class);
+
+        RateLimiter::for('auth-login', function (Request $request) {
+            $email = $request->input('email');
+            $key = is_string($email) ? Str::lower(trim($email)) : '';
+
+            return Limit::perMinute(5)->by($key.'|'.$request->ip());
+        });
+
+        RateLimiter::for('auth-register', fn (Request $request) => Limit::perHour(10)->by($request->ip()));
     }
 }

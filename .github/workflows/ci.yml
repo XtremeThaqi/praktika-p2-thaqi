@@ -26,6 +26,44 @@ jobs:
       - run: cp .env.example .env && php artisan key:generate
       - run: php artisan test
 
+  backend-mariadb:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.4
+        env:
+          MARIADB_DATABASE: praktika_p2_test
+          MARIADB_USER: sofra_test
+          MARIADB_PASSWORD: sofra_test_password
+          MARIADB_ROOT_PASSWORD: local_ci_only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u sofra_test -psofra_test_password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: praktika_p2_test
+      DB_USERNAME: sofra_test
+      DB_PASSWORD: sofra_test_password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_mysql
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: cp .env.example .env && php artisan key:generate
+      - run: php vendor/bin/phpunit -c phpunit.mariadb.xml
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

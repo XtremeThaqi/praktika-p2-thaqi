@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getHealth } from '../lib/api'
+import { Link } from 'react-router-dom'
 
 type ConnectionState = 'loading' | 'connected' | 'error'
 
@@ -32,10 +33,11 @@ export function HomePage() {
             <h1 className="max-w-2xl text-5xl font-bold leading-[1.08] tracking-tight text-stone-900 sm:text-6xl">Good food, ready when you are.</h1>
             <p className="mt-7 max-w-xl text-lg leading-8 text-stone-700">Sofra is being built to bring local restaurant menus, pickup orders, and preparation updates together in one simple place.</p>
             <p className="mt-8 text-sm font-medium text-stone-600">Restaurant discovery and ordering are coming in later development days.</p>
+            <Link to="/register" className="mt-7 inline-block rounded-xl bg-orange-600 px-6 py-3 font-semibold text-white hover:bg-orange-700">Create an account</Link>
           </div>
           <div className="relative rounded-[2rem] border border-orange-200 bg-white p-8 shadow-[0_25px_60px_-30px_rgba(124,45,18,0.35)]">
             <div className="mb-8 flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-100 text-3xl" aria-hidden="true">✳</div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-orange-700">Day 1 · Platform status</p>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-orange-700">Platform status</p>
             <h2 className="mt-3 text-2xl font-semibold tracking-tight">The foundation is taking shape.</h2>
             <p className="mt-3 leading-7 text-stone-600">This preview checks the connection between the React app and Laravel API.</p>
             <div className="mt-8 rounded-2xl border border-stone-200 bg-stone-50 p-5" role="status" aria-live="polite">
