@@ -30,8 +30,9 @@ Migration rollback would remove the new pickup columns and drop `opening_hours`,
 | 390px browser | Restaurant list and branch profile/pickup/opening-hours screen rendered with single-column layout and readable controls |
 | Browser interaction limit | Browser confirmation dialog interrupted the automation, so browser approval and keyboard flows were not verified |
 | Superdesign | CLI was available and authenticated; automatic approval review rejected uploading private source context to its external service. Local design system implemented instead |
+| Pull request CI | [Run 18](https://github.com/XtremeThaqi/praktika-p2-thaqi/actions/runs/43478331254) passed all three jobs: SQLite backend, MariaDB 10.4 backend, frontend |
 
-The CI result will be updated after the PR run.
+PR [#4](https://github.com/XtremeThaqi/praktika-p2-thaqi/pull/4) remains open and unmerged for review.
 
 ## Deferred
 
