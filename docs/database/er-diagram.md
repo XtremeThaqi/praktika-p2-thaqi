@@ -1,6 +1,6 @@
 # Sofra relational model
 
-This is the complete product-level ER design. **Day 2 implemented `users`, `business_categories`, `restaurants`, `branches`, and `staff_memberships`; Day 3 implemented `audit_logs`.** Laravel's existing framework tables remain in the database but are omitted from this product diagram. Future entities are design commitments to refine before their migrations are written.
+This is the complete product-level ER design. **Day 2 implemented `users`, `business_categories`, `restaurants`, `branches`, and `staff_memberships`; Day 3 implemented `audit_logs`; Day 4 implemented `opening_hours` and branch pickup configuration.** Laravel's existing framework tables remain in the database but are omitted from this product diagram. Future entities are design commitments to refine before their migrations are written.
 
 ```mermaid
 erDiagram
@@ -79,6 +79,10 @@ erDiagram
         string city
         string status
         string timezone
+        boolean pickup_enabled
+        integer max_pickup_orders_per_slot
+        integer slot_interval_minutes
+        integer advance_booking_days
     }
     STAFF_MEMBERSHIPS {
         bigint id PK
@@ -132,6 +136,7 @@ erDiagram
         integer weekday
         time opens_at
         time closes_at
+        boolean closes_next_day
     }
     PICKUP_SLOTS {
         bigint id PK

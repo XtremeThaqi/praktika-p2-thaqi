@@ -1,0 +1,38 @@
+# Day 4 progress — Restaurant and branch management
+
+**Date:** November 13, 2026. **Branch:** `feat/day-04-restaurant-management`. The changes remain for PR review; no merge or ordering feature is included.
+
+## Implemented
+
+- Platform administrator API for real database categories, paginated restaurant search/filter/detail/create/profile updates, and explicit pending approval/rejection, approved suspension, and previously approved reactivation. Reason is required for rejection and suspension. Initial approval actor/time remain intact on reactivation.
+- Administrator branch list/create/suspend/reactivate, plus branch-scoped profile reads/writes for active managers and administrators. Managers of one branch gain no restaurant-level or other-branch authority.
+- Weekly `opening_hours` model, relationship, additive table, full replacement endpoint, multiple intervals, closed days, explicit overnight flag, week-boundary overlap rejection, and branch-local timezone representation.
+- Additive branch columns for pickup enabled, maximum orders per slot, slot interval, and booking window. Existing preparation minutes are configured through the same settings endpoint. There is no slot allocation yet. The reusable `acceptsNewPickupOrders()` gate checks restaurant approval, branch activity, and pickup enabled.
+- Audit events for restaurant and branch changes, lifecycle actions, opening hours, and pickup settings. Writes and their audit row share one transaction; rejected/invalid requests leave no misleading event.
+- Real React administrator and branch screens, shared management controls, loading/empty/error/success states, confirmation or required reasons for lifecycle actions, and responsive layouts. Customer browsing and ordering remain deferred.
+
+## Database safety
+
+The Day 3 pre-migration test guard was not changed. Both migrations are additive and MariaDB 10.4 compatible. The existing `praktika_p2` database was migrated with `php artisan migrate --force`, never `migrate:fresh`. Counts before and after remained 3 restaurants, 4 branches, 4 memberships, and 0 audit rows; the new opening-hours table had 0 rows. The separate `praktika_p2_test` database was used for automated and browser fixtures.
+
+Migration rollback would remove the new pickup columns and drop `opening_hours`, losing Day 4 configuration and schedules. It was reviewed but intentionally not executed against the development database.
+
+## Verification
+
+| Check | Result |
+| --- | --- |
+| SQLite Laravel suite | 45 tests, 294 assertions passed |
+| Isolated MariaDB suite | 45 tests, 294 assertions passed |
+| Laravel Pint | `php vendor/bin/pint --test` passed |
+| Frontend lint | Passed without warnings after adjusting effect scheduling |
+| TypeScript + production build | `npm run build` passed |
+| Desktop browser | Administrator signed in on isolated test database, saw seeded restaurant list, created a new pending restaurant and saw success feedback |
+| 390px browser | Restaurant list and branch profile/pickup/opening-hours screen rendered with single-column layout and readable controls |
+| Browser interaction limit | Browser confirmation dialog interrupted the automation, so browser approval and keyboard flows were not verified |
+| Superdesign | CLI was available and authenticated; automatic approval review rejected uploading private source context to its external service. Local design system implemented instead |
+
+The CI result will be updated after the PR run.
+
+## Deferred
+
+Menu CRUD, public restaurant discovery, orders, slot reservations and atomic capacity allocation, kitchen flow, live tracking, QR pickup, payments, and analytics remain scheduled for later days. Day 10 must turn branch-local opening rules into UTC slots, handle nonexistent/repeated daylight-saving wall times as documented in the API contract, and reserve slot capacity atomically.

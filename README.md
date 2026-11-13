@@ -1,6 +1,6 @@
 # Sofra — Restaurant Food Ordering Platform
 
-Sofra is a restaurant pickup ordering platform being built for Project 02 of the Shkolla Digjitale Lipjan professional internship. Day 1 established the React/Laravel foundation, Day 2 added restaurant and branch data, and Day 3 adds real customer authentication and branch-scoped staff authorization. Ordering features belong to later days.
+Sofra is a restaurant pickup ordering platform being built for Project 02 of the Shkolla Digjitale Lipjan professional internship. Days 1–3 established the application, data model, and authentication. Day 4 adds restaurant administration and authorized branch management. Ordering features belong to later days.
 
 ## Stack and structure
 
@@ -55,6 +55,8 @@ npm run dev -- --host 127.0.0.1 --port 5173
 
 Open `http://127.0.0.1:5173`. Register or sign in through the React UI. Use the same `127.0.0.1` hostname on both ports. The home page requests the health API; this only reports API availability. Use `php artisan migrate:status` for database connectivity.
 
+An administrator created through `php artisan sofra:admin-create` can open `/admin/restaurants` to create and review restaurants, approve or suspend them, and add branches. A user with an active manager membership can open an assigned branch from `/account` to update its profile, opening hours, and pickup settings. See the [management API contract](docs/api/restaurant-management.md) and [design system](docs/design-system.md).
+
 To add the optional **fictional foundation data**, stop the backend server or use another terminal in `backend/` and run:
 
 ```powershell
@@ -88,6 +90,6 @@ The [ER diagram](docs/database/er-diagram.md) covers the planned platform, while
 
 ## Git workflow and status
 
-Work is developed on a `feat/day-XX-*` branch and reviewed through a Pull Request into `main`. Day 3 uses `feat/day-03-authentication-authorization`. Keep unrelated changes and secrets out of commits.
+Work is developed on a `feat/day-XX-*` branch and reviewed through a Pull Request into `main`. Day 4 uses `feat/day-04-restaurant-management`. Keep unrelated changes and secrets out of commits.
 
-**Current status:** Day 3 authentication and branch authorization. Customer registration/login/logout, safe profiles, staff branch context, manager/admin membership changes, audit records, and a minimal React account UI are implemented. There is no restaurant catalogue API, ordering, kitchen workflow, WebSocket tracking, or payment functionality yet. See the [Day 1](docs/day-01-progress.md), [Day 2](docs/day-02-progress.md), and [Day 3](docs/day-03-progress.md) reports.
+**Current status:** Day 4 management. Restaurant lifecycle, branch profiles, weekly opening hours, pickup capacity configuration, and protected React management screens are implemented. There is no public restaurant discovery API, menu management, ordering, kitchen workflow, WebSocket tracking, or payment functionality yet. See the [Day 1](docs/day-01-progress.md), [Day 2](docs/day-02-progress.md), [Day 3](docs/day-03-progress.md), and [Day 4](docs/day-04-progress.md) reports.
