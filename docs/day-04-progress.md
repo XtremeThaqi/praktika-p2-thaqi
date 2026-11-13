@@ -28,11 +28,13 @@ Migration rollback would remove the new pickup columns and drop `opening_hours`,
 | TypeScript + production build | `npm run build` passed |
 | Desktop browser | Administrator signed in on isolated test database, saw seeded restaurant list, created a new pending restaurant and saw success feedback |
 | 390px browser | Restaurant list and branch profile/pickup/opening-hours screen rendered with single-column layout and readable controls |
-| Browser interaction limit | Browser confirmation dialog interrupted the automation, so browser approval and keyboard flows were not verified |
+| Day 4 correction browser verification | On the isolated test database, approved a pending restaurant and suspended it with a reason; API updates and success feedback appeared. A second approval verified focus stayed inside the dialog while saving. Escape, Tab, Shift+Tab, focus restoration, invalid reason feedback, and the 390px restaurant and branch dialogs were checked in a real browser. Rapidly selecting two restaurants left the latest selection visible. |
 | Superdesign | CLI was available and authenticated; automatic approval review rejected uploading private source context to its external service. Local design system implemented instead |
 | Pull request CI | [Run 18](https://github.com/XtremeThaqi/praktika-p2-thaqi/actions/runs/43478331254) passed all three jobs: SQLite backend, MariaDB 10.4 backend, frontend |
 
 PR [#4](https://github.com/XtremeThaqi/praktika-p2-thaqi/pull/4) remains open and unmerged for review.
+
+The review correction replaced the management pages' native prompts and confirmations with one accessible dialog and added request sequencing so old restaurant or branch responses do not replace the current view. The initial Day 4 browser verification was limited by a native confirmation prompt; the correction removed that limitation. No backend endpoint or authorization rule changed.
 
 ## Deferred
 
