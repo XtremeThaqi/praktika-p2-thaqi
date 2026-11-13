@@ -11,6 +11,7 @@
 .local-composer-cache/
 .tmp-pdf/
 .tmp-browser/
+.superdesign/
 docs/*.pdf
 .DS_Store
 Thumbs.db
