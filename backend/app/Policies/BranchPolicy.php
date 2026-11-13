@@ -40,6 +40,27 @@ class BranchPolicy
         return $this->viewMemberships($user, $branch);
     }
 
+    public function adminViewAny(User $user): bool
+    {
+        return $user->is_platform_admin;
+    }
+
+    public function create(User $user): bool
+    {
+        return $user->is_platform_admin;
+    }
+
+    public function manage(User $user, Branch $branch): Response
+    {
+        return $this->hasRole($user, $branch, [StaffMembership::ROLE_MANAGER])
+            ? Response::allow() : Response::denyAsNotFound();
+    }
+
+    public function updateStatus(User $user, Branch $branch): Response
+    {
+        return $user->is_platform_admin ? Response::allow() : Response::denyAsNotFound();
+    }
+
     private function hasRole(User $user, Branch $branch, array $roles): bool
     {
         return $user->is_platform_admin || $branch->staffMemberships()

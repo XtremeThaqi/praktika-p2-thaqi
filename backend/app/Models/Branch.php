@@ -18,6 +18,10 @@ class Branch extends Model
         'status' => self::STATUS_ACTIVE,
         'timezone' => 'Europe/Pristina',
         'default_prep_minutes' => 20,
+        'max_pickup_orders_per_slot' => 8,
+        'slot_interval_minutes' => 15,
+        'advance_booking_days' => 7,
+        'pickup_enabled' => true,
     ];
 
     public const STATUS_ACTIVE = 'active';
@@ -39,7 +43,24 @@ class Branch extends Model
         'pickup_instructions',
         'timezone',
         'default_prep_minutes',
+        'max_pickup_orders_per_slot',
+        'slot_interval_minutes',
+        'advance_booking_days',
+        'pickup_enabled',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'latitude' => 'decimal:7',
+            'longitude' => 'decimal:7',
+            'pickup_enabled' => 'boolean',
+            'default_prep_minutes' => 'integer',
+            'max_pickup_orders_per_slot' => 'integer',
+            'slot_interval_minutes' => 'integer',
+            'advance_booking_days' => 'integer',
+        ];
+    }
 
     public function restaurant(): BelongsTo
     {
@@ -49,6 +70,19 @@ class Branch extends Model
     public function staffMemberships(): HasMany
     {
         return $this->hasMany(StaffMembership::class);
+    }
+
+    public function openingHours(): HasMany
+    {
+        return $this->hasMany(OpeningHour::class);
+    }
+
+    // The later slot allocator must also check hours and remaining slot capacity.
+    public function acceptsNewPickupOrders(): bool
+    {
+        return $this->status === self::STATUS_ACTIVE
+            && $this->pickup_enabled
+            && $this->restaurant->status === Restaurant::STATUS_APPROVED;
     }
 
     public function staffMembers(): BelongsToMany

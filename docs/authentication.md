@@ -41,6 +41,10 @@ From `backend/`, run `php artisan sofra:admin-create` to create the first admini
 
 For production HTTPS, use exact HTTPS frontend/backend origins, set `APP_DEBUG=false`, `APP_ENV=production`, `SESSION_SECURE_COOKIE=true`, and configure `SESSION_DOMAIN` only if needed for the chosen hostnames. Deploy the backend and frontend so cookies can be shared safely under the browser's site rules; test CORS and CSRF after deployment. Use HTTPS throughout.
 
+## Day 4 management permissions
+
+Platform administrators alone create restaurants, edit their profiles, approve/reject/suspend/reactivate them, create branches, and change branch status. An active branch manager may edit only their assigned branch's profile, opening hours, and pickup settings. A manager of one branch has no restaurant-wide authority. Kitchen and pickup staff keep their Day 3 context permissions but cannot edit management settings. Inactive memberships grant no access. Resource authorization is checked server-side and manager writes recheck membership inside the database transaction; a supplied ID never proves permission. Management endpoints and lifecycle rules are documented in [restaurant-management.md](api/restaurant-management.md).
+
 ## Verification
 
 `php artisan test` runs the SQLite security suite. `php vendor/bin/phpunit -c phpunit.mariadb.xml` runs it against **only** the separate `praktika_p2_test` database. The test guard runs during application creation and immediately before database test traits. It allows in-memory SQLite or a local MySQL/MariaDB connection named `praktika_p2_test`; it rejects `DB_URL`, split read/write settings, remote hosts, and other database names before migrations or refreshes can run. The test database can be reset by `RefreshDatabase`; never point it at `praktika_p2`. Tests cover the guard's failure path, CSRF, direct ID manipulation, cross-branch access, no mutations on denied writes, rate limiting, safe profiles, administrator CLI provisioning, and audit records. CI has separate SQLite and MariaDB 10.4 jobs.

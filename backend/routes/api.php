@@ -1,6 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BranchManagementController;
+use App\Http\Controllers\Api\OpeningHoursController;
+use App\Http\Controllers\Api\PickupSettingsController;
+use App\Http\Controllers\Api\RestaurantManagementController;
 use App\Http\Controllers\Api\StaffBranchController;
 use App\Http\Controllers\Api\StaffMembershipController;
 use Illuminate\Support\Facades\Route;
@@ -22,4 +26,24 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/staff/branches/{branch}/memberships', [StaffBranchController::class, 'memberships']);
     Route::post('/staff/branches/{branch}/memberships', [StaffMembershipController::class, 'store']);
     Route::patch('/staff/branches/{branch}/memberships/{membership}', [StaffMembershipController::class, 'update']);
+
+    Route::get('/admin/business-categories', [RestaurantManagementController::class, 'categories']);
+    Route::get('/admin/restaurants', [RestaurantManagementController::class, 'index']);
+    Route::post('/admin/restaurants', [RestaurantManagementController::class, 'store']);
+    Route::get('/admin/restaurants/{restaurant}', [RestaurantManagementController::class, 'show']);
+    Route::patch('/admin/restaurants/{restaurant}', [RestaurantManagementController::class, 'update']);
+    Route::post('/admin/restaurants/{restaurant}/approve', [RestaurantManagementController::class, 'approve']);
+    Route::post('/admin/restaurants/{restaurant}/reject', [RestaurantManagementController::class, 'reject']);
+    Route::post('/admin/restaurants/{restaurant}/suspend', [RestaurantManagementController::class, 'suspend']);
+    Route::post('/admin/restaurants/{restaurant}/reactivate', [RestaurantManagementController::class, 'reactivate']);
+    Route::get('/admin/branches', [BranchManagementController::class, 'index']);
+    Route::post('/admin/restaurants/{restaurant}/branches', [BranchManagementController::class, 'store']);
+    Route::post('/admin/branches/{branch}/suspend', [BranchManagementController::class, 'suspend']);
+    Route::post('/admin/branches/{branch}/reactivate', [BranchManagementController::class, 'reactivate']);
+    Route::get('/manage/branches/{branch}', [BranchManagementController::class, 'show']);
+    Route::patch('/manage/branches/{branch}', [BranchManagementController::class, 'update']);
+    Route::get('/manage/branches/{branch}/opening-hours', [OpeningHoursController::class, 'show']);
+    Route::put('/manage/branches/{branch}/opening-hours', [OpeningHoursController::class, 'update']);
+    Route::get('/manage/branches/{branch}/pickup-settings', [PickupSettingsController::class, 'show']);
+    Route::put('/manage/branches/{branch}/pickup-settings', [PickupSettingsController::class, 'update']);
 });
