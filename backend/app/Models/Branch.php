@@ -62,6 +62,30 @@ class Branch extends Model
         ];
     }
 
+    /** @return HasMany<MenuCategory, $this> */
+    public function menuCategories(): HasMany
+    {
+        return $this->hasMany(MenuCategory::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /** @return HasMany<Product, $this> */
+    public function products(): HasMany
+    {
+        return $this->hasMany(Product::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /** @return HasMany<OptionGroup, $this> */
+    public function optionGroups(): HasMany
+    {
+        return $this->hasMany(OptionGroup::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /** @return HasMany<Station, $this> */
+    public function stations(): HasMany
+    {
+        return $this->hasMany(Station::class)->orderBy('sort_order')->orderBy('id');
+    }
+
     public function restaurant(): BelongsTo
     {
         return $this->belongsTo(Restaurant::class);
