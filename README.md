@@ -1,6 +1,6 @@
 # Sofra — Restaurant Food Ordering Platform
 
-Sofra is a restaurant pickup ordering platform being built for Project 02 of the Shkolla Digjitale Lipjan professional internship. Days 1–3 established the application, data model, and authentication. Day 4 adds restaurant administration and authorized branch management. Ordering features belong to later days.
+Sofra is a restaurant pickup ordering platform being built for Project 02 of the Shkolla Digjitale Lipjan professional internship. Days 1–3 established the application, data model, and authentication. Day 4 adds restaurant administration and authorized branch management. Day 5 adds branch-isolated menu tables, customization/pricing validation and kitchen station architecture. Ordering features belong to later days.
 
 ## Stack and structure
 
@@ -90,6 +90,6 @@ The [ER diagram](docs/database/er-diagram.md) covers the planned platform, while
 
 ## Git workflow and status
 
-Work is developed on a `feat/day-XX-*` branch and reviewed through a Pull Request into `main`. Day 4 uses `feat/day-04-restaurant-management`. Keep unrelated changes and secrets out of commits.
+Work is developed on a `feat/day-XX-*` branch and reviewed through a Pull Request into `main`. Day 5 uses `feat/day-05-menu-architecture`. Keep unrelated changes and secrets out of commits.
 
-**Current status:** Day 4 management. Restaurant lifecycle, branch profiles, weekly opening hours, pickup capacity configuration, and protected React management screens are implemented. There is no public restaurant discovery API, menu management, ordering, kitchen workflow, WebSocket tracking, or payment functionality yet. See the [Day 1](docs/day-01-progress.md), [Day 2](docs/day-02-progress.md), [Day 3](docs/day-03-progress.md), and [Day 4](docs/day-04-progress.md) reports.
+**Current status:** Day 5 menu architecture. See [menu architecture](docs/database/menu-architecture.md) and the [Day 5 report](docs/day-05-progress.md). To add the optional fictional menus after foundation seeding, run `php artisan db:seed --class=MenuDemoSeeder` from `backend/`. Restaurant lifecycle, branch profiles, weekly opening hours, pickup capacity configuration, and protected React management screens are implemented. There is no public restaurant discovery API, menu management, ordering, kitchen workflow, WebSocket tracking, or payment functionality yet. See the [Day 1](docs/day-01-progress.md), [Day 2](docs/day-02-progress.md), [Day 3](docs/day-03-progress.md), and [Day 4](docs/day-04-progress.md) reports.

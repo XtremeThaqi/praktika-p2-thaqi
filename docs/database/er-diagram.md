@@ -1,6 +1,6 @@
 # Sofra relational model
 
-This is the complete product-level ER design. **Day 2 implemented `users`, `business_categories`, `restaurants`, `branches`, and `staff_memberships`; Day 3 implemented `audit_logs`; Day 4 implemented `opening_hours` and branch pickup configuration.** Laravel's existing framework tables remain in the database but are omitted from this product diagram. Future entities are design commitments to refine before their migrations are written.
+This is the complete product-level ER design. **Day 2 implemented `users`, `business_categories`, `restaurants`, `branches`, and `staff_memberships`; Day 3 implemented `audit_logs`; Day 4 implemented `opening_hours` and branch pickup configuration.** Day 5 implements MENU_CATEGORIES, PRODUCTS, OPTION_GROUPS, OPTION_CHOICES, PRODUCT_OPTION_GROUPS and STATIONS. Laravel's existing framework tables remain in the database but are omitted from this product diagram. Future entities are design commitments to refine before their migrations are written.
 
 ```mermaid
 erDiagram
@@ -96,6 +96,9 @@ erDiagram
         bigint branch_id FK
         string name
         integer sort_order
+        string slug
+        string description
+        boolean is_active
     }
     PRODUCTS {
         bigint id PK
@@ -105,30 +108,48 @@ erDiagram
         integer price_cents
         integer prep_minutes
         boolean is_available
+        string name
+        string slug
+        string description
+        string image_path
+        string ingredients
+        string allergens
+        integer sort_order
     }
     OPTION_GROUPS {
         bigint id PK
         bigint branch_id FK
         string name
+        string slug
+        string description
+        integer sort_order
+        boolean is_active
     }
     OPTION_CHOICES {
         bigint id PK
         bigint option_group_id FK
         string name
         integer price_delta_cents
+        string slug
+        integer sort_order
+        boolean is_available
     }
     PRODUCT_OPTION_GROUPS {
         bigint id PK
+        bigint branch_id FK
         bigint product_id FK
         bigint option_group_id FK
         integer min_selections
         integer max_selections
+        integer sort_order
     }
     STATIONS {
         bigint id PK
         bigint branch_id FK
         string name
         boolean is_active
+        string slug
+        integer sort_order
     }
     OPENING_HOURS {
         bigint id PK
@@ -241,3 +262,5 @@ erDiagram
 ```
 
 `UK` denotes a unique key. Additional compound unique keys, indexes, nullable relationships, and deletion rules are specified in [schema-design.md](schema-design.md). In particular, branch slugs are unique **within a restaurant** and staff memberships are unique **per user and branch**.
+
+Day 5 uses composite `(id, branch_id)` parent keys to enforce product/category/station and product/group ownership. Assignment limits belong to the product/group pivot. See [menu-architecture.md](menu-architecture.md) for implemented columns, indexes and price rules.

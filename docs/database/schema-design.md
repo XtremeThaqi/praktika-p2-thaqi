@@ -2,7 +2,7 @@
 
 ## Scope and identity model
 
-Day 2 implemented the first five product tables: `users` (extended from Laravel's Day 1 migration), `business_categories`, `restaurants`, `branches`, and `staff_memberships`. Day 3 added `audit_logs`. Day 4 added `opening_hours` and branch pickup settings. All other product tables in the [ER diagram](er-diagram.md) are **designed only**. Laravel's `password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, and `failed_jobs` are framework tables, not restaurant entities.
+Day 2 implemented the first five product tables: `users` (extended from Laravel's Day 1 migration), `business_categories`, `restaurants`, `branches`, and `staff_memberships`. Day 3 added `audit_logs`. Day 4 added `opening_hours` and branch pickup settings. Day 5 added the six menu tables documented in [menu-architecture.md](menu-architecture.md). All remaining product tables in the [ER diagram](er-diagram.md) are **designed only**. Laravel's `password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, and `failed_jobs` are framework tables, not restaurant entities.
 
 There is one primary business category per restaurant (`restaurants.business_category_id`). Categories are data, not hardcoded restaurant types. If multiple tags become a product requirement, add a separate restaurant-category pivot; do not overload the primary category field.
 
@@ -22,11 +22,9 @@ A visitor has no `users` row. A registered user is a customer by default. `users
 
 Status and role values are kept as short strings for portability between MariaDB 10.4 and SQLite tests. Day 3 staff membership and Day 4 management write paths validate permissions on the server. Coordinates are both nullable because some branches may not have a verified map point; Day 4 validation requires both or neither and checks ranges. Contacts and descriptions are nullable because a legitimate business may not publish every contact channel. Core names, slugs, location address/city, FKs, statuses, and timestamps are required.
 
-## Deferred entity catalogue
+## Implemented Day 5 menu tables
 
-The keys below are the intended contract for later migrations. Exact column lengths and secondary indexes may be refined when their workflows are implemented; Days 2 and 3 do not create these tables.
-
-| Table | Purpose, foreign keys, and integrity/index plan |
+| Table | Implemented purpose and key summary |
 | --- | --- |
 | `menu_categories` | Branch-owned menu sections; FK `branch_id`; unique `(branch_id, slug)`, index `(branch_id, sort_order)`. |
 | `products` | Branch-owned offerings with category and optional station FKs; integer `price_cents` and `prep_minutes`, availability; indexes `(branch_id, is_available)` and `(menu_category_id, sort_order)`. Ensure menu category and station belong to the same branch. |
@@ -34,6 +32,15 @@ The keys below are the intended contract for later migrations. Exact column leng
 | `option_choices` | Choices within a group; FK `option_group_id`, signed `price_delta_cents`; unique `(option_group_id, slug)`. |
 | `product_option_groups` | Product-to-option-group many-to-many link; FKs `product_id`, `option_group_id`; unique pair, min/max selections, sort order. Product and group must belong to one branch. |
 | `stations` | Branch kitchen stations; FK `branch_id`; unique `(branch_id, slug)`, active flag. |
+
+The exact columns, composite branch foreign keys, CHECK constraints, indexes, pricing and authorization boundaries are in [menu-architecture.md](menu-architecture.md). These six tables are implemented, not deferred.
+
+## Deferred entity catalogue
+
+The keys below are the intended contract for later migrations. Exact column lengths and secondary indexes may be refined when their workflows are implemented; Days 1–5 do not create these remaining tables.
+
+| Table | Purpose, foreign keys, and integrity/index plan |
+| --- | --- |
 | `pickup_slots` | Actual UTC pickup intervals; FK `branch_id`; capacity and reserved count; unique `(branch_id, starts_at_utc)`, index `(branch_id, starts_at_utc, ends_at_utc)`. Reserve/release under row lock and a transaction; enforce `0 ≤ reserved_count ≤ capacity`. |
 | `orders` | Branch/customer order; FKs `branch_id`, `customer_id → users.id`, optional `pickup_slot_id`; status/version, requested and estimated pickup times, `total_cents`; indexes `(branch_id, status, estimated_ready_at_utc)` and `(customer_id, created_at)`. Slot must belong to the order branch. |
 | `order_items` | FK `order_id`, FK `product_id`; product name and unit-price snapshots, quantity, `line_total_cents`; index `order_id`. Product hard deletion restricted. |
