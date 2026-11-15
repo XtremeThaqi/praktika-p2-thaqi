@@ -1,6 +1,9 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { SiteLayout } from './components/SiteLayout'
+import { PublicMenuLayout } from './components/PublicMenuLayout'
 import { HomePage } from './pages/HomePage'
+import { PublicMenusPage } from './pages/PublicMenusPage'
+import { PublicMenuPage } from './pages/PublicMenuPage'
 import { AuthProvider } from './auth/AuthContext'
 import { AuthPage } from './pages/AuthPage'
 import { AccountPage } from './pages/AccountPage'
@@ -13,6 +16,10 @@ function App() {
   return (
     <BrowserRouter><AuthProvider>
       <Routes>
+        <Route element={<PublicMenuLayout />}>
+          <Route path="/menu" element={<PublicMenusPage />} />
+          <Route path="/menu/:branchId" element={<PublicMenuPage />} />
+        </Route>
         <Route element={<SiteLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<AuthPage mode="login" />} />

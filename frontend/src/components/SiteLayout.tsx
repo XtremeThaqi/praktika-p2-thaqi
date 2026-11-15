@@ -23,6 +23,7 @@ export function SiteLayout() {
             Sofra
           </Link>
           <nav aria-label="Account" className="flex items-center gap-4 text-sm font-semibold">
+            <Link to="/menu" className="text-stone-700 hover:text-orange-700">Menus</Link>
             {!loading && (user ? <>{(user.is_platform_admin || user.memberships.length > 0) && <Link to="/account#branches" className="hidden text-stone-700 hover:text-orange-700 sm:inline">Branches</Link>}<Link to="/account" className="text-stone-700 hover:text-orange-700">Account</Link><button type="button" onClick={handleSignOut} disabled={signingOut} className="rounded-xl bg-stone-900 px-4 py-2 text-white hover:bg-stone-700 disabled:opacity-60">{signingOut ? 'Signing out…' : 'Sign out'}</button></> : <><Link to="/login" className="text-stone-700 hover:text-orange-700">Sign in</Link><Link to="/register" className="rounded-xl bg-orange-600 px-4 py-2 text-white hover:bg-orange-700">Join Sofra</Link></>)}
           </nav>
         </div>
@@ -32,7 +33,7 @@ export function SiteLayout() {
       <footer className="mt-auto border-t border-stone-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-6 text-sm text-stone-600">
           <span>© 2026 Sofra · Restaurant pickup ordering</span>
-          <span>Built for Shkolla Digjitale Lipjan</span>
+          <span className="flex items-center gap-4"><Link to="/menu" className="font-semibold text-orange-800 hover:text-orange-700">Browse menus</Link><span>Built for Shkolla Digjitale Lipjan</span></span>
         </div>
       </footer>
     </div>

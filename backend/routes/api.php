@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\BranchManagementController;
 use App\Http\Controllers\Api\MenuManagementController;
 use App\Http\Controllers\Api\OpeningHoursController;
 use App\Http\Controllers\Api\PickupSettingsController;
+use App\Http\Controllers\Api\PublicMenuController;
 use App\Http\Controllers\Api\RestaurantManagementController;
 use App\Http\Controllers\Api\StaffBranchController;
 use App\Http\Controllers\Api\StaffMembershipController;
@@ -17,6 +18,10 @@ Route::get('/health', fn () => response()->json([
 
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:auth-register');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
+
+// Unauthenticated, read-only customer discovery. No public write routes exist.
+Route::get('/public/branches', [PublicMenuController::class, 'branches']);
+Route::get('/public/branches/{branch}/menu', [PublicMenuController::class, 'show']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);

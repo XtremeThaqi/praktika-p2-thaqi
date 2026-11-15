@@ -1,0 +1,140 @@
+# Public menu API — Day 7
+
+The customer menu API is unauthenticated and read-only. It exposes only published, customer-facing restaurant menu data. There are no public create, update or delete routes. Both routes are under `/api`, are branch-specific, accept only `GET`, and use the standard JSON error envelope (`message`, and `errors` on validation failure).
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/public/branches` | Paginated discovery of published branches with available dishes |
+| `GET` | `/api/public/branches/{branch}/menu` | One branch's complete published menu |
+
+A branch is public only when its branch status is `active` and its restaurant status is `approved`. The menu route returns `404` for pending, rejected or suspended restaurants and for suspended branches, so unpublished branch IDs are not confirmed. No administrative fields, statuses, station assignments, audit data, storage paths or timestamps are returned.
+
+## Discovery
+
+`GET /api/public/branches` accepts:
+
+| Parameter | Rules | Default |
+| --- | --- | --- |
+| `search` | Optional string, maximum 100 characters. Matches restaurant name, branch name or city. `%` and `_` are treated literally. | None |
+| `page` | Optional integer, at least 1. | 1 |
+| `per_page` | Optional integer, 1–24. | 12 |
+
+Only branches with at least one serviceable available product in an active category are listed. A product is serviceable when it is available, belongs to an active category, and every required customization group can be satisfied by its available choices. Results are ordered by restaurant name, then branch name, then branch ID. The response is:
+
+```json
+{
+  "data": [
+    {
+      "id": 4,
+      "name": "Qendër",
+      "slug": "qender",
+      "address_line_1": "Rruga Demo 4",
+      "city": "Lipjan",
+      "restaurant": {
+        "id": 3,
+        "name": "Demo Furra Drita",
+        "slug": "demo-furra-drita",
+        "description": "Fictional restaurant for Sofra development and testing."
+      },
+      "available_products_count": 3
+    }
+  ],
+  "meta": { "current_page": 1, "last_page": 1, "total": 4 }
+}
+```
+
+`available_products_count` counts serviceable products in active categories, matching the dishes the menu can return. Empty, inactive and unavailable branches are omitted from both `data` and `meta.total`. Invalid parameters return `422`.
+
+## Branch menu
+
+`GET /api/public/branches/{branch}/menu` returns `data.restaurant`, `data.branch` and `data.categories`.
+
+- **Restaurant:** `id`, `name`, `slug`, `description`.
+- **Branch:** `id`, `name`, `slug`, `address_line_1`, `address_line_2`, `city`, `postal_code`, `contact_phone`, `timezone`, `opening_hours`.
+- **Opening hours:** `weekday` (1 = Monday), `opens_at`, `closes_at` (`HH:MM`), `closes_next_day`; ordered by weekday and opening time.
+- **Category:** `id`, `name`, `slug`, `description`, `products`.
+- **Product:** `id`, `name`, `slug`, `description`, `ingredients`, `allergens`, `price_cents`, `prep_minutes`, `image_url`, `groups`.
+- **Option group:** `id`, `name`, `slug`, `description`, `min_selections`, `max_selections`, `choices`.
+- **Choice:** `id`, `name`, `slug`, `price_delta_cents`.
+
+Prices and choice modifiers are **integer euro cents**. The API never submits or accepts a client-calculated price. `image_url` is an absolute URL when a product image is published; it is `null` otherwise.
+
+```json
+{
+  "data": {
+    "restaurant": {
+      "id": 3,
+      "name": "Demo Furra Drita",
+      "slug": "demo-furra-drita",
+      "description": "Fictional restaurant for Sofra development and testing."
+    },
+    "branch": {
+      "id": 4,
+      "name": "Qendër",
+      "slug": "qender",
+      "address_line_1": "Rruga Demo 4",
+      "address_line_2": null,
+      "city": "Lipjan",
+      "postal_code": null,
+      "contact_phone": null,
+      "timezone": "Europe/Pristina",
+      "opening_hours": []
+    },
+    "categories": [
+      {
+        "id": 4,
+        "name": "Demo menu — fictional",
+        "slug": "demo-menu-selection",
+        "description": "Fictional menu for development.",
+        "products": [
+          {
+            "id": 10,
+            "name": "Demo Cheese pastry",
+            "slug": "demo-menu-item-0",
+            "description": "Fictional example; ingredients and allergens require restaurant verification.",
+            "ingredients": null,
+            "allergens": null,
+            "price_cents": 250,
+            "prep_minutes": 10,
+            "image_url": null,
+            "groups": [
+              {
+                "id": 7,
+                "name": "Demo portion",
+                "slug": "demo-menu-portion",
+                "description": null,
+                "min_selections": 1,
+                "max_selections": 1,
+                "choices": [
+                  { "id": 19, "name": "Standard", "slug": "demo-choice-0", "price_delta_cents": 0 },
+                  { "id": 20, "name": "Large", "slug": "demo-choice-1", "price_delta_cents": 200 }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+## Published-data filtering
+
+The menu is built from persisted customer-facing records only:
+
+- Inactive categories are omitted.
+- Categories with no remaining available products are omitted.
+- Unavailable products are omitted.
+- Only available choices are returned.
+- Inactive option groups, groups with `max_selections = 0`, and groups with no available choices are omitted.
+- If a **required** group (`min_selections > 0`) is inactive or has fewer available choices than its minimum, the product is omitted because the requirement cannot be satisfied. Optional groups never hide a product, including when they are inactive or have no available choices.
+
+Category, product, assigned group, group choice and opening-hour order follows persisted `sort_order` (or weekday) and then ID. The controller eager-loads restaurant, opening hours, category products, assigned groups and choices, so menu query count does not grow with the number of products; the feature test asserts a constant query count.
+
+## Frontend use
+
+- `/menu` — published branch discovery with debounced search, loading skeletons, empty and error states, retry, and pagination.
+- `/menu/:branchId` — restaurant hero, category navigation with scroll spy, responsive product cards, accessible product dialog, and explicit loading, empty, error and 404 states.
+
+The public pages use a dedicated dark layout and the shared Sofra brand. They do not include cart, checkout, ordering, kitchen, payment or notification behavior. This API is display-only; ordering endpoints and prices computed from selections belong to later days.
