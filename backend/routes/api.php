@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BranchManagementController;
+use App\Http\Controllers\Api\MenuManagementController;
 use App\Http\Controllers\Api\OpeningHoursController;
 use App\Http\Controllers\Api\PickupSettingsController;
 use App\Http\Controllers\Api\RestaurantManagementController;
@@ -46,4 +47,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/manage/branches/{branch}/opening-hours', [OpeningHoursController::class, 'update']);
     Route::get('/manage/branches/{branch}/pickup-settings', [PickupSettingsController::class, 'show']);
     Route::put('/manage/branches/{branch}/pickup-settings', [PickupSettingsController::class, 'update']);
+    Route::get('/manage/branches/{branch}/menu/{type}', [MenuManagementController::class, 'index'])->whereIn('type', ['categories', 'products', 'stations', 'option-groups']);
+    Route::post('/manage/branches/{branch}/menu/{type}', [MenuManagementController::class, 'store'])->whereIn('type', ['categories', 'products', 'stations', 'option-groups']);
+    Route::get('/manage/branches/{branch}/menu/{type}/{id}', [MenuManagementController::class, 'show'])->whereIn('type', ['categories', 'products', 'stations', 'option-groups']);
+    Route::patch('/manage/branches/{branch}/menu/{type}/{id}', [MenuManagementController::class, 'update'])->whereIn('type', ['categories', 'products', 'stations', 'option-groups']);
+    Route::post('/manage/branches/{branch}/menu/option-groups/{group}/choices', [MenuManagementController::class, 'choiceStore']);
+    Route::patch('/manage/branches/{branch}/menu/option-groups/{group}/choices/{choice}', [MenuManagementController::class, 'choiceUpdate']);
+    Route::get('/manage/branches/{branch}/menu/products/{product}/groups', [MenuManagementController::class, 'assignments']);
+    Route::put('/manage/branches/{branch}/menu/products/{product}/groups', [MenuManagementController::class, 'saveAssignments']);
+    Route::post('/manage/branches/{branch}/menu/products/{product}/image', [MenuManagementController::class, 'image']);
+    Route::delete('/manage/branches/{branch}/menu/products/{product}/image', [MenuManagementController::class, 'removeImage']);
 });
