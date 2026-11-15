@@ -23,7 +23,7 @@ function xsrfToken(): string | undefined {
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers)
   headers.set('Accept', 'application/json')
-  if (options.body) headers.set('Content-Type', 'application/json')
+  if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json')
   if (options.method && options.method !== 'GET') {
     const token = xsrfToken()
     if (token) headers.set('X-XSRF-TOKEN', token)
