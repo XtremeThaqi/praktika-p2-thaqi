@@ -14,6 +14,18 @@ const data = async <T>(url: string, options: RequestInit = {}): Promise<T> => (a
 
 export const menu = {
   list: <T extends MenuEntity>(branch: number, type: K, query = '') => request<Page<T>>(path(branch, `${type}${query ? `?${query}` : ''}`)),
+  all: async <T extends MenuEntity>(branch: number, type: K): Promise<T[]> => {
+    const items: T[] = []
+    let page = 1
+    let lastPage: number
+    do {
+      const result = await request<Page<T>>(path(branch, `${type}?page=${page}`))
+      items.push(...result.data)
+      lastPage = result.meta.last_page
+      page += 1
+    } while (page <= lastPage)
+    return items
+  },
   create: <T extends MenuEntity>(branch: number, type: K, body: object) => data<T>(path(branch, type), { method: 'POST', body: JSON.stringify(body) }),
   update: <T extends MenuEntity>(branch: number, type: K, id: number, body: object) => data<T>(path(branch, `${type}/${id}`), { method: 'PATCH', body: JSON.stringify(body) }),
   choice: (branch: number, group: number, body: object, id?: number) => data<Choice>(path(branch, `option-groups/${group}/choices${id ? `/${id}` : ''}`), { method: id ? 'PATCH' : 'POST', body: JSON.stringify(body) }),
