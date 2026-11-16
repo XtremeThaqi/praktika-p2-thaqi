@@ -195,6 +195,7 @@ function MenuContent({ branchId }: { branchId: number }) {
   const [attempt, setAttempt] = useState(0)
   const [activeCategory, setActiveCategory] = useState<number | null>(null)
   const [selected, setSelected] = useState<{ product: PublicProduct; categoryName: string } | null>(null)
+  const [cartNotice, setCartNotice] = useState('')
   const sectionRefs = useRef(new Map<number, HTMLElement>())
 
   useEffect(() => {
@@ -277,6 +278,7 @@ function MenuContent({ branchId }: { branchId: number }) {
 
   return (
     <main id="public-main" tabIndex={-1} className="flex-1 outline-none">
+      {cartNotice && <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-3 text-sm text-amber-200 sm:px-8" role="status"><span>{cartNotice}</span><Link to="/cart" className="shrink-0 font-semibold underline underline-offset-4">Review cart</Link></div>}
       <section className="relative isolate overflow-hidden border-b border-white/10">
         {heroImage && <ProductMedia imageUrl={heroImage} name={menu.restaurant.name} decorative eager fallback={false} className="absolute inset-0 -z-10 h-full w-full object-cover opacity-20" />}
         <div className="absolute inset-0 -z-10 bg-gradient-to-b from-[#0b0908]/70 via-[#0b0908]/80 to-[#0b0908]" />
@@ -357,6 +359,8 @@ function MenuContent({ branchId }: { branchId: number }) {
         product={selected.product}
         categoryName={selected.categoryName}
         restaurantName={menu.restaurant.name}
+        branch={{ id: menu.branch.id, name: menu.branch.name, restaurantName: menu.restaurant.name }}
+        onSaved={(message) => setCartNotice(message)}
         onDismiss={() => setSelected(null)}
       />}
     </main>

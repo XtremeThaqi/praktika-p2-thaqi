@@ -11,12 +11,15 @@ import { ProtectedRoute } from './components/ProtectedRoute'
 import { RestaurantManagementPage } from './pages/RestaurantManagementPage'
 import { BranchManagementPage } from './pages/BranchManagementPage'
 import { MenuManagementPage } from './pages/MenuManagementPage'
+import { CartPage } from './pages/CartPage'
+import { CartProvider } from './cart/CartProvider'
 
 const router = createBrowserRouter(createRoutesFromElements(
       <Route>
         <Route element={<PublicMenuLayout />}>
           <Route path="/menu" element={<PublicMenusPage />} />
           <Route path="/menu/:branchId" element={<PublicMenuPage />} />
+          <Route path="/cart" element={<CartPage />} />
         </Route>
         <Route element={<SiteLayout />}>
           <Route path="/" element={<HomePage />} />
@@ -30,7 +33,7 @@ const router = createBrowserRouter(createRoutesFromElements(
 ))
 
 function App() {
-  return <AuthProvider><RouterProvider router={router} /></AuthProvider>
+  return <AuthProvider><CartProvider><RouterProvider router={router} /></CartProvider></AuthProvider>
 }
 
 export default App
