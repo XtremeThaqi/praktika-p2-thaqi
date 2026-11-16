@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useBlocker, useParams } from 'react-router-dom'
 import { ManagementActionDialog } from '../components/ManagementActionDialog'
 import { Feedback, Field } from '../components/ManagementUI'
 import { errorMessage, ui } from '../lib/management-ui'
@@ -45,6 +45,7 @@ function MenuContent({ id }: { id: number }) {
   const fileRef = useRef<HTMLInputElement>(null)
 
   const dirty = (draft !== null && JSON.stringify(draft) !== original) || choiceDraft !== null || (selectedProduct !== null && JSON.stringify(assignments.map(({ id, min_selections, max_selections, sort_order }) => ({ id, min_selections, max_selections, sort_order }))) !== JSON.stringify(selectedProduct.groups.map(({ id, min_selections, max_selections, sort_order }) => ({ id, min_selections, max_selections, sort_order }))))
+  const blocker = useBlocker(dirty)
   useEffect(() => {
     if (!dirty) return
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
@@ -142,5 +143,6 @@ function MenuContent({ id }: { id: number }) {
       </>}</section>
     </div>}
     {pending && <ManagementActionDialog title="Discard unsaved changes?" description="Your edits in this form have not been saved." confirmLabel="Discard changes" destructive requiresReason={false} onConfirm={async () => { pending(); setPending(null) }} onDismiss={() => setPending(null)} />}
+    {blocker.state === 'blocked' && <ManagementActionDialog title="Leave this menu?" description="Your edits in this form have not been saved." confirmLabel="Discard and leave" destructive requiresReason={false} onConfirm={async () => { blocker.proceed() }} onDismiss={() => { if (blocker.state === 'blocked') blocker.reset() }} />}
   </main>
 }

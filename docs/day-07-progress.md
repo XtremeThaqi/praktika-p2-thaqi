@@ -32,6 +32,10 @@ Date: November 15, 2026. Branch: `feat/day-07-public-menu`, created from the Day
   - After browser verification, `praktika_p2_test` was reset with `migrate:fresh` (test database only), the MariaDB suite was rerun, and the test-only category and approved-status fixture were removed.
 - Development data check after verification: still three restaurants in `pending` status, four active branches, four categories and twelve available products. No development rows were approved or otherwise changed.
 
+## Day 8 prerequisite corrections
+
+Before opening the Day 7 PR, the inherited menu editor was updated to block React Router link and Back navigation when its form has unsaved changes, using the existing accessible confirmation dialog. Decimal euro parsing now normalizes whitespace before detecting a signed amount, including ` -0.50` and negative zero. Node's built-in TypeScript test runner covers the money parser; `npm test`, lint and production build passed after the changes. CI now runs the frontend unit tests as well.
+
 ## Known limitations and handoff
 
 - The existing development demo data has no published opening hours and no product `image_path` values, so the live development UI shows "Opening hours are not listed" and typographic media fallbacks. Publishing images and hours through the existing manager tools will exercise those display paths; no fake images or hours were inserted.
