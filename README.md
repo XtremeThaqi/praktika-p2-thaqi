@@ -1,6 +1,6 @@
 # Sofra — Restaurant Food Ordering Platform
 
-Sofra is a restaurant pickup ordering platform being built for Project 02 of the Shkolla Digjitale Lipjan professional internship. Days 1–3 established the application, data model, and authentication. Day 4 adds restaurant administration and authorized branch management. Day 5 adds branch-isolated menu tables, customization/pricing validation and kitchen station architecture. Ordering features belong to later days.
+Sofra is a restaurant pickup ordering platform being built for Project 02 of the Shkolla Digjitale Lipjan professional internship. Days 1–3 established the application, data model, and authentication. Day 4 added restaurant administration and authorized branch management. Day 5 added branch-isolated menu tables and pricing rules. Day 6 adds a manager menu editor backed by authenticated Laravel endpoints. Ordering features belong to later days.
 
 ## Stack and structure
 
@@ -41,6 +41,7 @@ Set `DB_USERNAME` and `DB_PASSWORD` in `backend/.env` for your local MySQL accou
 ```powershell
 php artisan migrate
 php artisan migrate:status
+php artisan storage:link
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
@@ -55,7 +56,9 @@ npm run dev -- --host 127.0.0.1 --port 5173
 
 Open `http://127.0.0.1:5173`. Register or sign in through the React UI. Use the same `127.0.0.1` hostname on both ports. The home page requests the health API; this only reports API availability. Use `php artisan migrate:status` for database connectivity.
 
-An administrator created through `php artisan sofra:admin-create` can open `/admin/restaurants` to create and review restaurants, approve or suspend them, and add branches. A user with an active manager membership can open an assigned branch from `/account` to update its profile, opening hours, and pickup settings. See the [management API contract](docs/api/restaurant-management.md) and [design system](docs/design-system.md).
+An administrator created through `php artisan sofra:admin-create` can open `/admin/restaurants` to create and review restaurants, approve or suspend them, and add branches. A user with an active manager membership can open an assigned branch from `/account` to update its profile, opening hours, pickup settings, and menu. The menu route is `/manage/branches/{id}/menu`. See the [management API contract](docs/api/restaurant-management.md), [menu API contract](docs/api/menu-management.md), and [design system](docs/design-system.md).
+
+Product image uploads require a writable PHP `upload_tmp_dir`. On XAMPP Windows, check that the configured directory exists and the PHP process can write to it. If uploads report a temporary-file warning, set this in the PHP configuration used by the server and restart PHP; `php -i` shows the active value. Keep `backend/storage/app/public` writable and run `php artisan storage:link` once to display uploaded images. Never commit the uploaded files.
 
 To add the optional **fictional foundation data**, stop the backend server or use another terminal in `backend/` and run:
 
@@ -90,6 +93,6 @@ The [ER diagram](docs/database/er-diagram.md) covers the planned platform, while
 
 ## Git workflow and status
 
-Work is developed on a `feat/day-XX-*` branch and reviewed through a Pull Request into `main`. Day 5 uses `feat/day-05-menu-architecture`. Keep unrelated changes and secrets out of commits.
+Work is developed on a `feat/day-XX-*` branch and reviewed through a Pull Request into `main`. Day 6 uses `feat/day-06-menu-management`. Keep unrelated changes and secrets out of commits.
 
-**Current status:** Day 5 menu architecture. See [menu architecture](docs/database/menu-architecture.md) and the [Day 5 report](docs/day-05-progress.md). To add the optional fictional menus after foundation seeding, run `php artisan db:seed --class=MenuDemoSeeder` from `backend/`. Restaurant lifecycle, branch profiles, weekly opening hours, pickup capacity configuration, and protected React management screens are implemented. There is no public restaurant discovery API, menu management, ordering, kitchen workflow, WebSocket tracking, or payment functionality yet. See the [Day 1](docs/day-01-progress.md), [Day 2](docs/day-02-progress.md), [Day 3](docs/day-03-progress.md), and [Day 4](docs/day-04-progress.md) reports.
+**Current status:** Day 6 menu management. See [menu architecture](docs/database/menu-architecture.md), the [Day 5 report](docs/day-05-progress.md), and the [Day 6 report](docs/day-06-progress.md). To add optional fictional menus after foundation seeding, run `php artisan db:seed --class=MenuDemoSeeder` from `backend/`. Restaurant/branch management and authenticated menu editing are implemented. Public restaurant/menu discovery, ordering, kitchen workflow, WebSocket tracking, and payment remain future work. Earlier reports: [Day 1](docs/day-01-progress.md), [Day 2](docs/day-02-progress.md), [Day 3](docs/day-03-progress.md), [Day 4](docs/day-04-progress.md).

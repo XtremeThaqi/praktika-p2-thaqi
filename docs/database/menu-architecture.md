@@ -1,6 +1,6 @@
 # Menu architecture — implemented Day 5
 
-The six menu entities are persisted. There are no menu HTTP endpoints or frontend editors yet. The original specification (pages 5, 7 and 9) requires branch-specific menus, per-product selection limits, kitchen stations, declared ingredients/allergens, and historical price snapshots. It does not require repeated quantities of the same customization choice: Day 5 uses distinct choice IDs per unit. Item quantities belong to later order lines.
+The six menu entities were persisted on Day 5. Day 6 adds authenticated branch management endpoints and a real React editor without changing the schema. The original specification (pages 5, 7 and 9) requires branch-specific menus, per-product selection limits, kitchen stations, declared ingredients/allergens, and historical price snapshots. It does not require repeated quantities of the same customization choice: selections use distinct choice IDs per unit. Item quantities belong to later order lines.
 
 ## Tables and relationships
 
@@ -25,7 +25,7 @@ Checks enforce prices 0–1,000,000 cents, deltas −1,000,000–1,000,000 cents
 
 Inline SQL in the six migrations provides identical range CHECK definitions on SQLite and MariaDB 10.4 (SQLite cannot add CHECK constraints with ALTER TABLE). MariaDB tables explicitly use InnoDB and utf8mb4. IDs match the existing bigint unsigned foreign keys on MariaDB and integer IDs on SQLite. Sorted indexes cover `(branch_id, sort_order, id)` for categories/groups/stations; `(branch_id, is_available, sort_order, id)` and `(menu_category_id, sort_order, id)` for products; `(option_group_id, sort_order, id)` for choices; `(product_id, sort_order, id)` for assignments. Composite foreign-key indexes support station/group associations. Eloquent child collections and pivot collections order by sort order then ID for stable ties.
 
-`ValidatesMenuAttributes` validates model saves, including fractional/type rejection before integer casts can truncate values, lowercase slug shape, bounds and flags. Query-builder bulk writes bypass model events; Day 6 must use validated model saves and request validation, not arbitrary bulk payloads. Raw SQL integer coercion and string collation differ between engines; the supported model boundary normalizes this by requiring whole integers and lowercase ASCII slugs. Database ranges, uniqueness and tenant FKs remain enforced independently of model events. SQLite connections must retain foreign-key enforcement (the existing test configuration does).
+`ValidatesMenuAttributes` validates model saves, including fractional/type rejection before integer casts can truncate values, lowercase slug shape, bounds and flags. Day 6 writes use validated model saves and request allowlists; assignment replacement uses validated pivot models in a transaction. Query-builder bulk writes bypass model events and must not be used for arbitrary menu payloads. Raw SQL integer coercion and string collation differ between engines; the supported model boundary normalizes this by requiring whole integers and lowercase ASCII slugs. Database ranges, uniqueness and tenant FKs remain enforced independently of model events. SQLite connections must retain foreign-key enforcement (the existing test configuration does).
 
 ## Pricing and selections
 
@@ -35,7 +35,7 @@ This is a read-only architectural calculator, not an order quote reservation or 
 
 ## Authorization and kitchen handoff
 
-`MenuAccess::authorizeManagement($user, $resource)` reloads the persisted entity and delegates to the existing `BranchPolicy::manage`. Choices resolve their branch through the persisted group. Only administrators and active managers of that exact branch pass. Modified in-memory branch IDs do not grant access. Customers, kitchen/pickup staff and inactive managers fail with the existing 404 policy response. For creation, Day 6 must authorize the persisted target Branch before inserting. Recheck permissions within multi-record write transactions and record audit events there. This helper grants no public read or kitchen permissions; those need explicit later policies.
+`MenuAccess::authorizeManagement($user, $resource)` reloads persisted entities and delegates to the existing `BranchPolicy::manage`. The Day 6 controller authorizes the persisted target Branch with that policy, scopes every nested ID to its branch/group, and rechecks active membership inside write transactions. Only administrators and active managers of that exact branch pass. Modified in-memory branch IDs do not grant access. Customers, kitchen/pickup staff and inactive managers fail with the existing 404 policy response. This grants no public read or kitchen permissions; those need explicit later policies.
 
 Stations are optional on products; inactive stations retain their references. Day 6's assignment API must reject new assignments to inactive stations. Later item preparation records will reference stations independently so product edits cannot rewrite historical routing. No station dashboard, preparation transition or time estimator is implemented.
 

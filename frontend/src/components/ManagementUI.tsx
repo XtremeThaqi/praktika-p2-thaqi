@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
-export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
-  return <label className="block text-sm font-semibold text-stone-800">{label}{children}{hint && <span className="mt-1 block text-xs font-normal text-stone-600">{hint}</span>}</label>
+export function Field({ label, children, hint, error }: { label: string; children: ReactNode; hint?: string; error?: string }) {
+  return <label className="block text-sm font-semibold text-stone-800">{label}{children}{hint && <span className="mt-1 block text-xs font-normal text-stone-600">{hint}</span>}{error && <span className="mt-1 block text-xs font-normal text-red-800">{error}</span>}</label>
 }
 
 export function Feedback({ error, success }: { error?: string; success?: string }) {
