@@ -17,7 +17,7 @@ Day 8 builds on the unmerged Day 7 public-menu branch. Day 7 PR #7 targets `main
 - Real Chromium against the isolated `praktika_p2_test` fixture: opened published menus, exercised a required choice, configured Margherita to €23.00 for two, added another dish, confirmed €32.00 server subtotal, edited choices, changed quantity, removed a line, and restored the cart after reload. Cross-branch keep/replace preserved the decision. A live test-only price change showed the updated €3.00 price and required acknowledgment. Suspending that fixture branch removed the subtotal and showed a retryable error. The clear-cart confirmation and empty state worked.
 - Browser layout checks at 390, 768 and 1440px had no horizontal overflow; the dialog stayed inside the viewport and its primary action remained visible. Keyboard checks confirmed initial focus, Shift+Tab wrapping, Escape dismissal and focus restoration. The browser console recorded expected guest `/api/auth/me` 401 responses and the deliberate suspended-branch 404; no page exception was observed.
 - The browser checks found that an empty 404 API message hid the cart error. The error fallback and suspended-branch text were fixed before final validation.
-- CI outcome will be recorded against the pushed PR head.
+- GitHub Actions run [43886859021](https://github.com/XtremeThaqi/praktika-p2-thaqi/actions/runs/43886859021) completed successfully on commit `5edfe11` with all three jobs (`backend`, `backend-mariadb`, `frontend`) passing. A later documentation-only commit requires its own final CI check before review.
 
 ## Scope and limits
 
