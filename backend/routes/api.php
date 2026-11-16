@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BranchManagementController;
+use App\Http\Controllers\Api\CartQuoteController;
 use App\Http\Controllers\Api\MenuManagementController;
 use App\Http\Controllers\Api\OpeningHoursController;
 use App\Http\Controllers\Api\PickupSettingsController;
@@ -19,9 +20,10 @@ Route::get('/health', fn () => response()->json([
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:auth-register');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
 
-// Unauthenticated, read-only customer discovery. No public write routes exist.
+// Public discovery and a read-only cart calculation; no order or cart is persisted.
 Route::get('/public/branches', [PublicMenuController::class, 'branches']);
 Route::get('/public/branches/{branch}/menu', [PublicMenuController::class, 'show']);
+Route::post('/public/branches/{branch}/cart/quote', CartQuoteController::class)->middleware('throttle:30,1');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);
