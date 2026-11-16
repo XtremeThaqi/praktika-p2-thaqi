@@ -1,0 +1,203 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Branch;
+use App\Models\MenuCategory;
+use App\Models\OptionGroup;
+use App\Models\Product;
+use App\Models\Restaurant;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+
+class PublicMenuController extends Controller
+{
+    /**
+     * Publicly discoverable branches with at least one published, available product.
+     */
+    public function branches(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'search' => ['sometimes', 'string', 'max:100'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'per_page' => ['sometimes', 'integer', 'between:1,24'],
+        ]);
+
+        $query = Branch::query()
+            ->join('restaurants', 'restaurants.id', '=', 'branches.restaurant_id')
+            ->select('branches.*')
+            ->where('branches.status', Branch::STATUS_ACTIVE)
+            ->where('restaurants.status', Restaurant::STATUS_APPROVED)
+            ->whereHas('products', fn (Builder $products) => $this->availableProducts($products))
+            ->with('restaurant:id,name,slug,description')
+            ->withCount(['products as available_products_count' => fn (Builder $products) => $this->availableProducts($products)]);
+
+        if (! empty($filters['search'])) {
+            $term = '%'.addcslashes($filters['search'], '%_\\').'%';
+            $query->where(function (Builder $search) use ($term) {
+                $search->where('branches.name', 'like', $term)
+                    ->orWhere('branches.city', 'like', $term)
+                    ->orWhere('restaurants.name', 'like', $term);
+            });
+        }
+
+        $page = $query
+            ->orderBy('restaurants.name')
+            ->orderBy('branches.name')
+            ->orderBy('branches.id')
+            ->paginate($filters['per_page'] ?? 12);
+
+        return response()->json([
+            'data' => $page->getCollection()->map(fn (Branch $branch) => [
+                'id' => $branch->id,
+                'name' => $branch->name,
+                'slug' => $branch->slug,
+                'address_line_1' => $branch->address_line_1,
+                'city' => $branch->city,
+                'restaurant' => $branch->restaurant->only(['id', 'name', 'slug', 'description']),
+                'available_products_count' => $branch->available_products_count,
+            ])->values(),
+            'meta' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'total' => $page->total(),
+            ],
+        ]);
+    }
+
+    /**
+     * One eligible branch's published menu. Only customer-facing fields are returned.
+     */
+    public function show(Branch $branch): JsonResponse
+    {
+        $branch->load('restaurant:id,name,slug,description,status');
+
+        abort_unless(
+            $branch->status === Branch::STATUS_ACTIVE
+                && $branch->restaurant?->status === Restaurant::STATUS_APPROVED,
+            404
+        );
+
+        $branch->load(['openingHours' => fn ($hours) => $hours->orderBy('weekday')->orderBy('opens_at')]);
+
+        $categories = MenuCategory::query()
+            ->where('branch_id', $branch->id)
+            ->where('is_active', true)
+            ->whereHas('products', fn (Builder $products) => $products->where('is_available', true))
+            ->with(['products' => fn ($products) => $products
+                ->where('is_available', true)
+                ->with(['optionGroups' => fn ($groups) => $groups
+                    ->with(['choices' => fn ($choices) => $choices->where('is_available', true)])])])
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        $publicCategories = $categories
+            ->map(fn (MenuCategory $category) => $this->category($category))
+            ->filter(fn (array $category) => $category['products'] !== [])
+            ->values();
+
+        return response()->json([
+            'data' => [
+                'restaurant' => $branch->restaurant->only(['id', 'name', 'slug', 'description']),
+                'branch' => [
+                    'id' => $branch->id,
+                    'name' => $branch->name,
+                    'slug' => $branch->slug,
+                    'address_line_1' => $branch->address_line_1,
+                    'address_line_2' => $branch->address_line_2,
+                    'city' => $branch->city,
+                    'postal_code' => $branch->postal_code,
+                    'contact_phone' => $branch->contact_phone,
+                    'timezone' => $branch->timezone,
+                    'opening_hours' => $branch->openingHours->map(fn ($hour) => [
+                        'weekday' => $hour->weekday,
+                        'opens_at' => substr($hour->opens_at, 0, 5),
+                        'closes_at' => substr($hour->closes_at, 0, 5),
+                        'closes_next_day' => $hour->closes_next_day,
+                    ])->values(),
+                ],
+                'categories' => $publicCategories,
+            ],
+        ]);
+    }
+
+    private function availableProducts(Builder $query): Builder
+    {
+        return $query
+            ->where('is_available', true)
+            ->whereHas('menuCategory', fn (Builder $categories) => $categories->where('is_active', true))
+            ->whereDoesntHave('optionGroups', function (Builder $groups) {
+                // A required customization that cannot be chosen makes the dish unserviceable,
+                // matching the filtering applied when the published menu is assembled.
+                $groups->where('product_option_groups.min_selections', '>', 0)
+                    ->where(function (Builder $unsatisfiable) {
+                        $unsatisfiable->where('option_groups.is_active', false)
+                            ->orWhereRaw(
+                                '(select count(*) from option_choices where option_choices.option_group_id = option_groups.id and option_choices.is_available = 1) < product_option_groups.min_selections'
+                            );
+                    });
+            });
+    }
+
+    private function category(MenuCategory $category): array
+    {
+        return [
+            'id' => $category->id,
+            'name' => $category->name,
+            'slug' => $category->slug,
+            'description' => $category->description,
+            'products' => $category->products
+                ->map(fn (Product $product) => $this->product($product))
+                ->filter()
+                ->values()
+                ->all(),
+        ];
+    }
+
+    private function product(Product $product): ?array
+    {
+        foreach ($product->optionGroups as $group) {
+            if ($group->pivot->min_selections > 0
+                && (! $group->is_active || $group->choices->count() < $group->pivot->min_selections)) {
+                // A required customization cannot be satisfied, so the dish is not serviceable.
+                return null;
+            }
+        }
+
+        return [
+            'id' => $product->id,
+            'name' => $product->name,
+            'slug' => $product->slug,
+            'description' => $product->description,
+            'ingredients' => $product->ingredients,
+            'allergens' => $product->allergens,
+            'price_cents' => $product->price_cents,
+            'prep_minutes' => $product->prep_minutes,
+            'image_url' => $product->image_path ? Storage::disk('public')->url($product->image_path) : null,
+            'groups' => $product->optionGroups
+                ->filter(fn (OptionGroup $group) => $group->is_active
+                    && $group->pivot->max_selections > 0
+                    && $group->choices->isNotEmpty())
+                ->map(fn (OptionGroup $group) => [
+                    'id' => $group->id,
+                    'name' => $group->name,
+                    'slug' => $group->slug,
+                    'description' => $group->description,
+                    'min_selections' => $group->pivot->min_selections,
+                    'max_selections' => $group->pivot->max_selections,
+                    'choices' => $group->choices->map(fn ($choice) => [
+                        'id' => $choice->id,
+                        'name' => $choice->name,
+                        'slug' => $choice->slug,
+                        'price_delta_cents' => $choice->price_delta_cents,
+                    ])->values()->all(),
+                ])
+                ->values()
+                ->all(),
+        ];
+    }
+}

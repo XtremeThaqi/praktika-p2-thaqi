@@ -1,4 +1,5 @@
 import { request } from './api'
+export { cents } from './money'
 
 export type Category = { id: number; name: string; slug: string; description: string | null; sort_order: number; is_active: boolean; products_count: number }
 export type Station = { id: number; name: string; slug: string; sort_order: number; is_active: boolean; products_count: number }
@@ -34,12 +35,4 @@ export const menu = {
   removeImage: (branch: number, product: number) => data<Product>(path(branch, `products/${product}/image`), { method: 'DELETE' }),
 }
 
-export function cents(input: string, signed = false): number {
-  if (!(signed ? /^-?\d{1,7}(?:\.\d{1,2})?$/ : /^\d{1,7}(?:\.\d{1,2})?$/).test(input.trim())) throw new Error('Enter euros with at most two decimal places.')
-  const negative = input.startsWith('-')
-  const [euros, fraction = ''] = input.replace('-', '').split('.')
-  const value = Number(euros) * 100 + Number(fraction.padEnd(2, '0'))
-  if (value > 1000000) throw new Error('Price exceeds the €10,000 limit.')
-  return negative ? -value : value
-}
 export const euros = (value: number) => (value / 100).toFixed(2)

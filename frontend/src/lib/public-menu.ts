@@ -1,0 +1,125 @@
+import { request } from './api'
+
+export type PublicRestaurant = {
+  id: number
+  name: string
+  slug: string
+  description: string | null
+}
+
+export type PublicBranchSummary = {
+  id: number
+  name: string
+  slug: string
+  address_line_1: string
+  city: string
+  restaurant: PublicRestaurant
+  available_products_count: number
+}
+
+export type PublicOpeningHour = {
+  weekday: number
+  opens_at: string
+  closes_at: string
+  closes_next_day: boolean
+}
+
+export type PublicChoice = {
+  id: number
+  name: string
+  slug: string
+  price_delta_cents: number
+}
+
+export type PublicGroup = {
+  id: number
+  name: string
+  slug: string
+  description: string | null
+  min_selections: number
+  max_selections: number
+  choices: PublicChoice[]
+}
+
+export type PublicProduct = {
+  id: number
+  name: string
+  slug: string
+  description: string | null
+  ingredients: string | null
+  allergens: string | null
+  price_cents: number
+  prep_minutes: number
+  image_url: string | null
+  groups: PublicGroup[]
+}
+
+export type PublicCategory = {
+  id: number
+  name: string
+  slug: string
+  description: string | null
+  products: PublicProduct[]
+}
+
+export type PublicMenu = {
+  restaurant: PublicRestaurant
+  branch: {
+    id: number
+    name: string
+    slug: string
+    address_line_1: string
+    address_line_2: string | null
+    city: string
+    postal_code: string | null
+    contact_phone: string | null
+    timezone: string
+    opening_hours: PublicOpeningHour[]
+  }
+  categories: PublicCategory[]
+}
+
+export type PublicPage<T> = {
+  data: T[]
+  meta: { current_page: number; last_page: number; total: number }
+}
+
+export const publicMenu = {
+  branches: (query: URLSearchParams, signal?: AbortSignal) =>
+    request<PublicPage<PublicBranchSummary>>(`/api/public/branches?${query.toString()}`, { signal }),
+  menu: async (branchId: number, signal?: AbortSignal): Promise<PublicMenu> =>
+    (await request<{ data: PublicMenu }>(`/api/public/branches/${branchId}/menu`, { signal })).data,
+}
+
+/** Integer cents in, exact euro display out. No floating-point arithmetic is used. */
+export function euro(cents: number): string {
+  const absolute = Math.abs(Math.trunc(cents))
+  const whole = Math.floor(absolute / 100).toLocaleString('en-US')
+  return `${cents < 0 ? '-' : ''}€${whole}.${String(absolute % 100).padStart(2, '0')}`
+}
+
+export function priceDelta(cents: number): string {
+  if (cents === 0) return 'No extra charge'
+  return `${cents > 0 ? '+' : '-'}${euro(Math.abs(cents))}`
+}
+
+export function groupRule(group: Pick<PublicGroup, 'min_selections' | 'max_selections'>): string {
+  if (group.min_selections === 0 && group.max_selections === 1) return 'Optional · choose up to 1'
+  if (group.min_selections === 0) return `Optional · choose up to ${group.max_selections}`
+  if (group.min_selections === group.max_selections) return `Required · choose ${group.min_selections}`
+  return `Required · choose ${group.min_selections}–${group.max_selections}`
+}
+
+const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+
+export function weekdayName(weekday: number): string {
+  return weekdays[weekday - 1] ?? `Day ${weekday}`
+}
+
+export function hourRange(hour: PublicOpeningHour): string {
+  return `${hour.opens_at}–${hour.closes_at}${hour.closes_next_day ? ' next day' : ''}`
+}
+
+export function dishCount(menu: PublicMenu): number {
+  return menu.categories.reduce((total, category) => total + category.products.length, 0)
+}
