@@ -1,0 +1,11 @@
+# Cart architecture — Day 8
+
+The public React app stores one branch per cart in `CartProvider`. `cart-domain.ts` owns selection rules and immutable add, edit, quantity and removal operations. A line holds a stable client ID, branch/product IDs, canonical sorted distinct choice IDs, quantity (1–20), an optional 500-character kitchen note, and a small display snapshot. Identical product, choice and note configurations merge up to 20 units; different choices or notes remain separate lines. The cart has at most 20 lines.
+
+Persistence uses `localStorage` key `sofra.cart.v1` and an explicit version. Loading checks the 32 KiB bound, object shape, IDs, limits, duplicate entries and snapshot values. Bad entries are discarded; malformed JSON or unsupported versions reset to an empty cart. Storage failures leave the in-memory cart usable. Restored image URLs are discarded, so a manipulated storage record cannot cause an arbitrary image request. No credentials or personal account data are persisted. Kitchen notes are stored locally by design and should not contain personal details.
+
+The product dialog validates required, optional and maximum group choices using distinct IDs. Optional single choice groups provide a clear action; quantity and calculated display price use integer cents. A cross-branch add pauses for explicit keep/replace confirmation, preserving the pending configuration. The cart page allows edits, quantity changes, removal and confirmed clearing.
+
+`/cart` requests the [server quote](../api/cart-quote.md) whenever branch, products, choices, quantities or notes change. In-flight requests are aborted, and responses are keyed to their input signature so a result for another branch or cart cannot appear as current. It shows current server prices and per-line issues. A changed price needs explicit acknowledgment before the cart is marked reviewed. Invalid or unavailable items remain removable; available items can be reconfigured from the current public menu. A failed quote has a retry action and no authoritative subtotal. The server owns every quoted monetary value; local snapshots are estimates only.
+
+The review page does not place an order. Pickup time, capacity, taxes or later charges are not calculated. Day 10 order placement will need to recalculate and snapshot prices transactionally.

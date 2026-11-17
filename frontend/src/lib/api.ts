@@ -34,13 +34,14 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   if (!response.ok) {
     if (response.status === 401 && path !== '/api/auth/login') window.dispatchEvent(new Event('sofra:session-expired'))
     const body = await response.json().catch(() => ({}))
-    throw new ApiError(response.status, typeof body.message === 'string' ? body.message : `Request failed (HTTP ${response.status}).`, body.errors || {})
+    throw new ApiError(response.status, typeof body.message === 'string' && body.message.trim() ? body.message : `Request failed (HTTP ${response.status}).`, body.errors || {})
   }
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }
 
 async function csrf(): Promise<void> { await request('/sanctum/csrf-cookie') }
+export async function ensureCsrf(): Promise<void> { if (!xsrfToken()) await csrf() }
 
 export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   const data = await request<HealthResponse>('/api/health', { signal })
