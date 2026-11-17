@@ -14,6 +14,7 @@ The API returns JSON for `/api/*`. Validation failures are 422, unauthenticated 
 | `POST /api/auth/login` | Visitor with stateful session and CSRF | `email`, `password` | 200, safe profile |
 | `POST /api/auth/logout` | Authenticated with CSRF | None | 204 |
 | `GET /api/auth/me` | Authenticated | None | 200, safe profile |
+| `PATCH /api/auth/profile` | Authenticated with CSRF | `name` | 200, updated safe profile |
 | `GET /api/staff/branches` | Active staff or administrator | None | Authorized branch list with role |
 | `GET /api/staff/branches/{branch}/context` | Active membership in branch or administrator | None | Minimal branch identity and current role |
 | `GET /api/staff/branches/{branch}/memberships` | Branch manager or administrator | None | Branch membership list |
@@ -21,6 +22,8 @@ The API returns JSON for `/api/*`. Validation failures are 422, unauthenticated 
 | `PATCH /api/staff/branches/{branch}/memberships/{membership}` | Branch manager or administrator | `role` and/or `is_active` | 200, updated membership |
 
 Public registration rejects **any** unexpected field, including `is_platform_admin`, `role`, `branch_id`, or `staff_memberships`; nothing is partially created. Email is trimmed and lowercased for both registration and login. Passwords must be at least 12 characters and are hashed by Laravel's `hashed` model cast. The safe profile contains ID, name, email, administrator flag, and active staff memberships with branch and restaurant names. Password hashes, tokens, and unrelated users are absent.
+
+Authenticated users can update their own display name with `PATCH /api/auth/profile` after obtaining the Sanctum CSRF cookie. The strict request accepts only `name`; surrounding whitespace is trimmed, and the resulting value must be 2–160 characters and non-empty. Email is read-only because changing it requires a future verification workflow. The endpoint derives identity from the authenticated session and cannot update a supplied user ID, administrator flag, role, membership, branch assignment or other authorization field. It returns the same `data` profile shape as login and `/api/auth/me`, including unchanged active memberships.
 
 ## Roles and permissions
 
