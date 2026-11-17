@@ -1,13 +1,14 @@
 # Day 9 progress — customer profile
 
-Day 9 adds self-service display-name management to the authenticated account page. This branch was created from `main` at `69c14eb` (the Day 7 baseline) and contains the profile implementation on top of that snapshot.
+Day 9 adds self-service display-name management to the authenticated account page. It was merged into `main` through PR #9 on November 17, 2026 (merge commit `9989185`). The Day 9 branch started from the Day 7 baseline (`69c14eb`), before the Day 8 cart implementation had been integrated into `main`.
 
 ## Repository integration history
 
+- PR #7 merged Day 7 public discovery and menus into `main` (merge commit `69c14eb`).
 - PR #8 merged the Day 8 cart implementation into `feat/day-07-public-menu`, not into `main`.
-- PR #10 later merged a revert branch into `main`. Because Day 8 had not reached `main`, the resulting tree was unchanged from the pre-revert `main` tree; it did not restore or remove the Day 8 feature there.
-- Day 8 is being reintroduced directly on current `main` in [PR #11](https://github.com/XtremeThaqi/praktika-p2-thaqi/pull/11).
-- This Day 9 branch has not yet been synchronized with PR #11. Before merging Day 9, update this branch from the post-PR-#11 `main` and preserve both feature sets in `README.md`, `backend/routes/api.php`, and `frontend/src/lib/api.ts`. Rerun CI after that synchronization.
+- PR #10 merged a revert branch into `main`. Because Day 8 had never reached `main`, the revert left the pre-Day-8 `main` source tree unchanged.
+- PR #9 merged the Day 9 profile feature into `main` (merge commit `9989185`).
+- PR #11 reapplies Day 8 directly on top of the post-Day-9 `main`. Its branch now includes the Day 9 merge and retains the Day 8 cart code. Both `PATCH /api/auth/profile` and `POST /api/public/branches/{branch}/cart/quote` are preserved.
 
 ## Implemented
 
@@ -17,7 +18,7 @@ Day 9 adds self-service display-name management to the authenticated account pag
 - `/account` includes a profile form with read-only email, validation, duplicate-submit protection, saving state, success feedback and recoverable network/session errors.
 - AuthContext synchronizes the returned profile globally, so the account page and navigation update without a reload.
 
-## Verification on implementation commit
+## Verification on the Day 9 implementation
 
 - SQLite: **106 tests, 535 assertions passed**.
 - Isolated MariaDB `praktika_p2_test`: **106 tests, 535 assertions passed**.
@@ -25,6 +26,7 @@ Day 9 adds self-service display-name management to the authenticated account pag
 - Frontend: **2 tests passed**; lint and production build passed.
 - Browser checks covered login, account load, normalized save, immediate heading update, invalid-name feedback, read-only email, logout/re-login, keyboard focus, and 390/768/1440px layouts.
 - [CI run 44093364937](https://github.com/XtremeThaqi/praktika-p2-thaqi/actions/runs/44093364937) passed all three jobs on implementation commit `c01b526`.
+- [CI run 44099158210](https://github.com/XtremeThaqi/praktika-p2-thaqi/actions/runs/44099158210) passed all three jobs on the Day 9 documentation follow-up commit `379d94c`.
 
 The implementation adds no database migration.
 
