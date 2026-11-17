@@ -137,4 +137,4 @@ Category, product, assigned group, group choice and opening-hour order follows p
 - `/menu` — published branch discovery with debounced search, loading skeletons, empty and error states, retry, and pagination.
 - `/menu/:branchId` — restaurant hero, category navigation with scroll spy, responsive product cards, accessible product dialog, and explicit loading, empty, error and 404 states.
 
-The public pages use a dedicated dark layout and the shared Sofra brand. Day 8 adds a client cart and the separate [read-only quote API](cart-quote.md); these GET routes remain display-only. Checkout, order placement, kitchen, payment and notification behavior remain later work.
+The public pages use a dedicated dark layout and the shared Sofra brand. They do not include cart, checkout, ordering, kitchen, payment or notification behavior. This API is display-only; ordering endpoints and prices computed from selections belong to later days.

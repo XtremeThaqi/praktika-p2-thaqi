@@ -1,6 +1,6 @@
 # Sofra — Restaurant Food Ordering Platform
 
-Sofra is a restaurant pickup ordering platform being built for Project 02 of the Shkolla Digjitale Lipjan professional internship. Days 1–3 established the application, data model, and authentication. Day 4 added restaurant administration and authorized branch management. Day 5 added branch-isolated menu tables and pricing rules. Day 6 added a manager menu editor. Day 7 adds public branch discovery and customer menus. Day 8 adds product customization, a local shopping cart and read-only server price quotes. Order placement belongs to later days.
+Sofra is a restaurant pickup ordering platform being built for Project 02 of the Shkolla Digjitale Lipjan professional internship. Days 1–3 established the application, data model, and authentication. Day 4 added restaurant administration and authorized branch management. Day 5 added branch-isolated menu tables and pricing rules. Day 6 added a manager menu editor backed by authenticated Laravel endpoints. Day 7 adds read-only public branch discovery and customer menus. Ordering features belong to later days.
 
 ## Stack and structure
 
@@ -83,7 +83,6 @@ php vendor/bin/pint --test
 
 ```powershell
 cd frontend
-npm test
 npm run lint
 npm run build
 ```
@@ -94,6 +93,6 @@ The [ER diagram](docs/database/er-diagram.md) covers the planned platform, while
 
 ## Git workflow and status
 
-Work is developed on a `feat/day-XX-*` branch and reviewed through a Pull Request. Day 8 uses `feat/day-08-shopping-cart`, stacked on the unmerged Day 7 branch. Keep unrelated changes and secrets out of commits.
+Work is developed on a `feat/day-XX-*` branch and reviewed through a Pull Request into `main`. Day 7 uses `feat/day-07-public-menu`. Keep unrelated changes and secrets out of commits.
 
-**Current status:** Day 8 cart review. See the [Day 8 report](docs/day-08-progress.md), [cart architecture](docs/frontend/cart-architecture.md), [quote API](docs/api/cart-quote.md), [Day 7 report](docs/day-07-progress.md) and [public menu API](docs/api/public-menu.md). To add optional fictional menus after foundation seeding, run `php artisan db:seed --class=MenuDemoSeeder` from `backend/`. Seeded restaurants start as `pending`; approve one through administration before expecting it in public discovery. The cart stays in the browser and no order is placed. Kitchen workflow, WebSocket tracking and payment remain future work. Earlier reports: [Day 1](docs/day-01-progress.md), [Day 2](docs/day-02-progress.md), [Day 3](docs/day-03-progress.md), [Day 4](docs/day-04-progress.md), [Day 5](docs/day-05-progress.md), [Day 6](docs/day-06-progress.md).
+**Current status:** Day 7 public menus. See the [Day 7 report](docs/day-07-progress.md) and [public menu API contract](docs/api/public-menu.md). To add optional fictional menus after foundation seeding, run `php artisan db:seed --class=MenuDemoSeeder` from `backend/`. Seeded restaurants start as `pending`; approve one through administration before expecting it in public discovery. Restaurant/branch management, authenticated menu editing, and read-only public branch menus are implemented. Ordering, kitchen workflow, WebSocket tracking, and payment remain future work. Earlier reports: [Day 1](docs/day-01-progress.md), [Day 2](docs/day-02-progress.md), [Day 3](docs/day-03-progress.md), [Day 4](docs/day-04-progress.md), [Day 5](docs/day-05-progress.md), [Day 6](docs/day-06-progress.md).
