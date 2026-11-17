@@ -94,6 +94,6 @@ The [ER diagram](docs/database/er-diagram.md) covers the planned platform, while
 
 ## Git workflow and status
 
-Work is developed on a `feat/day-XX-*` branch and reviewed through a Pull Request. Day 8 uses `feat/day-08-shopping-cart`, stacked on the unmerged Day 7 branch. Keep unrelated changes and secrets out of commits.
+Work is developed on a `feat/day-XX-*` branch and reviewed through a Pull Request into `main`. Day 7 public discovery is already merged into `main`. Day 8 is being restored from `feat/day-08-shopping-cart-mainline` through [PR #11](https://github.com/XtremeThaqi/praktika-p2-thaqi/pull/11); it is based directly on current `main`. Keep unrelated changes and secrets out of commits.
 
 **Current status:** Day 8 cart review. See the [Day 8 report](docs/day-08-progress.md), [cart architecture](docs/frontend/cart-architecture.md), [quote API](docs/api/cart-quote.md), [Day 7 report](docs/day-07-progress.md) and [public menu API](docs/api/public-menu.md). To add optional fictional menus after foundation seeding, run `php artisan db:seed --class=MenuDemoSeeder` from `backend/`. Seeded restaurants start as `pending`; approve one through administration before expecting it in public discovery. The cart stays in the browser and no order is placed. Kitchen workflow, WebSocket tracking and payment remain future work. Earlier reports: [Day 1](docs/day-01-progress.md), [Day 2](docs/day-02-progress.md), [Day 3](docs/day-03-progress.md), [Day 4](docs/day-04-progress.md), [Day 5](docs/day-05-progress.md), [Day 6](docs/day-06-progress.md).
