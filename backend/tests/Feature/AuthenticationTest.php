@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Branch;
 use App\Models\StaffMembership;
 use App\Models\User;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
@@ -104,5 +105,43 @@ class AuthenticationTest extends TestCase
             ->withHeader('X-CSRF-TOKEN', 'valid-test-token')
             ->postJson('/api/auth/register', $this->registration())->assertCreated();
         $this->assertDatabaseCount('users', 1);
+    }
+
+    public function test_visitor_cannot_update_profile(): void
+    {
+        $this->stateful()->patchJson('/api/auth/profile', ['name' => 'Updated Name'])->assertUnauthorized();
+    }
+
+    public function test_authenticated_user_can_update_only_their_name_and_keep_access(): void
+    {
+        $user = User::factory()->create(['name' => 'Original Name', 'email' => 'member@example.com']);
+        $branch = Branch::factory()->create();
+        $membership = StaffMembership::factory()->create([
+            'user_id' => $user->id,
+            'branch_id' => $branch->id,
+            'role' => StaffMembership::ROLE_MANAGER,
+            'is_active' => true,
+        ]);
+        $this->actingAs($user)->stateful()->patchJson('/api/auth/profile', ['name' => '  Updated Name  '])
+            ->assertOk()->assertJsonPath('data.name', 'Updated Name')->assertJsonPath('data.email', 'member@example.com')
+            ->assertJsonPath('data.memberships.0.branch_id', $branch->id);
+        $this->actingAs($user)->stateful()->getJson('/api/auth/me')->assertJsonPath('data.name', 'Updated Name');
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'name' => 'Updated Name']);
+        $this->assertDatabaseHas('staff_memberships', ['id' => $membership->id, 'role' => StaffMembership::ROLE_MANAGER, 'is_active' => true]);
+    }
+
+    public function test_profile_rejects_privileged_unexpected_and_invalid_fields(): void
+    {
+        $user = User::factory()->create(['email' => 'member@example.com']);
+        foreach ([['email' => 'changed@example.com'], ['is_platform_admin' => true], ['role' => StaffMembership::ROLE_MANAGER], ['branch_id' => 1], ['name' => ''], ['name' => '  '], ['name' => str_repeat('a', 161)]] as $payload) {
+            $this->actingAs($user)->stateful()->patchJson('/api/auth/profile', $payload)->assertUnprocessable();
+        }
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'email' => 'member@example.com', 'is_platform_admin' => false]);
+    }
+
+    public function test_platform_administrator_keeps_privileges_after_profile_update(): void
+    {
+        $user = User::factory()->create(['is_platform_admin' => true, 'email' => 'admin@example.com']);
+        $this->actingAs($user)->stateful()->patchJson('/api/auth/profile', ['name' => 'Platform Admin'])->assertOk()->assertJsonPath('data.is_platform_admin', true);
     }
 }
