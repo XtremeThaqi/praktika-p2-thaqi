@@ -50,6 +50,10 @@ export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
 }
 
 export async function me(): Promise<Profile> { return (await request<{ data: Profile }>('/api/auth/me')).data }
+export async function updateProfile(name: string): Promise<Profile> {
+  await csrf()
+  return (await request<{ data: Profile }>('/api/auth/profile', { method: 'PATCH', body: JSON.stringify({ name }) })).data
+}
 export async function login(email: string, password: string): Promise<Profile> {
   await csrf()
   return (await request<{ data: Profile }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })).data

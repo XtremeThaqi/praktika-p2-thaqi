@@ -69,6 +69,27 @@ class AuthController extends Controller
         return response()->json(['data' => $profiles->for($request->user())]);
     }
 
+    public function updateProfile(Request $request, AuthProfile $profiles): JsonResponse
+    {
+        $unexpected = array_diff(array_keys($request->all()), ['name']);
+        if ($unexpected !== []) {
+            throw ValidationException::withMessages(['request' => 'Unexpected profile fields are not allowed.']);
+        }
+
+        if (is_string($request->input('name'))) {
+            $request->merge(['name' => trim($request->input('name'))]);
+        }
+
+        $data = Validator::make($request->all(), [
+            'name' => ['required', 'string', 'min:2', 'max:160'],
+        ])->validate();
+
+        $user = $request->user();
+        $user->forceFill(['name' => $data['name']])->save();
+
+        return response()->json(['data' => $profiles->for($user->refresh())]);
+    }
+
     public function logout(Request $request): JsonResponse
     {
         Auth::guard('web')->logout();

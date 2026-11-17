@@ -22,3 +22,8 @@ Day 8 was implemented on top of the Day 7 public-menu work while PR #7 was still
 ## Scope and limits
 
 Cart content remains local to one browser. A quote is a current review, not an order or guaranteed price. Order creation, pickup capacity reservation, payment and kitchen workflow remain later work. No development database reset or destructive migration was run.
+
+
+## Integration after Day 9
+
+Day 9 profile management was merged into `main` through PR #9 on November 17, 2026. PR #11 was opened before that merge, so its branch has now integrated the resulting `main` commit while preserving the Day 8 cart implementation. The combined source retains the cart quote endpoint and the authenticated profile endpoint, the cart API helpers and the profile update helper, and both sets of frontend account/cart features.
