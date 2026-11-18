@@ -68,3 +68,12 @@ export async function logout(): Promise<void> {
   catch (error) { if (!(error instanceof ApiError && error.status === 401)) throw error }
 }
 export async function staffBranches(): Promise<StaffBranch[]> { return (await request<{ data: StaffBranch[] }>('/api/staff/branches')).data }
+
+export type OrderLineInput = { product_id: number; choice_ids: number[]; quantity: number; note?: string | null }
+export type CustomerOrder = { id: number; branch_id: number; status: string; pickup_mode: 'asap' | 'scheduled'; requested_pickup_at_utc: string | null; total_cents: number; items: Array<{ product_name_snapshot: string; quantity: number; unit_price_cents: number; line_total_cents: number; note?: string | null; options: Array<{ choice_name_snapshot: string }> }> }
+export async function createOrder(input: { branch_id: number; pickup_mode: 'asap' | 'scheduled'; scheduled_slot_start?: string; expected_total_cents: number; lines: OrderLineInput[] }, idempotencyKey: string): Promise<CustomerOrder> {
+  await csrf()
+  return (await request<{ data: CustomerOrder }>('/api/orders', { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(input) })).data
+}
+export async function customerOrders(): Promise<CustomerOrder[]> { return (await request<{ data: { data: CustomerOrder[] } }>('/api/orders')).data.data }
+export async function pickupSlots(branchId: number, date: string): Promise<Array<{ starts_at: string; ends_at: string; remaining: number; available: boolean }>> { return (await request<{ data: Array<{ starts_at: string; ends_at: string; remaining: number; available: boolean }> }>(`/api/public/branches/${branchId}/pickup-slots?date=${encodeURIComponent(date)}`)).data }

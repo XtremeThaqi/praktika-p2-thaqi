@@ -35,23 +35,27 @@ Status and role values are kept as short strings for portability between MariaDB
 
 The exact columns, composite branch foreign keys, CHECK constraints, indexes, pricing and authorization boundaries are in [menu-architecture.md](menu-architecture.md). These six tables are implemented, not deferred.
 
+## Day 10 ordering entities
+
+Day 10 adds `pickup_slots`, `orders`, `order_items`, `order_item_options`, `order_status_history`, `payments` and `idempotency_keys`. Orders are customer-owned, start as `pending`, and use integer euro cents. Scheduled slots are generated in the branch IANA timezone and stored as UTC; reservation and release happen under row locks in the same transaction as the order. Order item and option names/prices are immutable snapshots. All order-related foreign keys restrict deletion.
+
 ## Deferred entity catalogue
 
 The keys below are the intended contract for later migrations. Exact column lengths and secondary indexes may be refined when their workflows are implemented; Days 1–5 do not create these remaining tables.
 
 | Table | Purpose, foreign keys, and integrity/index plan |
 | --- | --- |
-| `pickup_slots` | Actual UTC pickup intervals; FK `branch_id`; capacity and reserved count; unique `(branch_id, starts_at_utc)`, index `(branch_id, starts_at_utc, ends_at_utc)`. Reserve/release under row lock and a transaction; enforce `0 ≤ reserved_count ≤ capacity`. |
-| `orders` | Branch/customer order; FKs `branch_id`, `customer_id → users.id`, optional `pickup_slot_id`; status/version, requested and estimated pickup times, `total_cents`; indexes `(branch_id, status, estimated_ready_at_utc)` and `(customer_id, created_at)`. Slot must belong to the order branch. |
-| `order_items` | FK `order_id`, FK `product_id`; product name and unit-price snapshots, quantity, `line_total_cents`; index `order_id`. Product hard deletion restricted. |
-| `order_item_options` | FK `order_item_id`, FK `option_choice_id`; name and price-delta snapshots; index `order_item_id`. Choice hard deletion restricted. |
+| `pickup_slots` | Implemented Day 10; actual UTC pickup intervals with capacity and reserved count; unique `(branch_id, starts_at_utc)`. |
+| `orders` | Implemented Day 10; branch/customer order with pickup mode, status/version, requested and estimated pickup times, and `total_cents`. |
+| `order_items` | Implemented Day 10; immutable product/name/price snapshots, quantity, note and line total. |
+| `order_item_options` | Implemented Day 10; immutable group/choice/price-delta snapshots. |
 | `item_preparation_statuses` | Append-only item/station work events; FKs `order_item_id`, `station_id`, `changed_by → users.id`; index `(order_item_id, changed_at_utc)`. |
-| `order_status_history` | Append-only status transitions with actor, reason and version; FKs `order_id`, `changed_by`; unique `(order_id, version)`, index `(order_id, changed_at_utc)`. |
+| `order_status_history` | Implemented Day 10; append-only status transitions with unique order/version. |
 | `ready_time_history` | Append-only estimate changes with old/new UTC times, reason and actor; FKs `order_id`, `changed_by`; index `(order_id, created_at)`. |
 | `notifications` | Persistent in-app messages; FKs `user_id`, optional `order_id`; index `(user_id, read_at_utc, created_at)`. |
-| `payments` | One row per order for pickup payment state and amount; unique FK `order_id`, optional FK `recorded_by → users.id`; index `(status, paid_at_utc)`. Status is independent of order status. |
+| `payments` | Implemented Day 10; one unpaid pay-on-pickup row per order. |
 | `pickup_tokens` | One random token per order, stored only as a hash; unique FK `order_id`, unique `token_hash`, optional FK `verified_by`; index `expires_at_utc`. Consumed once in a transaction. QR contains no personal data. |
-| `idempotency_keys` | Retry deduplication; FKs `user_id`, `branch_id`, optional `order_id`; unique `(user_id, key)`, request hash and expiry index. Same key with different payload is rejected. |
+| `idempotency_keys` | Implemented Day 10; unique `(user_id, key)`, normalized request hash, resulting order and expiry. |
 
 ## Cross-branch isolation and history
 
