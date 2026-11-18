@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BranchManagementController;
 use App\Http\Controllers\Api\CartQuoteController;
+use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\MenuManagementController;
 use App\Http\Controllers\Api\OpeningHoursController;
 use App\Http\Controllers\Api\PickupSettingsController;
@@ -24,11 +25,16 @@ Route::post('/auth/login', [AuthController::class, 'login'])->middleware('thrott
 Route::get('/public/branches', [PublicMenuController::class, 'branches']);
 Route::get('/public/branches/{branch}/menu', [PublicMenuController::class, 'show']);
 Route::post('/public/branches/{branch}/cart/quote', CartQuoteController::class)->middleware('throttle:30,1');
+Route::get('/public/branches/{branch}/pickup-slots', [OrderController::class, 'slots']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::patch('/auth/profile', [AuthController::class, 'updateProfile']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
+    Route::post('/orders', [OrderController::class, 'store']);
+    Route::get('/orders', [OrderController::class, 'index']);
+    Route::get('/orders/{order}', [OrderController::class, 'show']);
+    Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel']);
 
     Route::get('/staff/branches', [StaffBranchController::class, 'index']);
     Route::get('/staff/branches/{branch}/context', [StaffBranchController::class, 'context']);
