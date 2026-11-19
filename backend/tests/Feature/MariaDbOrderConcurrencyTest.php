@@ -28,10 +28,11 @@ class MariaDbOrderConcurrencyTest extends TestCase
         $restaurant = Restaurant::factory()->create(['status' => Restaurant::STATUS_APPROVED, 'approved_at' => now()]);
         $branch = Branch::factory()->create(['restaurant_id' => $restaurant->id, 'max_pickup_orders_per_slot' => 1]);
         $slot = PickupSlot::create(['branch_id' => $branch->id, 'starts_at_utc' => Carbon::parse('2030-01-01 10:00:00', 'UTC'), 'ends_at_utc' => Carbon::parse('2030-01-01 10:30:00', 'UTC'), 'capacity' => 1, 'reserved_count' => 0]);
-        $directory = sys_get_temp_dir().'\sofra-order-lock-'.bin2hex(random_bytes(6));
-        mkdir($directory);
+        $directory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'sofra-order-lock-'.bin2hex(random_bytes(6));
+        mkdir($directory, 0700, false);
 
-        $worker = function (string $marker, int $holdSeconds = 0) use ($slot, $directory): int {
+        try {
+            $worker = function (string $marker, int $holdSeconds = 0) use ($slot, $directory): int {
             $connection = DB::connection();
             try {
                 $connection->beginTransaction();
@@ -41,9 +42,9 @@ class MariaDbOrderConcurrencyTest extends TestCase
                 $connection->table('pickup_slots')->where('id', $slot->id)->update(['reserved_count' => $locked->reserved_count + 1]);
                 $connection->commit(); file_put_contents($directory.DIRECTORY_SEPARATOR.$marker.'-result', 'reserved'); return 0;
             } catch (\Throwable $exception) { if ($connection->transactionLevel() > 0) $connection->rollBack(); file_put_contents($directory.DIRECTORY_SEPARATOR.$marker.'-result', get_class($exception)); return 1; }
-        };
+            };
 
-        if (function_exists('pcntl_fork')) {
+            if (function_exists('pcntl_fork')) {
             $first = pcntl_fork();
             if ($first === 0) { exit($worker('first', 2)); }
             $deadline = microtime(true) + 5;
@@ -52,7 +53,7 @@ class MariaDbOrderConcurrencyTest extends TestCase
             if ($second === 0) { exit($worker('second')); }
             pcntl_waitpid($first, $firstStatus); pcntl_waitpid($second, $secondStatus);
             $this->assertSame(0, pcntl_wexitstatus($firstStatus)); $this->assertSame(0, pcntl_wexitstatus($secondStatus));
-        } else {
+            } else {
             $workerPath = realpath(__DIR__.'/../Support/MariaDbSlotWorker.php');
             $first = $this->startWorker($workerPath, $slot->id, $directory, 'first', 2);
             $deadline = microtime(true) + 5;
@@ -61,11 +62,14 @@ class MariaDbOrderConcurrencyTest extends TestCase
             fclose($first['pipes'][0]); fclose($first['pipes'][1]); fclose($first['pipes'][2]);
             fclose($second['pipes'][0]); fclose($second['pipes'][1]); fclose($second['pipes'][2]);
             $this->assertSame(0, proc_close($first['process'])); $this->assertSame(0, proc_close($second['process']));
+            }
+            $this->assertSame(1, PickupSlot::findOrFail($slot->id)->reserved_count);
+            $results = [file_get_contents($directory.DIRECTORY_SEPARATOR.'first-result'), file_get_contents($directory.DIRECTORY_SEPARATOR.'second-result')]; sort($results);
+            $this->assertSame(['full', 'reserved'], $results);
+        } finally {
+            foreach (glob($directory.DIRECTORY_SEPARATOR.'*') ?: [] as $file) @unlink($file);
+            @rmdir($directory);
         }
-        $this->assertSame(1, PickupSlot::findOrFail($slot->id)->reserved_count);
-        $results = [file_get_contents($directory.DIRECTORY_SEPARATOR.'first-result'), file_get_contents($directory.DIRECTORY_SEPARATOR.'second-result')]; sort($results);
-        $this->assertSame(['full', 'reserved'], $results);
-        foreach (glob($directory.DIRECTORY_SEPARATOR.'*') ?: [] as $file) @unlink($file); @rmdir($directory);
     }
 
     /** @return array{process: resource, pipes: array<int, resource>} */
