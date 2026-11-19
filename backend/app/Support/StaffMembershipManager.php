@@ -12,9 +12,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class StaffMembershipManager
 {
-    public function assign(User $actor, Branch $branch, User $target, string $role): StaffMembership
+    public function assign(User $actor, Branch $branch, User $target, string $role, ?int $stationId = null): StaffMembership
     {
-        return DB::transaction(function () use ($actor, $branch, $target, $role) {
+        return DB::transaction(function () use ($actor, $branch, $target, $role, $stationId) {
             $this->assertManagerStillActive($actor, $branch);
             $this->assertTargetAllowed($actor, $target, $role);
 
@@ -31,6 +31,7 @@ class StaffMembershipManager
 
             $membership ??= new StaffMembership(['user_id' => $target->id, 'branch_id' => $branch->id]);
             $membership->role = $role;
+            $membership->station_id = $role === StaffMembership::ROLE_KITCHEN ? $stationId : null;
             $membership->is_active = true;
             $membership->save();
 
@@ -40,9 +41,9 @@ class StaffMembershipManager
         }, 3);
     }
 
-    public function update(User $actor, Branch $branch, StaffMembership $membership, ?string $role, ?bool $isActive): StaffMembership
+    public function update(User $actor, Branch $branch, StaffMembership $membership, ?string $role, ?bool $isActive, ?int $stationId = null, bool $stationProvided = false): StaffMembership
     {
-        return DB::transaction(function () use ($actor, $branch, $membership, $role, $isActive) {
+        return DB::transaction(function () use ($actor, $branch, $membership, $role, $isActive, $stationId, $stationProvided) {
             $this->assertManagerStillActive($actor, $branch);
             $target = User::whereKey($membership->user_id)->lockForUpdate()->firstOrFail();
             $locked = StaffMembership::whereKey($membership->id)->lockForUpdate()->firstOrFail();
@@ -61,6 +62,11 @@ class StaffMembershipManager
             }
             if ($isActive !== null) {
                 $locked->is_active = $isActive;
+            }
+            if ($locked->role !== StaffMembership::ROLE_KITCHEN) {
+                $locked->station_id = null;
+            } elseif ($stationProvided) {
+                $locked->station_id = $stationId;
             }
             $locked->save();
 
@@ -97,6 +103,7 @@ class StaffMembershipManager
         return [
             'user_id' => $membership->user_id,
             'role' => $membership->role,
+            'station_id' => $membership->station_id,
             'is_active' => $membership->is_active,
         ];
     }

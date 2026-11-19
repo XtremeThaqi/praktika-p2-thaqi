@@ -1,7 +1,8 @@
 export type HealthResponse = { status: 'ok'; service: string }
-export type Membership = { branch_id: number; branch_name: string; restaurant_id: number; restaurant_name: string; role: 'manager' | 'kitchen' | 'pickup' }
+export type Membership = { branch_id: number; branch_name: string; restaurant_id: number; restaurant_name: string; role: 'manager' | 'kitchen' | 'pickup'; station_id?: number | null; station_name?: string | null }
 export type Profile = { id: number; name: string; email: string; is_platform_admin: boolean; memberships: Membership[] }
 export type StaffBranch = { id: number; name: string; city: string; status: string; restaurant: { id: number; name: string }; role: string }
+export type StaffBranchContext = StaffBranch & { timezone: string; default_prep_minutes: number }
 
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
 
@@ -68,6 +69,7 @@ export async function logout(): Promise<void> {
   catch (error) { if (!(error instanceof ApiError && error.status === 401)) throw error }
 }
 export async function staffBranches(): Promise<StaffBranch[]> { return (await request<{ data: StaffBranch[] }>('/api/staff/branches')).data }
+export async function staffBranchContext(branchId: number): Promise<StaffBranchContext> { return (await request<{ data: StaffBranchContext }>(`/api/staff/branches/${branchId}/context`)).data }
 
 export type OrderLineInput = { product_id: number; choice_ids: number[]; quantity: number; note?: string | null }
 export type CustomerOrder = { id: number; branch_id: number; status: string; pickup_mode: 'asap' | 'scheduled'; requested_pickup_at_utc: string | null; total_cents: number; items: Array<{ product_name_snapshot: string; quantity: number; unit_price_cents: number; line_total_cents: number; note?: string | null; options: Array<{ choice_name_snapshot: string }> }> }

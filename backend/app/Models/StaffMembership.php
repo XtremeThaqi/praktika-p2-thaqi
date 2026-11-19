@@ -20,11 +20,11 @@ class StaffMembership extends Model
 
     public const ROLE_PICKUP = 'pickup';
 
-    protected $fillable = ['user_id', 'branch_id', 'role', 'is_active'];
+    protected $fillable = ['user_id', 'branch_id', 'station_id', 'role', 'is_active'];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return ['station_id' => 'integer', 'is_active' => 'boolean'];
     }
 
     public function user(): BelongsTo
@@ -35,5 +35,10 @@ class StaffMembership extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
+    }
+
+    public function station(): BelongsTo
+    {
+        return $this->belongsTo(Station::class);
     }
 }

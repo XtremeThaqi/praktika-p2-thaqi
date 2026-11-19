@@ -16,7 +16,7 @@ class AuthProfile
                 StaffMembership::ROLE_KITCHEN,
                 StaffMembership::ROLE_PICKUP,
             ])
-            ->with('branch.restaurant')
+            ->with(['branch.restaurant', 'station:id,name'])
             ->get()
             ->map(fn (StaffMembership $membership) => [
                 'branch_id' => $membership->branch_id,
@@ -24,6 +24,8 @@ class AuthProfile
                 'restaurant_id' => $membership->branch->restaurant_id,
                 'restaurant_name' => $membership->branch->restaurant->name,
                 'role' => $membership->role,
+                'station_id' => $membership->station_id,
+                'station_name' => $membership->station?->name,
             ])
             ->values()
             ->all();
