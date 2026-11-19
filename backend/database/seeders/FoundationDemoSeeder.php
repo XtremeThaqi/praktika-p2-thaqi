@@ -6,6 +6,7 @@ use App\Models\Branch;
 use App\Models\BusinessCategory;
 use App\Models\Restaurant;
 use App\Models\StaffMembership;
+use App\Models\Station;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
@@ -93,6 +94,17 @@ class FoundationDemoSeeder extends Seeder
                 ],
                 ['role' => $assignment['role']],
             );
+        }
+
+        // Menu seeding is optional; when it has already created the demo station,
+        // scope the demo kitchen user so station isolation can be demonstrated.
+        $demoStation = Station::where('branch_id', $center->id)->where('slug', 'demo-menu-kitchen')->first();
+        if ($demoStation) {
+            StaffMembership::where('user_id', User::where('email', 'kitchen@demo.sofra.invalid')->firstOrFail()->id)
+                ->where('branch_id', $center->id)
+                ->where('role', StaffMembership::ROLE_KITCHEN)
+                ->whereNull('station_id')
+                ->update(['station_id' => $demoStation->id]);
         }
     }
 }

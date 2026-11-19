@@ -1,0 +1,634 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Branch;
+use App\Models\MenuCategory;
+use App\Models\OpeningHour;
+use App\Models\Order;
+use App\Models\PickupSlot;
+use App\Models\Product;
+use App\Models\ReadyTimeHistory;
+use App\Models\Restaurant;
+use App\Models\StaffMembership;
+use App\Models\Station;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class OrderManagementTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Branch $branch;
+
+    private Branch $otherBranch;
+
+    private Station $grill;
+
+    private Station $drinks;
+
+    private Product $grillProduct;
+
+    private Product $drinkProduct;
+
+    private User $manager;
+
+    private User $kitchenGrill;
+
+    private User $kitchenDrinks;
+
+    private User $kitchenAll;
+
+    private User $pickup;
+
+    private int $sequence = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // This PHP runtime lacks the Europe/Pristina tzdata alias; Europe/Belgrade has the same DST rules.
+        Carbon::setTestNow(Carbon::parse('2026-11-19 10:00:00', 'Europe/Belgrade'));
+
+        $restaurant = Restaurant::factory()->create(['status' => Restaurant::STATUS_APPROVED, 'approved_at' => now()]);
+        $this->branch = Branch::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'timezone' => 'Europe/Belgrade',
+            'slot_interval_minutes' => 30,
+            'advance_booking_days' => 2,
+            'max_pickup_orders_per_slot' => 2,
+        ]);
+        $this->otherBranch = Branch::factory()->create(['restaurant_id' => $restaurant->id]);
+        OpeningHour::create(['branch_id' => $this->branch->id, 'weekday' => 4, 'opens_at' => '09:00', 'closes_at' => '17:00']);
+
+        $category = MenuCategory::factory()->create(['branch_id' => $this->branch->id]);
+        $this->grill = Station::factory()->create(['branch_id' => $this->branch->id, 'name' => 'Grill']);
+        $this->drinks = Station::factory()->create(['branch_id' => $this->branch->id, 'name' => 'Drinks']);
+        $this->grillProduct = Product::factory()->create([
+            'branch_id' => $this->branch->id,
+            'menu_category_id' => $category->id,
+            'station_id' => $this->grill->id,
+            'name' => 'Grilled plate',
+            'price_cents' => 800,
+            'is_available' => true,
+        ]);
+        $this->drinkProduct = Product::factory()->create([
+            'branch_id' => $this->branch->id,
+            'menu_category_id' => $category->id,
+            'station_id' => $this->drinks->id,
+            'name' => 'Lemonade',
+            'price_cents' => 300,
+            'is_available' => true,
+        ]);
+
+        $this->manager = $this->staffMember(StaffMembership::ROLE_MANAGER);
+        $this->kitchenGrill = $this->staffMember(StaffMembership::ROLE_KITCHEN, $this->grill);
+        $this->kitchenDrinks = $this->staffMember(StaffMembership::ROLE_KITCHEN, $this->drinks);
+        $this->kitchenAll = $this->staffMember(StaffMembership::ROLE_KITCHEN);
+        $this->pickup = $this->staffMember(StaffMembership::ROLE_PICKUP);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function staffMember(string $role, ?Station $station = null): User
+    {
+        $user = User::factory()->create();
+        StaffMembership::factory()->create([
+            'user_id' => $user->id,
+            'branch_id' => $this->branch->id,
+            'role' => $role,
+            'station_id' => $station?->id,
+        ]);
+
+        return $user;
+    }
+
+    private function admin(): User
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['is_platform_admin' => true])->save();
+
+        return $user;
+    }
+
+    private function customer(): User
+    {
+        return User::factory()->create();
+    }
+
+    private function slot(string $time = '12:00'): PickupSlot
+    {
+        $start = Carbon::parse('2026-11-19 '.$time, 'Europe/Belgrade')->utc();
+        $end = $start->copy()->addMinutes(30);
+
+        return PickupSlot::create([
+            'branch_id' => $this->branch->id,
+            'starts_at_utc' => $start,
+            'ends_at_utc' => $end,
+            'capacity' => 2,
+            'reserved_count' => 0,
+        ]);
+    }
+
+    /** @param list<Product> $products */
+    private function placeOrder(User $customer, array $products = [], ?PickupSlot $slot = null): int
+    {
+        $products = $products ?: [$this->grillProduct];
+        $lines = array_map(fn (Product $product) => [
+            'product_id' => $product->id,
+            'choice_ids' => [],
+            'quantity' => 1,
+        ], $products);
+        $payload = [
+            'branch_id' => $this->branch->id,
+            'pickup_mode' => $slot ? 'scheduled' : 'asap',
+            'expected_total_cents' => array_sum(array_map(fn (Product $product) => $product->price_cents, $products)),
+            'lines' => $lines,
+        ];
+        if ($slot) {
+            $payload['scheduled_slot_start'] = $slot->starts_at_utc->toIso8601String();
+        }
+
+        $response = $this->actingAs($customer)
+            ->withHeader('Idempotency-Key', 'management-order-'.(++$this->sequence))
+            ->postJson('/api/orders', $payload);
+        $response->assertCreated();
+
+        return $response->json('data.id');
+    }
+
+    private function readyAt(int $minutes = 30): string
+    {
+        return now()->addMinutes($minutes)->utc()->toIso8601String();
+    }
+
+    private function managerUrl(int $orderId, string $suffix = ''): string
+    {
+        return "/api/manage/branches/{$this->branch->id}/orders/{$orderId}{$suffix}";
+    }
+
+    private function kitchenUrl(int $orderId, string $suffix = ''): string
+    {
+        return "/api/kitchen/branches/{$this->branch->id}/orders/{$orderId}{$suffix}";
+    }
+
+    public function test_manager_lists_accepts_and_changes_deadline_with_history(): void
+    {
+        $orderId = $this->placeOrder($this->customer());
+
+        $this->actingAs($this->manager)
+            ->getJson("/api/manage/branches/{$this->branch->id}/orders")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.status', 'pending')
+            ->assertJsonPath('data.0.items.0.station_id', $this->grill->id)
+            ->assertJsonPath('data.0.items.0.station_name_snapshot', 'Grill');
+
+        $acceptedReadyAt = now()->addMinutes(25)->utc()->toIso8601String();
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($orderId, '/accept'), ['estimated_ready_at' => $acceptedReadyAt])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'accepted')
+            ->assertJsonPath('data.estimated_ready_at_utc', Carbon::parse($acceptedReadyAt)->toIso8601String());
+
+        $this->assertDatabaseHas('order_status_history', [
+            'order_id' => $orderId,
+            'version' => 2,
+            'from_status' => 'pending',
+            'to_status' => 'accepted',
+            'changed_by' => $this->manager->id,
+        ]);
+
+        $newReadyAt = now()->addMinutes(45)->utc()->toIso8601String();
+        $this->actingAs($this->manager)
+            ->patchJson($this->managerUrl($orderId, '/estimated-ready-at'), [
+                'estimated_ready_at' => $newReadyAt,
+                'reason' => 'Oven delay during dinner service',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.estimated_ready_at_utc', Carbon::parse($newReadyAt)->toIso8601String())
+            ->assertJsonPath('data.ready_time_history.0.reason', 'Oven delay during dinner service')
+            ->assertJsonPath('data.ready_time_history.0.changed_by.id', $this->manager->id);
+
+        $history = ReadyTimeHistory::firstOrFail();
+        $this->assertTrue($history->previous_ready_at_utc->equalTo(Carbon::parse($acceptedReadyAt)));
+        $this->assertTrue($history->new_ready_at_utc->equalTo(Carbon::parse($newReadyAt)));
+
+        $this->actingAs($this->manager)
+            ->patchJson($this->managerUrl($orderId, '/estimated-ready-at'), [
+                'estimated_ready_at' => $newReadyAt,
+                'reason' => 'Same time should not be recorded twice',
+            ])
+            ->assertUnprocessable();
+        $this->assertDatabaseCount('ready_time_history', 1);
+    }
+
+    public function test_manager_reject_requires_reason_releases_capacity_once_and_closes_the_order(): void
+    {
+        $slot = $this->slot();
+        $orderId = $this->placeOrder($this->customer(), [$this->grillProduct], $slot);
+        $this->assertDatabaseHas('pickup_slots', ['id' => $slot->id, 'reserved_count' => 1]);
+
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($orderId, '/reject'), [])
+            ->assertUnprocessable();
+        $this->assertSame('pending', Order::findOrFail($orderId)->status);
+
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($orderId, '/reject'), ['reason' => 'Kitchen is at capacity tonight'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'rejected');
+
+        $order = Order::findOrFail($orderId);
+        $this->assertNotNull($order->capacity_released_at_utc);
+        $this->assertDatabaseHas('pickup_slots', ['id' => $slot->id, 'reserved_count' => 0]);
+        $this->assertDatabaseHas('order_status_history', [
+            'order_id' => $orderId,
+            'from_status' => 'pending',
+            'to_status' => 'rejected',
+            'reason' => 'Kitchen is at capacity tonight',
+            'changed_by' => $this->manager->id,
+        ]);
+
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($orderId, '/reject'), ['reason' => 'A second rejection must fail'])
+            ->assertStatus(409);
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($orderId, '/accept'), ['estimated_ready_at' => $this->readyAt()])
+            ->assertStatus(409);
+        $this->assertDatabaseHas('pickup_slots', ['id' => $slot->id, 'reserved_count' => 0]);
+    }
+
+    public function test_manager_cancel_after_acceptance_requires_reason_and_releases_capacity_once(): void
+    {
+        $slot = $this->slot('12:30');
+        $orderId = $this->placeOrder($this->customer(), [$this->grillProduct], $slot);
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($orderId, '/accept'), ['estimated_ready_at' => $this->readyAt()])
+            ->assertOk();
+
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($orderId, '/cancel'), [])
+            ->assertUnprocessable();
+        $this->assertSame('accepted', Order::findOrFail($orderId)->status);
+
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($orderId, '/cancel'), ['reason' => 'Customer requested cancellation'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'cancelled');
+
+        $order = Order::findOrFail($orderId);
+        $this->assertNotNull($order->capacity_released_at_utc);
+        $this->assertDatabaseHas('pickup_slots', ['id' => $slot->id, 'reserved_count' => 0]);
+        $this->assertDatabaseHas('order_status_history', [
+            'order_id' => $orderId,
+            'from_status' => 'accepted',
+            'to_status' => 'cancelled',
+            'reason' => 'Customer requested cancellation',
+            'changed_by' => $this->manager->id,
+        ]);
+
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($orderId, '/cancel'), ['reason' => 'A second cancellation must fail'])
+            ->assertStatus(409);
+        $this->assertDatabaseHas('pickup_slots', ['id' => $slot->id, 'reserved_count' => 0]);
+    }
+
+    public function test_customer_cancellation_records_actor_and_releases_capacity_once(): void
+    {
+        $slot = $this->slot('13:00');
+        $customer = $this->customer();
+        $orderId = $this->placeOrder($customer, [$this->grillProduct], $slot);
+
+        $response = $this->actingAs($customer)
+            ->postJson("/api/orders/{$orderId}/cancel")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'cancelled');
+        $this->assertNotNull($response->json('data.capacity_released_at_utc'));
+
+        $this->assertDatabaseHas('pickup_slots', ['id' => $slot->id, 'reserved_count' => 0]);
+        $this->assertDatabaseHas('order_status_history', [
+            'order_id' => $orderId,
+            'from_status' => 'pending',
+            'to_status' => 'cancelled',
+            'changed_by' => $customer->id,
+        ]);
+
+        $this->actingAs($customer)->postJson("/api/orders/{$orderId}/cancel")->assertStatus(409);
+        $this->assertDatabaseHas('pickup_slots', ['id' => $slot->id, 'reserved_count' => 0]);
+    }
+
+    public function test_kitchen_station_workflow_records_items_actors_packaging_and_ready_rules(): void
+    {
+        $orderId = $this->placeOrder($this->customer(), [$this->grillProduct, $this->drinkProduct]);
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($orderId, '/accept'), ['estimated_ready_at' => $this->readyAt()])
+            ->assertOk();
+
+        $this->actingAs($this->kitchenGrill)
+            ->getJson("/api/kitchen/branches/{$this->branch->id}/orders")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonCount(1, 'data.0.items')
+            ->assertJsonPath('data.0.items.0.station_id', $this->grill->id)
+            ->assertJsonPath('data.0.preparation.viewer_station_id', $this->grill->id)
+            ->assertJsonPath('data.0.preparation.items_total', 2)
+            ->assertJsonPath('data.0.preparation.items_completed', 0);
+
+        $order = Order::findOrFail($orderId);
+        $grillItem = $order->items()->where('station_id', $this->grill->id)->firstOrFail();
+        $drinkItem = $order->items()->where('station_id', $this->drinks->id)->firstOrFail();
+
+        $this->actingAs($this->kitchenGrill)
+            ->patchJson($this->kitchenUrl($orderId, "/items/{$drinkItem->id}"), ['status' => 'in_progress'])
+            ->assertNotFound();
+        $this->actingAs($this->kitchenGrill)
+            ->getJson($this->kitchenUrl($orderId))
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items');
+
+        $this->actingAs($this->kitchenGrill)
+            ->postJson($this->kitchenUrl($orderId, '/start'))
+            ->assertOk()
+            ->assertJsonPath('data.status', 'preparing');
+        $this->assertNotNull(Order::findOrFail($orderId)->preparation_started_at_utc);
+
+        $this->actingAs($this->kitchenGrill)
+            ->patchJson($this->kitchenUrl($orderId, "/items/{$grillItem->id}"), ['status' => 'in_progress'])
+            ->assertOk()
+            ->assertJsonPath('data.items.0.preparation_status', 'in_progress');
+        $this->actingAs($this->kitchenGrill)
+            ->patchJson($this->kitchenUrl($orderId, "/items/{$grillItem->id}"), ['status' => 'in_progress'])
+            ->assertStatus(409);
+        $this->actingAs($this->kitchenGrill)
+            ->patchJson($this->kitchenUrl($orderId, "/items/{$grillItem->id}"), ['status' => 'completed'])
+            ->assertOk()
+            ->assertJsonPath('data.items.0.preparation_status', 'completed')
+            ->assertJsonPath('data.items.0.completed_by.id', $this->kitchenGrill->id);
+
+        $grillItem->refresh();
+        $this->assertNotNull($grillItem->preparation_started_at_utc);
+        $this->assertNotNull($grillItem->preparation_completed_at_utc);
+        $this->assertSame($this->kitchenGrill->id, $grillItem->completed_by);
+        $this->assertSame(2, $grillItem->preparationEvents()->count());
+
+        $this->actingAs($this->kitchenGrill)
+            ->postJson($this->kitchenUrl($orderId, '/packaging'))
+            ->assertStatus(409);
+        $this->actingAs($this->kitchenGrill)
+            ->postJson($this->kitchenUrl($orderId, '/ready'))
+            ->assertStatus(409);
+
+        $this->actingAs($this->kitchenDrinks)
+            ->getJson($this->kitchenUrl($orderId))
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.station_id', $this->drinks->id);
+        $this->actingAs($this->kitchenDrinks)
+            ->patchJson($this->kitchenUrl($orderId, "/items/{$drinkItem->id}"), ['status' => 'in_progress'])
+            ->assertOk();
+        $this->actingAs($this->kitchenDrinks)
+            ->patchJson($this->kitchenUrl($orderId, "/items/{$drinkItem->id}"), ['status' => 'completed'])
+            ->assertOk();
+
+        $this->actingAs($this->kitchenDrinks)
+            ->postJson($this->kitchenUrl($orderId, '/packaging'))
+            ->assertOk()
+            ->assertJsonPath('data.preparation.packaging_confirmed', true)
+            ->assertJsonPath('data.packaging_confirmed_by.id', $this->kitchenDrinks->id);
+        $this->actingAs($this->kitchenGrill)
+            ->postJson($this->kitchenUrl($orderId, '/ready'))
+            ->assertOk()
+            ->assertJsonPath('data.status', 'ready')
+            ->assertJsonPath('data.preparation.all_items_completed', true);
+
+        $this->assertDatabaseHas('order_status_history', [
+            'order_id' => $orderId,
+            'from_status' => 'preparing',
+            'to_status' => 'ready',
+            'changed_by' => $this->kitchenGrill->id,
+        ]);
+        $this->actingAs($this->kitchenGrill)
+            ->patchJson($this->kitchenUrl($orderId, "/items/{$grillItem->id}"), ['status' => 'completed'])
+            ->assertStatus(409);
+        $this->actingAs($this->kitchenGrill)
+            ->postJson($this->kitchenUrl($orderId, '/ready'))
+            ->assertStatus(409);
+    }
+
+    public function test_kitchen_ready_is_blocked_until_every_item_and_packaging_is_complete(): void
+    {
+        $orderId = $this->placeOrder($this->customer(), [$this->grillProduct, $this->drinkProduct]);
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($orderId, '/accept'), ['estimated_ready_at' => $this->readyAt()])
+            ->assertOk();
+        $this->actingAs($this->kitchenAll)->postJson($this->kitchenUrl($orderId, '/start'))->assertOk();
+
+        $order = Order::findOrFail($orderId);
+        foreach ($order->items()->get() as $item) {
+            $this->actingAs($this->kitchenAll)
+                ->patchJson($this->kitchenUrl($orderId, "/items/{$item->id}"), ['status' => 'in_progress'])
+                ->assertOk();
+        }
+
+        $this->actingAs($this->kitchenAll)
+            ->postJson($this->kitchenUrl($orderId, '/ready'))
+            ->assertStatus(409);
+        $this->actingAs($this->kitchenAll)
+            ->postJson($this->kitchenUrl($orderId, '/packaging'))
+            ->assertStatus(409);
+
+        foreach ($order->items()->get() as $item) {
+            $this->actingAs($this->kitchenAll)
+                ->patchJson($this->kitchenUrl($orderId, "/items/{$item->id}"), ['status' => 'completed'])
+                ->assertOk();
+        }
+        $this->actingAs($this->kitchenAll)
+            ->postJson($this->kitchenUrl($orderId, '/ready'))
+            ->assertStatus(409);
+        $this->assertSame('preparing', Order::findOrFail($orderId)->status);
+
+        $confirmedAt = $this->actingAs($this->kitchenAll)
+            ->postJson($this->kitchenUrl($orderId, '/packaging'))
+            ->assertOk()
+            ->json('data.packaging_confirmed_at_utc');
+        $this->actingAs($this->kitchenAll)
+            ->postJson($this->kitchenUrl($orderId, '/packaging'))
+            ->assertOk()
+            ->assertJsonPath('data.packaging_confirmed_at_utc', $confirmedAt);
+        $this->actingAs($this->kitchenAll)
+            ->postJson($this->kitchenUrl($orderId, '/ready'))
+            ->assertOk();
+        $this->assertSame('ready', Order::findOrFail($orderId)->status);
+    }
+
+    public function test_authorization_is_scoped_to_manager_kitchen_and_pickup_roles_and_branch_station(): void
+    {
+        $orderId = $this->placeOrder($this->customer(), [$this->grillProduct]);
+        $admin = $this->admin();
+        $otherManager = User::factory()->create();
+        StaffMembership::factory()->create([
+            'user_id' => $otherManager->id,
+            'branch_id' => $this->otherBranch->id,
+            'role' => StaffMembership::ROLE_MANAGER,
+        ]);
+        $customer = $this->customer();
+
+        foreach ([$this->kitchenGrill, $this->pickup, $customer] as $denied) {
+            $this->actingAs($denied)
+                ->getJson("/api/manage/branches/{$this->branch->id}/orders")
+                ->assertNotFound();
+        }
+        $this->actingAs($otherManager)
+            ->getJson("/api/manage/branches/{$this->branch->id}/orders")
+            ->assertNotFound();
+        $this->actingAs($this->manager)
+            ->getJson("/api/kitchen/branches/{$this->branch->id}/orders")
+            ->assertNotFound();
+        $this->actingAs($this->pickup)
+            ->getJson("/api/kitchen/branches/{$this->branch->id}/orders")
+            ->assertNotFound();
+
+        $this->actingAs($this->kitchenGrill)
+            ->postJson($this->managerUrl($orderId, '/accept'), ['estimated_ready_at' => $this->readyAt()])
+            ->assertNotFound();
+        $this->actingAs($this->pickup)
+            ->postJson($this->managerUrl($orderId, '/reject'), ['reason' => 'Pickup staff must not reject orders'])
+            ->assertNotFound();
+        $this->actingAs($this->manager)
+            ->postJson($this->kitchenUrl($orderId, '/start'))
+            ->assertNotFound();
+
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($orderId, '/accept'), ['estimated_ready_at' => $this->readyAt()])
+            ->assertOk();
+        $this->actingAs($this->kitchenDrinks)
+            ->getJson($this->kitchenUrl($orderId))
+            ->assertNotFound();
+        $this->actingAs($this->kitchenGrill)
+            ->getJson($this->kitchenUrl($orderId))
+            ->assertOk();
+
+        $drinkOnlyOrder = $this->placeOrder($this->customer(), [$this->drinkProduct]);
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($drinkOnlyOrder, '/accept'), ['estimated_ready_at' => $this->readyAt()])
+            ->assertOk();
+        $this->actingAs($this->kitchenGrill)
+            ->getJson($this->kitchenUrl($drinkOnlyOrder))
+            ->assertNotFound();
+        $visibleIds = collect($this->actingAs($this->kitchenGrill)
+            ->getJson("/api/kitchen/branches/{$this->branch->id}/orders")
+            ->assertOk()
+            ->json('data'))->pluck('id');
+        $this->assertFalse($visibleIds->contains($drinkOnlyOrder));
+
+        $this->actingAs($admin)
+            ->getJson("/api/manage/branches/{$this->branch->id}/orders")
+            ->assertOk();
+        $this->actingAs($admin)
+            ->getJson("/api/kitchen/branches/{$this->branch->id}/orders")
+            ->assertOk();
+    }
+
+    public function test_invalid_transitions_leave_monotonic_history_and_deadline_expiry_never_marks_ready(): void
+    {
+        $orderId = $this->placeOrder($this->customer());
+        $this->actingAs($this->kitchenGrill)
+            ->postJson($this->kitchenUrl($orderId, '/start'))
+            ->assertStatus(409);
+        $this->actingAs($this->kitchenGrill)
+            ->postJson($this->kitchenUrl($orderId, '/packaging'))
+            ->assertStatus(409);
+        $this->actingAs($this->kitchenGrill)
+            ->postJson($this->kitchenUrl($orderId, '/ready'))
+            ->assertStatus(409);
+
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($orderId, '/accept'), ['estimated_ready_at' => $this->readyAt(10)])
+            ->assertOk();
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($orderId, '/accept'), ['estimated_ready_at' => $this->readyAt(20)])
+            ->assertStatus(409);
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($orderId, '/reject'), ['reason' => 'Rejection after acceptance is invalid'])
+            ->assertStatus(409);
+
+        $item = Order::findOrFail($orderId)->items()->firstOrFail();
+        $this->actingAs($this->kitchenGrill)
+            ->patchJson($this->kitchenUrl($orderId, "/items/{$item->id}"), ['status' => 'in_progress'])
+            ->assertStatus(409);
+        $this->actingAs($this->kitchenGrill)
+            ->postJson($this->kitchenUrl($orderId, '/packaging'))
+            ->assertStatus(409);
+
+        $this->actingAs($this->kitchenGrill)
+            ->postJson($this->kitchenUrl($orderId, '/start'))
+            ->assertOk();
+        $this->actingAs($this->kitchenGrill)
+            ->postJson($this->kitchenUrl($orderId, '/start'))
+            ->assertStatus(409);
+
+        $versions = Order::findOrFail($orderId)->statusHistory()->pluck('version')->all();
+        $this->assertSame([1, 2, 3], $versions);
+        $this->assertSame(count($versions), count(array_unique($versions)));
+
+        Carbon::setTestNow(now()->addMinutes(30));
+        $expiredOrder = $this->actingAs($this->manager)
+            ->getJson($this->managerUrl($orderId))
+            ->assertOk()
+            ->assertJsonPath('data.status', 'preparing');
+        $this->assertNotNull($expiredOrder->json('data.estimated_ready_at_utc'));
+        $this->assertSame('preparing', Order::findOrFail($orderId)->status);
+        $this->assertDatabaseMissing('order_status_history', ['order_id' => $orderId, 'to_status' => 'ready']);
+    }
+
+    public function test_staff_membership_station_assignment_is_validated_and_profiled(): void
+    {
+        $target = User::factory()->create();
+        $membershipUrl = "/api/staff/branches/{$this->branch->id}/memberships";
+
+        $this->actingAs($this->manager)
+            ->postJson($membershipUrl, [
+                'user_id' => $target->id,
+                'role' => StaffMembership::ROLE_KITCHEN,
+                'station_id' => Station::factory()->create(['branch_id' => $this->otherBranch->id])->id,
+            ])
+            ->assertUnprocessable();
+        $this->actingAs($this->manager)
+            ->postJson($membershipUrl, [
+                'user_id' => $target->id,
+                'role' => StaffMembership::ROLE_PICKUP,
+                'station_id' => $this->grill->id,
+            ])
+            ->assertUnprocessable();
+
+        $created = $this->actingAs($this->manager)
+            ->postJson($membershipUrl, [
+                'user_id' => $target->id,
+                'role' => StaffMembership::ROLE_KITCHEN,
+                'station_id' => $this->grill->id,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.station_id', $this->grill->id)
+            ->assertJsonPath('data.station.name', 'Grill');
+
+        $this->actingAs($target)
+            ->getJson('/api/auth/me')
+            ->assertOk()
+            ->assertJsonPath('data.memberships.0.station_id', $this->grill->id)
+            ->assertJsonPath('data.memberships.0.station_name', 'Grill');
+
+        $this->actingAs($this->manager)
+            ->patchJson($membershipUrl.'/'.$created->json('data.id'), ['role' => StaffMembership::ROLE_PICKUP])
+            ->assertOk()
+            ->assertJsonPath('data.role', StaffMembership::ROLE_PICKUP)
+            ->assertJsonPath('data.station_id', null);
+        $this->assertNull(StaffMembership::findOrFail($created->json('data.id'))->station_id);
+    }
+}

@@ -19,7 +19,7 @@ class MenuPrice
             }
         }
         // Always reload persisted prices and availability; never accept a client's model or total.
-        $product = Product::with(['menuCategory', 'optionGroups.choices'])->findOrFail($productId);
+        $product = Product::with(['menuCategory', 'station:id,name', 'optionGroups.choices'])->findOrFail($productId);
 
         return $this->calculateLoaded($product, $choiceIds);
     }
@@ -35,7 +35,7 @@ class MenuPrice
         $products = Product::query()
             ->where('branch_id', $branchId)
             ->whereIn('id', array_column($lines, 'product_id'))
-            ->with(['menuCategory', 'optionGroups.choices'])
+            ->with(['menuCategory', 'station:id,name', 'optionGroups.choices'])
             ->get()
             ->keyBy('id');
 

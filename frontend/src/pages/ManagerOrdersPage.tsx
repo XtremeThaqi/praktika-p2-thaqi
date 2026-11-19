@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { useAuth } from '../auth/context'
+import { ManagementActionDialog } from '../components/ManagementActionDialog'
+import { OrderDeadlineDialog } from '../components/OrderDeadlineDialog'
+import { Feedback } from '../components/ManagementUI'
+import { errorMessage, ui } from '../lib/management-ui'
+import { management, type Branch } from '../lib/management'
+import { orderManagement, type ManagedOrder } from '../lib/order-management'
+import { formatInZone, localInputToUtc, ORDER_STATUSES, preparationLabel, readyCountdown, serverClockOffset, statusLabel, suggestedEstimatedReadyLocal } from '../lib/order-workflow'
+import { euro } from '../lib/public-menu'
+
+type Action = { kind: 'accept' | 'reject' | 'cancel' | 'deadline'; order: ManagedOrder }
+
+export function ManagerOrdersPage() {
+  const { branchId } = useParams()
+  const id = Number(branchId)
+  const { user } = useAuth()
+  const [branch, setBranch] = useState<Branch | null>(null)
+  const [orders, setOrders] = useState<ManagedOrder[]>([])
+  const [counts, setCounts] = useState<Record<string, number>>({})
+  const [filter, setFilter] = useState('all')
+  const [page, setPage] = useState(1)
+  const [lastPage, setLastPage] = useState(1)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [action, setAction] = useState<Action | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  const [clockOffset, setClockOffset] = useState(0)
+  const requestId = useRef(0)
+  const canManage = Boolean(user && (user.is_platform_admin || user.memberships.some((membership) => membership.branch_id === id && membership.role === 'manager')))
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const load = useCallback(async () => {
+    if (!Number.isInteger(id) || id < 1 || !canManage) return
+    const request = ++requestId.current
+    setLoading(true)
+    try {
+      const statuses = filter === 'all' ? undefined : [filter]
+      const response = await orderManagement.managerOrders(id, statuses, page)
+      const branchResponse = branch ? null : await management.branch(id)
+      if (request !== requestId.current) return
+      setOrders(response.data)
+      setCounts(response.meta.counts)
+      setLastPage(response.meta.last_page)
+      setClockOffset(serverClockOffset(response.meta.server_time_utc, Date.now()))
+      if (branchResponse) setBranch(branchResponse)
+      setError('')
+    } catch (cause) {
+      if (request === requestId.current) setError(errorMessage(cause))
+    } finally {
+      if (request === requestId.current) setLoading(false)
+    }
+  }, [branch, canManage, filter, id, page])
+
+  useEffect(() => {
+    if (!canManage) return
+    let active = true
+    queueMicrotask(() => { if (active) void load() })
+    return () => { active = false }
+  }, [canManage, load])
+
+  async function accept(dateTimeLocal: string) {
+    if (!action || action.kind !== 'accept') return
+    const estimatedReadyAt = localInputToUtc(dateTimeLocal)
+    if (!estimatedReadyAt) throw new Error('Choose a valid estimated pickup-ready time.')
+    await orderManagement.accept(id, action.order.id, estimatedReadyAt)
+    setSuccess(`Order #${action.order.id} accepted.`)
+    await load()
+  }
+
+  async function changeDeadline(dateTimeLocal: string, reason?: string) {
+    if (!action || action.kind !== 'deadline') return
+    const estimatedReadyAt = localInputToUtc(dateTimeLocal)
+    if (!estimatedReadyAt) throw new Error('Choose a valid estimated pickup-ready time.')
+    await orderManagement.updateEstimatedReady(id, action.order.id, estimatedReadyAt, reason ?? '')
+    setSuccess(`Estimated ready time updated for order #${action.order.id}.`)
+    await load()
+  }
+
+  async function rejectOrCancel(reason?: string) {
+    if (!action || !reason) return
+    if (action.kind === 'reject') await orderManagement.reject(id, action.order.id, reason)
+    if (action.kind === 'cancel') await orderManagement.cancel(id, action.order.id, reason)
+    setSuccess(`Order #${action.order.id} ${action.kind === 'reject' ? 'rejected' : 'cancelled'}.`)
+    await load()
+  }
+
+  if (!Number.isInteger(id) || id < 1) return <main className="mx-auto max-w-6xl px-6 py-14">Invalid branch address.</main>
+  if (!canManage) return <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-14"><h1 className="text-3xl font-bold">Order queue</h1><p className="mt-3 text-stone-700">You do not have manager access to this branch.</p></main>
+
+  const serverNow = now + clockOffset
+  const initialDeadline = action ? suggestedEstimatedReadyLocal(action.order.requested_pickup_at_utc, branch?.default_prep_minutes ?? 20, serverNow) : ''
+
+  return <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 sm:py-14">
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
+      <Link to={`/manage/branches/${id}`} className="text-orange-800 underline">Back to branch</Link>
+      <Link to={`/manage/branches/${id}/menu`} className="text-orange-800 underline">Manage menu</Link>
+      <Link to="/account" className="text-orange-800 underline">Account</Link>
+    </div>
+    <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p className="text-sm font-semibold text-orange-800">{branch?.restaurant.name ?? 'Sofra management'}</p>
+        <h1 tabIndex={-1} className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">Orders {branch ? `at ${branch.name}` : ''}</h1>
+        <p className="mt-2 max-w-2xl text-stone-700">Accept or reject pending pickup orders, keep the estimated ready time accurate, and cancel accepted orders with a recorded reason.</p>
+      </div>
+      <button className={ui.secondary} disabled={loading} onClick={() => void load()}>{loading ? 'Refreshing...' : 'Refresh queue'}</button>
+    </div>
+    <div className="mt-6"><Feedback error={error} success={success} /></div>
+
+    <nav aria-label="Order status filter" className="mt-6 flex flex-wrap gap-2">
+      {['all', ...ORDER_STATUSES].map((status) => <button key={status} type="button" aria-current={filter === status ? 'page' : undefined} onClick={() => { setFilter(status); setPage(1) }} className={filter === status ? ui.primary : ui.secondary}>{status === 'all' ? `All orders (${Object.values(counts).reduce((sum, value) => sum + value, 0)})` : `${statusLabel(status)} (${counts[status] ?? 0})`}</button>)}
+    </nav>
+
+    {loading && orders.length === 0 ? <p role="status" className="mt-10 text-stone-600">Loading the order queue...</p> : orders.length === 0 ? <section className={`${ui.card} mt-8`}><h2 className="text-xl font-bold">No orders in this view</h2><p className="mt-2 text-stone-600">New customer orders will appear here after checkout. This queue only changes when you refresh or act on an order.</p></section> : <ul className="mt-8 grid gap-5 lg:grid-cols-2">
+      {orders.map((order) => {
+        const countdown = readyCountdown(order.estimated_ready_at_utc, serverNow)
+        return <li key={order.id} className={ui.card}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div><h2 className="text-xl font-bold">Order #{order.id}</h2><p className="mt-1 text-sm text-stone-600">{order.customer?.name ?? 'Customer'} · {order.pickup_mode === 'asap' ? 'As soon as possible' : 'Scheduled pickup'} · {formatInZone(order.created_at, branch?.timezone)}</p></div>
+            <span className="rounded-full border border-stone-300 px-3 py-1 text-sm font-semibold">{statusLabel(order.status)}</span>
+          </div>
+          <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+            <div><dt className="font-semibold text-stone-600">Requested pickup</dt><dd>{formatInZone(order.requested_pickup_at_utc, branch?.timezone)}</dd></div>
+            <div><dt className="font-semibold text-stone-600">Estimated ready</dt><dd>{formatInZone(order.estimated_ready_at_utc, branch?.timezone)}</dd><dd className={countdown.overdue ? 'mt-1 font-semibold text-red-800' : 'mt-1 text-stone-600'}>{order.estimated_ready_at_utc ? countdown.label : 'Set when accepted'}</dd></div>
+          </dl>
+          <ul className="mt-4 divide-y divide-stone-200 border-y border-stone-200">
+            {order.items.map((item) => <li key={item.id} className="py-3">
+              <div className="flex flex-wrap items-start justify-between gap-2"><p className="font-semibold">{item.quantity} × {item.product_name_snapshot}</p><span className="text-sm tabular-nums text-stone-600">{euro(item.line_total_cents)}</span></div>
+              {(item.options.length > 0 || item.note) && <p className="mt-1 text-sm text-stone-600">{item.options.map((option) => `${option.group_name_snapshot}: ${option.choice_name_snapshot}`).join(', ')}{item.note ? `${item.options.length ? ' · ' : ''}Note: ${item.note}` : ''}</p>}
+              <p className="mt-1 text-xs text-stone-500">{item.station_name_snapshot ?? 'No station'} · {preparationLabel(item.preparation_status)}{item.completed_by ? ` · completed by ${item.completed_by.name}` : ''}</p>
+            </li>)}
+          </ul>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><p className="font-semibold tabular-nums">{euro(order.total_cents)} <span className="text-sm font-normal text-stone-600">· {order.payment?.status ?? 'unpaid'}</span></p>
+            <div className="flex flex-wrap gap-2">
+              {order.status === 'pending' && <><button className={ui.primary} onClick={() => { setSuccess(''); setAction({ kind: 'accept', order }) }}>Accept</button><button className={ui.danger} onClick={() => { setSuccess(''); setAction({ kind: 'reject', order }) }}>Reject</button></>}
+              {(order.status === 'accepted' || order.status === 'preparing') && <button className={ui.secondary} onClick={() => { setSuccess(''); setAction({ kind: 'deadline', order }) }}>Change estimated time</button>}
+              {(order.status === 'accepted' || order.status === 'preparing' || order.status === 'ready') && <button className={ui.danger} onClick={() => { setSuccess(''); setAction({ kind: 'cancel', order }) }}>Cancel order</button>}
+            </div>
+          </div>
+          <details className="mt-4 text-sm"><summary className="cursor-pointer font-semibold text-orange-800">Status and deadline history</summary>
+            <ol className="mt-3 space-y-2">
+              {order.status_history.map((entry) => <li key={`status-${entry.version}`} className="rounded-xl bg-stone-50 p-3"><p className="font-semibold">{entry.from_status ? `${statusLabel(entry.from_status)} → ` : ''}{statusLabel(entry.to_status)}</p><p className="text-stone-600">{formatInZone(entry.changed_at_utc, branch?.timezone)} · {entry.changed_by?.name ?? 'System'}{entry.reason ? ` · ${entry.reason}` : ''}</p></li>)}
+              {order.ready_time_history.map((entry, index) => <li key={`ready-${index}`} className="rounded-xl bg-amber-50 p-3"><p className="font-semibold">Estimated time changed</p><p className="text-stone-700">{formatInZone(entry.previous_ready_at_utc, branch?.timezone)} → {formatInZone(entry.new_ready_at_utc, branch?.timezone)}</p><p className="text-stone-600">{formatInZone(entry.changed_at_utc, branch?.timezone)} · {entry.changed_by?.name ?? 'System'} · {entry.reason}</p></li>)}
+            </ol>
+          </details>
+        </li>
+      })}
+    </ul>}
+
+    {orders.length > 0 && <div className="mt-6 flex items-center justify-between text-sm tabular-nums text-stone-600"><button className={ui.secondary} disabled={page <= 1 || loading} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page} of {Math.max(lastPage, 1)}</span><button className={ui.secondary} disabled={page >= lastPage || loading} onClick={() => setPage(page + 1)}>Next</button></div>}
+
+    {action?.kind === 'accept' && <OrderDeadlineDialog key={`accept-${action.order.id}`} title={`Accept order #${action.order.id}?`} description="Set the confirmed estimated pickup-ready time. The customer sees this deadline separately from any requested pickup slot." confirmLabel="Accept order" initialValue={initialDeadline} requiresReason={false} onConfirm={accept} onDismiss={() => setAction(null)} />}
+    {action?.kind === 'deadline' && <OrderDeadlineDialog key={`deadline-${action.order.id}`} title={`Change the estimated time for order #${action.order.id}`} description="Every deadline change stores the reason, author and previous value. The order status does not change." confirmLabel="Save estimated time" initialValue={initialDeadline} requiresReason onConfirm={changeDeadline} onDismiss={() => setAction(null)} />}
+    {action?.kind === 'reject' && <ManagementActionDialog key={`reject-${action.order.id}`} title={`Reject order #${action.order.id}?`} description="Rejecting a pending order records your reason and releases its scheduled pickup capacity. The order cannot be reopened." confirmLabel="Reject order" requiresReason destructive onConfirm={rejectOrCancel} onDismiss={() => setAction(null)} />}
+    {action?.kind === 'cancel' && <ManagementActionDialog key={`cancel-${action.order.id}`} title={`Cancel order #${action.order.id}?`} description="Cancelling an accepted order records your reason, releases scheduled pickup capacity and closes the order permanently." confirmLabel="Cancel order" requiresReason destructive onConfirm={rejectOrCancel} onDismiss={() => setAction(null)} />}
+  </main>
+}

@@ -52,6 +52,8 @@ class StaffBranchController extends Controller
             'name' => $branch->name,
             'status' => $branch->status,
             'city' => $branch->city,
+            'timezone' => $branch->timezone,
+            'default_prep_minutes' => $branch->default_prep_minutes,
             'restaurant' => [
                 'id' => $branch->restaurant->id,
                 'name' => $branch->restaurant->name,
@@ -65,7 +67,7 @@ class StaffBranchController extends Controller
         Gate::authorize('viewMemberships', $branch);
 
         return response()->json(['data' => $branch->staffMemberships()
-            ->with('user:id,name,email')
+            ->with(['user:id,name,email', 'station:id,name'])
             ->orderBy('id')
             ->get()
             ->map(fn (StaffMembership $membership) => [
@@ -75,6 +77,8 @@ class StaffBranchController extends Controller
                     'name' => $membership->user->name,
                     'email' => $membership->user->email,
                 ],
+                'station_id' => $membership->station_id,
+                'station' => $membership->station ? ['id' => $membership->station->id, 'name' => $membership->station->name] : null,
                 'role' => $membership->role,
                 'is_active' => $membership->is_active,
             ])]);
