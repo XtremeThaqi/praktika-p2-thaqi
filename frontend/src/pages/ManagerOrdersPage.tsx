@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/context'
+import { ConnectionStatus } from '../components/ConnectionStatus'
 import { ManagementActionDialog } from '../components/ManagementActionDialog'
 import { OrderDeadlineDialog } from '../components/OrderDeadlineDialog'
 import { Feedback } from '../components/ManagementUI'
+import { ApiError } from '../lib/api'
 import { errorMessage, ui } from '../lib/management-ui'
 import { management, type Branch } from '../lib/management'
 import { orderManagement, type ManagedOrder } from '../lib/order-management'
+import { subscribeToManagerOrders, subscribeToRealtimeState } from '../lib/realtime'
+import { type ConnectionState } from '../lib/realtime-state'
 import { formatInZone, localInputToUtc, ORDER_STATUSES, preparationLabel, readyCountdown, serverClockOffset, statusLabel, suggestedEstimatedReadyLocal } from '../lib/order-workflow'
 import { euro } from '../lib/public-menu'
 
@@ -28,7 +32,9 @@ export function ManagerOrdersPage() {
   const [action, setAction] = useState<Action | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [clockOffset, setClockOffset] = useState(0)
+  const [connection, setConnection] = useState<ConnectionState>('reconnecting')
   const requestId = useRef(0)
+  const previousConnection = useRef<ConnectionState | null>(null)
   const canManage = Boolean(user && (user.is_platform_admin || user.memberships.some((membership) => membership.branch_id === id && membership.role === 'manager')))
 
   useEffect(() => {
@@ -58,6 +64,27 @@ export function ManagerOrdersPage() {
     }
   }, [branch, canManage, filter, id, page])
 
+  const loadRef = useRef(load)
+
+  useEffect(() => {
+    loadRef.current = load
+  }, [load])
+
+  useEffect(() => {
+    if (!canManage) return
+    const unsubscribeOrders = subscribeToManagerOrders(id, () => { void loadRef.current() })
+    const unsubscribeState = subscribeToRealtimeState((state) => {
+      setConnection(state)
+      const reconnected = previousConnection.current !== null && previousConnection.current !== 'connected' && state === 'connected'
+      previousConnection.current = state
+      if (reconnected) void loadRef.current()
+    })
+    return () => {
+      unsubscribeOrders()
+      unsubscribeState()
+    }
+  }, [canManage, id])
+
   useEffect(() => {
     if (!canManage) return
     let active = true
@@ -65,30 +92,52 @@ export function ManagerOrdersPage() {
     return () => { active = false }
   }, [canManage, load])
 
+  async function refreshAfterConflict(cause: unknown) {
+    if (!(cause instanceof ApiError) || cause.status !== 409) return
+    await load()
+    setSuccess('')
+    setError(`${cause.message} The queue was refreshed with the latest saved state.`)
+  }
+
   async function accept(dateTimeLocal: string) {
     if (!action || action.kind !== 'accept') return
     const estimatedReadyAt = localInputToUtc(dateTimeLocal)
     if (!estimatedReadyAt) throw new Error('Choose a valid estimated pickup-ready time.')
-    await orderManagement.accept(id, action.order.id, estimatedReadyAt)
-    setSuccess(`Order #${action.order.id} accepted.`)
-    await load()
+    try {
+      await orderManagement.accept(id, action.order.id, estimatedReadyAt)
+      setSuccess(`Order #${action.order.id} accepted.`)
+      await load()
+    } catch (cause) {
+      await refreshAfterConflict(cause)
+      throw cause
+    }
   }
 
   async function changeDeadline(dateTimeLocal: string, reason?: string) {
     if (!action || action.kind !== 'deadline') return
     const estimatedReadyAt = localInputToUtc(dateTimeLocal)
     if (!estimatedReadyAt) throw new Error('Choose a valid estimated pickup-ready time.')
-    await orderManagement.updateEstimatedReady(id, action.order.id, estimatedReadyAt, reason ?? '')
-    setSuccess(`Estimated ready time updated for order #${action.order.id}.`)
-    await load()
+    try {
+      await orderManagement.updateEstimatedReady(id, action.order.id, estimatedReadyAt, reason ?? '')
+      setSuccess(`Estimated ready time updated for order #${action.order.id}.`)
+      await load()
+    } catch (cause) {
+      await refreshAfterConflict(cause)
+      throw cause
+    }
   }
 
   async function rejectOrCancel(reason?: string) {
     if (!action || !reason) return
-    if (action.kind === 'reject') await orderManagement.reject(id, action.order.id, reason)
-    if (action.kind === 'cancel') await orderManagement.cancel(id, action.order.id, reason)
-    setSuccess(`Order #${action.order.id} ${action.kind === 'reject' ? 'rejected' : 'cancelled'}.`)
-    await load()
+    try {
+      if (action.kind === 'reject') await orderManagement.reject(id, action.order.id, reason)
+      if (action.kind === 'cancel') await orderManagement.cancel(id, action.order.id, reason)
+      setSuccess(`Order #${action.order.id} ${action.kind === 'reject' ? 'rejected' : 'cancelled'}.`)
+      await load()
+    } catch (cause) {
+      await refreshAfterConflict(cause)
+      throw cause
+    }
   }
 
   if (!Number.isInteger(id) || id < 1) return <main className="mx-auto max-w-6xl px-6 py-14">Invalid branch address.</main>
@@ -107,9 +156,12 @@ export function ManagerOrdersPage() {
       <div>
         <p className="text-sm font-semibold text-orange-800">{branch?.restaurant.name ?? 'Sofra management'}</p>
         <h1 tabIndex={-1} className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">Orders {branch ? `at ${branch.name}` : ''}</h1>
-        <p className="mt-2 max-w-2xl text-stone-700">Accept or reject pending pickup orders, keep the estimated ready time accurate, and cancel accepted orders with a recorded reason.</p>
+        <p className="mt-2 max-w-2xl text-stone-700">Accept or reject pending pickup orders, keep the estimated ready time accurate, and cancel accepted orders with a recorded reason. The queue refreshes automatically when a relevant live event arrives.</p>
       </div>
-      <button className={ui.secondary} disabled={loading} onClick={() => void load()}>{loading ? 'Refreshing...' : 'Refresh queue'}</button>
+      <div className="flex flex-col items-start gap-3">
+        <ConnectionStatus state={connection} />
+        <button className={ui.secondary} disabled={loading} onClick={() => void load()}>{loading ? 'Refreshing...' : 'Refresh queue'}</button>
+      </div>
     </div>
     <div className="mt-6"><Feedback error={error} success={success} /></div>
 
@@ -117,7 +169,7 @@ export function ManagerOrdersPage() {
       {['all', ...ORDER_STATUSES].map((status) => <button key={status} type="button" aria-current={filter === status ? 'page' : undefined} onClick={() => { setFilter(status); setPage(1) }} className={filter === status ? ui.primary : ui.secondary}>{status === 'all' ? `All orders (${Object.values(counts).reduce((sum, value) => sum + value, 0)})` : `${statusLabel(status)} (${counts[status] ?? 0})`}</button>)}
     </nav>
 
-    {loading && orders.length === 0 ? <p role="status" className="mt-10 text-stone-600">Loading the order queue...</p> : orders.length === 0 ? <section className={`${ui.card} mt-8`}><h2 className="text-xl font-bold">No orders in this view</h2><p className="mt-2 text-stone-600">New customer orders will appear here after checkout. This queue only changes when you refresh or act on an order.</p></section> : <ul className="mt-8 grid gap-5 lg:grid-cols-2">
+    {loading && orders.length === 0 ? <p role="status" className="mt-10 text-stone-600">Loading the order queue...</p> : orders.length === 0 ? <section className={`${ui.card} mt-8`}><h2 className="text-xl font-bold">No orders in this view</h2><p className="mt-2 text-stone-600">Accepted orders appear here. Live events reload this queue from the API; the manual refresh remains available. New pending orders can always be discovered by refreshing.</p></section> : <ul className="mt-8 grid gap-5 lg:grid-cols-2">
       {orders.map((order) => {
         const countdown = readyCountdown(order.estimated_ready_at_utc, serverNow)
         return <li key={order.id} className={ui.card}>

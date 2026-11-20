@@ -3,7 +3,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\{Branch, IdempotencyKey, Order, PickupSlot, Restaurant};
-use App\Support\{ManagementInput, MenuPrice, OrderWorkflow};
+use App\Support\{ManagementInput, MenuPrice, OrderPayload, OrderWorkflow};
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\{JsonResponse, Request};
@@ -43,9 +43,31 @@ class OrderController extends Controller
         }); } catch(UniqueConstraintViolationException $e) { $existing=IdempotencyKey::where('user_id',$request->user()->id)->where('key',$key)->first(); if($existing && hash_equals($existing->request_hash,$hash)) return response()->json(['data'=>$existing->order->load('items.options','payment'),'idempotent'=>true]); return response()->json(['message'=>'This idempotency key was used for a different request.','code'=>'idempotency_conflict'],409); }
     }
 
-    public function index(Request $request): JsonResponse { return response()->json(['data'=>Order::where('customer_id',$request->user()->id)->with('branch','pickupSlot')->latest()->paginate(20)]); }
-    public function show(Request $request, Order $order): JsonResponse { abort_unless($order->customer_id===$request->user()->id,404); return response()->json(['data'=>$order->load('branch','pickupSlot','items.options','payment','statusHistory')]); }
-    public function cancel(Request $request, Order $order, OrderWorkflow $workflow): JsonResponse { abort_unless($order->customer_id===$request->user()->id,404); $updated=$workflow->cancelByCustomer($order->id,$request->user()->id,$request->user()); return response()->json(['data'=>$updated->load('items.options','payment','statusHistory','readyTimeHistory')]); }
+    public function index(Request $request, OrderPayload $payload): JsonResponse
+    {
+        $page = Order::where('customer_id', $request->user()->id)
+            ->with(['branch:id,name,city,timezone,pickup_instructions', 'items.options', 'statusHistory', 'readyTimeHistory'])
+            ->latest()
+            ->paginate(20);
+        $page->setCollection($page->getCollection()->map(fn (Order $order) => $payload->customer($order)));
+
+        return response()->json(['data' => $page]);
+    }
+
+    public function show(Request $request, Order $order, OrderPayload $payload): JsonResponse
+    {
+        abort_unless($order->customer_id === $request->user()->id, 404);
+
+        return response()->json(['data' => $payload->customer($order)]);
+    }
+
+    public function cancel(Request $request, Order $order, OrderWorkflow $workflow, OrderPayload $payload): JsonResponse
+    {
+        abort_unless($order->customer_id === $request->user()->id, 404);
+        $updated = $workflow->cancelByCustomer($order->id, $request->user()->id, $request->user());
+
+        return response()->json(['data' => $payload->customer($updated)]);
+    }
 
     private function isOpenAt(Branch $branch, Carbon $at): bool { return $this->withinOpeningHours($branch,$at,$at) || $this->withinOpeningHours($branch,$at->copy()->subDay(),$at); }
     private function withinOpeningHours(Branch $branch, Carbon $start, Carbon $end): bool { foreach($branch->openingHours->where('weekday',$start->dayOfWeekIso) as $hour){$open=Carbon::parse($start->toDateString().' '.$hour->opens_at,$branch->timezone);$close=Carbon::parse($start->toDateString().' '.$hour->closes_at,$branch->timezone);if($hour->closes_next_day)$close->addDay();if($start->gte($open)&&$end->lte($close))return true;} return false; }

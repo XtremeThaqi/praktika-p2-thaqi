@@ -1,0 +1,169 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { ConnectionStatus } from '../components/ConnectionStatus'
+import { customerOrder, type CustomerOrderDetail } from '../lib/api'
+import { errorMessage, ui } from '../lib/management-ui'
+import { subscribeToOrder, subscribeToRealtimeState } from '../lib/realtime'
+import {
+  createLatestRequestGuard,
+  type ConnectionState,
+} from '../lib/realtime-state'
+import {
+  formatInZone,
+  readyCountdown,
+  serverClockOffset,
+  statusLabel,
+} from '../lib/order-workflow'
+import { euro } from '../lib/public-menu'
+
+export function OrderTrackingPage() {
+  const { orderId } = useParams()
+  const id = Number(orderId)
+  const [order, setOrder] = useState<CustomerOrderDetail | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [connection, setConnection] = useState<ConnectionState>('reconnecting')
+  const [now, setNow] = useState(() => Date.now())
+  const [clockOffset, setClockOffset] = useState(0)
+  const guard = useRef(createLatestRequestGuard())
+  const previousConnection = useRef<ConnectionState | null>(null)
+
+  const load = useCallback(async () => {
+    if (!Number.isInteger(id) || id < 1) return
+    const request = guard.current.begin()
+    setLoading(true)
+    try {
+      const data = await customerOrder(id)
+      if (!guard.current.isCurrent(request)) return
+      setOrder(data)
+      setClockOffset(serverClockOffset(data.server_time_utc, Date.now()))
+      setError('')
+    } catch (cause) {
+      if (guard.current.isCurrent(request)) setError(errorMessage(cause))
+    } finally {
+      if (guard.current.isCurrent(request)) setLoading(false)
+    }
+  }, [id])
+
+  useEffect(() => {
+    if (!Number.isInteger(id) || id < 1) return
+    const requestGuard = guard.current
+    let active = true
+    queueMicrotask(() => { if (active) void load() })
+    return () => {
+      active = false
+      requestGuard.invalidate()
+    }
+  }, [id, load])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
+    if (!Number.isInteger(id) || id < 1) return
+    const unsubscribeOrder = subscribeToOrder(id, () => { void load() })
+    const unsubscribeState = subscribeToRealtimeState((state) => {
+      setConnection(state)
+      const reconnected = previousConnection.current !== null && previousConnection.current !== 'connected' && state === 'connected'
+      previousConnection.current = state
+      if (reconnected) void load()
+    })
+    return () => {
+      unsubscribeOrder()
+      unsubscribeState()
+    }
+  }, [id, load])
+
+  if (!Number.isInteger(id) || id < 1) {
+    return <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-14"><h1 className="text-3xl font-bold">Order tracking</h1><p className="mt-3 text-stone-700">That order address is not valid.</p><Link className="mt-6 inline-block font-semibold text-orange-800 underline" to="/account">Back to account</Link></main>
+  }
+
+  if (loading && !order) {
+    return <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-14"><p role="status" className="text-stone-600">Loading your order...</p></main>
+  }
+
+  if (!order) {
+    return <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-14">
+      <p className="text-sm font-semibold text-orange-800">Order tracking</p>
+      <h1 className="mt-2 text-3xl font-bold">We could not load order #{id}</h1>
+      <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-red-900">{error || 'The order is unavailable.'}</p>
+      <div className="mt-6 flex flex-wrap gap-4"><button className={ui.secondary} onClick={() => void load()}>Try again</button><Link className="font-semibold text-orange-800 underline" to="/account">Back to account</Link></div>
+    </main>
+  }
+
+  const timezone = order.branch?.timezone
+  const countdown = readyCountdown(order.estimated_ready_at_utc, now + clockOffset)
+  const pending = order.status === 'pending'
+
+  return <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10 sm:px-6 sm:py-14">
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
+      <Link to="/account" className="text-orange-800 underline">Account</Link>
+      <Link to="/menu" className="text-orange-800 underline">Browse menus</Link>
+    </div>
+
+    <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <p className="text-sm font-semibold text-orange-800">{order.branch?.name ?? 'Sofra pickup'}</p>
+        <h1 tabIndex={-1} className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">Order #{order.id}</h1>
+        <p className="mt-2 text-stone-700">Placed {formatInZone(order.created_at, timezone)} · {order.pickup_mode === 'asap' ? 'As soon as possible' : 'Scheduled pickup'}</p>
+      </div>
+      <div className="flex flex-col items-start gap-3">
+        <ConnectionStatus state={connection} />
+        <button className={ui.secondary} disabled={loading} onClick={() => void load()}>{loading ? 'Refreshing...' : 'Refresh order'}</button>
+      </div>
+    </div>
+
+    {error && <p role="alert" className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{error} The last loaded saved state remains visible.</p>}
+
+    <section className={`${ui.card} mt-8`} aria-labelledby="status-heading">
+      <h2 id="status-heading" className="text-xl font-bold">Current status</h2>
+      <p className="mt-3 text-2xl font-bold">{statusLabel(order.status)}</p>
+      {pending && <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">The restaurant has not accepted this order yet. The requested pickup time is not confirmed until the restaurant accepts and sets an estimated ready time.</p>}
+      {order.status === 'ready' && <p className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">Your order is ready for pickup. The countdown no longer changes this status.</p>}
+      {order.status === 'rejected' && <p className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">The restaurant rejected this order.</p>}
+      {order.status === 'cancelled' && <p className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">This order was cancelled.</p>}
+    </section>
+
+    <section className="mt-6 grid gap-4 sm:grid-cols-2" aria-label="Pickup times">
+      <div className={`${ui.card} border-dashed`}>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-600">Requested pickup</h2>
+        <p className="mt-2 text-lg font-semibold">{formatInZone(order.requested_pickup_at_utc, timezone)}</p>
+        <p className="mt-1 text-sm text-stone-600">The time you asked for. It is not a promise until the restaurant accepts the order.</p>
+      </div>
+      <div className={ui.card}>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-600">Confirmed estimated ready</h2>
+        <p className="mt-2 text-lg font-semibold">{formatInZone(order.estimated_ready_at_utc, timezone)}</p>
+        <p className={countdown.overdue ? 'mt-1 text-sm font-semibold text-red-800' : 'mt-1 text-sm text-stone-700'}>{order.estimated_ready_at_utc ? countdown.label : 'Waiting for the restaurant to set a time.'}</p>
+        <p className="mt-1 text-xs text-stone-500">The countdown is calculated from the saved server deadline and never marks the order ready by itself.</p>
+      </div>
+    </section>
+
+    <section className={`${ui.card} mt-6`} aria-labelledby="preparation-heading">
+      <h2 id="preparation-heading" className="text-xl font-bold">Preparation</h2>
+      <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+        <div><dt className="font-semibold text-stone-600">Preparation started</dt><dd>{formatInZone(order.preparation_started_at_utc, timezone)}</dd></div>
+        <div><dt className="font-semibold text-stone-600">Order total</dt><dd className="tabular-nums">{euro(order.total_cents)}</dd></div>
+      </dl>
+      <ul className="mt-4 divide-y divide-stone-200 border-y border-stone-200">
+        {order.items.map((item) => <li key={item.id} className="py-3">
+          <div className="flex flex-wrap items-start justify-between gap-2"><p className="font-semibold">{item.quantity} × {item.product_name_snapshot}</p><span className="text-sm tabular-nums text-stone-600">{euro(item.line_total_cents)}</span></div>
+          {(item.options.length > 0 || item.note) && <p className="mt-1 text-sm text-stone-600">{item.options.map((option) => `${option.group_name_snapshot}: ${option.choice_name_snapshot}`).join(', ')}{item.note ? `${item.options.length ? ' · ' : ''}Note: ${item.note}` : ''}</p>}
+        </li>)}
+      </ul>
+    </section>
+
+    <section className={`${ui.card} mt-6`} aria-labelledby="pickup-heading">
+      <h2 id="pickup-heading" className="text-xl font-bold">Pickup instructions</h2>
+      <p className="mt-3 text-stone-700">{order.branch?.pickup_instructions?.trim() || 'Collect your order at the restaurant pickup point and show your order number when asked.'}</p>
+    </section>
+
+    <details className={`${ui.card} mt-6`}><summary className="cursor-pointer text-lg font-bold text-orange-800">Status and deadline history</summary>
+      <ol className="mt-4 space-y-2 text-sm">
+        {order.status_history.map((entry) => <li key={`status-${entry.version}`} className="rounded-xl bg-stone-50 p-3"><p className="font-semibold">{entry.from_status ? `${statusLabel(entry.from_status)} → ` : ''}{statusLabel(entry.to_status)}</p><p className="text-stone-600">{formatInZone(entry.changed_at_utc, timezone)}{entry.reason ? ` · ${entry.reason}` : ''}</p></li>)}
+        {order.ready_time_history.map((entry, index) => <li key={`deadline-${index}`} className="rounded-xl bg-amber-50 p-3"><p className="font-semibold">Estimated ready time changed</p><p className="text-stone-700">{formatInZone(entry.previous_ready_at_utc, timezone)} → {formatInZone(entry.new_ready_at_utc, timezone)}</p><p className="text-stone-600">{formatInZone(entry.changed_at_utc, timezone)} · {entry.reason}</p></li>)}
+      </ol>
+    </details>
+  </main>
+}

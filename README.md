@@ -1,6 +1,6 @@
 # Sofra — Restaurant Food Ordering Platform
 
-Sofra is a restaurant pickup ordering platform being built for Project 02 of the Shkolla Digjitale Lipjan professional internship. Days 1–3 established the application, data model, and authentication. Day 4 added restaurant administration and authorized branch management. Day 5 added branch-isolated menu tables and pricing rules. Day 6 added a manager menu editor. Day 7 added public branch discovery and customer menus. Day 8 added product customization, a local shopping cart and read-only server price quotes. Day 9 added customer profile management. Day 10 is implementing persistent customer orders, checkout, pickup scheduling, capacity reservation and idempotent submission.
+Sofra is a restaurant pickup ordering platform for Project 02 of the Shkolla Digjitale Lipjan professional internship. The current Day 12 branch includes authenticated ordering, branch-scoped management and kitchen workflows, private Laravel Reverb order events, customer tracking, manager/kitchen live refresh, reconnect recovery and authoritative API synchronization.
 
 ## Stack and structure
 
@@ -70,7 +70,27 @@ This creates six business categories, three restaurants, four branches, five dem
 
 ## Environment and security
 
-`backend/.env.example` defines MySQL, `FRONTEND_ORIGINS`, `SANCTUM_STATEFUL_DOMAINS`, and session settings. `frontend/.env.example` defines `VITE_API_BASE_URL`. The browser uses credentialed session cookies and Sanctum's CSRF cookie; no bearer token is stored in browser storage. Both `.env` files are excluded from Git. For HTTPS production, set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://...`, the exact HTTPS frontend origin/stateful domain, and `SESSION_SECURE_COOKIE=true`. Set cookie domain only when the deployed hostnames need it. See [authentication and authorization](docs/authentication.md) for API contracts and roles.
+`backend/.env.example` defines MySQL, `FRONTEND_ORIGINS`, `SANCTUM_STATEFUL_DOMAINS`, session settings, and the Reverb server/application variables: `BROADCAST_CONNECTION`, `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME`, `REVERB_SERVER_HOST`, and `REVERB_SERVER_PORT`. `frontend/.env.example` defines `VITE_API_BASE_URL` plus `VITE_REVERB_APP_KEY`, `VITE_REVERB_HOST`, `VITE_REVERB_PORT`, and `VITE_REVERB_SCHEME`. The browser uses credentialed session cookies and Sanctum's CSRF cookie; no bearer token is stored in browser storage. Both `.env` files are excluded from Git. The checked-in values are local placeholders only; use separate credentials for shared environments. For HTTPS production, set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://...`, the exact HTTPS frontend origin/stateful domain, `SESSION_SECURE_COOKIE=true`, and matching secure Reverb settings. See [authentication and authorization](docs/authentication.md) for API contracts and roles.
+
+### Local realtime startup
+
+Use three terminals after copying the example environment files and running the normal Laravel migrations:
+
+```powershell
+# Terminal 1: Laravel API
+cd backend
+php artisan serve --host=127.0.0.1 --port=8000
+
+# Terminal 2: Reverb WebSocket server
+cd backend
+php artisan reverb:start --host=127.0.0.1 --port=8080
+
+# Terminal 3: React development server
+cd frontend
+npm run dev -- --host 127.0.0.1 --port 5173
+```
+
+The local placeholders in both `.env.example` files must agree on the Reverb key, host, port and HTTP scheme. This implementation uses `ShouldBroadcastNow` and `QUEUE_CONNECTION=sync`, so a queue worker is not required for these order events. Verify the connection by opening the customer tracking page and the manager or kitchen queue, then changing an order through the authorized UI; each view should show its live connection indicator and reload the saved API projection after an event or reconnect.
 
 ## Verification
 
@@ -96,4 +116,4 @@ The [ER diagram](docs/database/er-diagram.md) covers the planned platform, while
 
 Work is developed on a `feat/day-XX-*` branch and reviewed through a Pull Request into `main`. Keep unrelated changes and secrets out of commits.
 
-**Current status:** Day 10 order placement is in progress on `feat/day-10-order-placement`. See the [Day 10 implementation plan](docs/day-10-plan.md), [Day 8 report](docs/day-08-progress.md), [cart architecture](docs/frontend/cart-architecture.md), [quote API](docs/api/cart-quote.md), [Day 9 report](docs/day-09-progress.md), [authentication contract](docs/authentication.md), [Day 7 report](docs/day-07-progress.md) and [public menu API](docs/api/public-menu.md). Day 8/9 are merged into `main`; Day 10 adds persisted customer orders and scheduled pickup reservation. Kitchen acceptance/preparation, live tracking, pickup-token verification and payment collection remain later work. Earlier reports: [Day 1](docs/day-01-progress.md), [Day 2](docs/day-02-progress.md), [Day 3](docs/day-03-progress.md), [Day 4](docs/day-04-progress.md), [Day 5](docs/day-05-progress.md), [Day 6](docs/day-06-progress.md).
+**Current status:** Day 12 realtime order tracking is implemented on `feat/day-12-realtime-order-tracking`; it has not been committed or manually demonstrated yet. Implemented: private realtime order updates, customer tracking, manager and kitchen live refresh, connection indicators, reconnect refresh and stale-response protection. Still outstanding in Phase 5: persistent in-app notifications and read state; QR/pickup-token generation and verification; payment recording before handover; and atomic completion with repeated-handover protection. See the [Day 12 report](docs/day-12-progress.md), [Day 10 implementation plan](docs/day-10-plan.md), [authentication contract](docs/authentication.md), [public menu API](docs/api/public-menu.md), and earlier progress reports.
