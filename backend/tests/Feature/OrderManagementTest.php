@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Events\OrderStateChanged;
 use App\Models\Branch;
 use App\Models\MenuCategory;
 use App\Models\OpeningHour;
@@ -15,6 +16,7 @@ use App\Models\Station;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
 class OrderManagementTest extends TestCase
@@ -48,6 +50,7 @@ class OrderManagementTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Event::fake([OrderStateChanged::class]);
 
         // This PHP runtime lacks the Europe/Pristina tzdata alias; Europe/Belgrade has the same DST rules.
         Carbon::setTestNow(Carbon::parse('2026-11-19 10:00:00', 'Europe/Belgrade'));

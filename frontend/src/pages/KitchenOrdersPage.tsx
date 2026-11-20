@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/context'
+import { ConnectionStatus } from '../components/ConnectionStatus'
 import { Feedback } from '../components/ManagementUI'
+import { ApiError, staffBranchContext, type StaffBranchContext } from '../lib/api'
 import { errorMessage, ui } from '../lib/management-ui'
-import { staffBranchContext, type StaffBranchContext } from '../lib/api'
 import { orderManagement, type ManagedOrder, type ManagedOrderItem } from '../lib/order-management'
+import { subscribeToKitchenOrders, subscribeToRealtimeState } from '../lib/realtime'
+import { type ConnectionState } from '../lib/realtime-state'
 import { canMarkReady, formatInZone, nextPreparationAction, preparationLabel, readyCountdown, serverClockOffset, statusLabel } from '../lib/order-workflow'
 import { euro } from '../lib/public-menu'
 
@@ -27,7 +30,9 @@ export function KitchenOrdersPage() {
   const [success, setSuccess] = useState('')
   const [now, setNow] = useState(() => Date.now())
   const [clockOffset, setClockOffset] = useState(0)
+  const [connection, setConnection] = useState<ConnectionState>('reconnecting')
   const requestId = useRef(0)
+  const previousConnection = useRef<ConnectionState | null>(null)
   const membership = user?.memberships.find((entry) => entry.branch_id === id && entry.role === 'kitchen')
   const canPrepare = Boolean(user && (user.is_platform_admin || membership))
   const stationName = viewerStationId === null ? 'All stations' : membership?.station_name ?? `Station #${viewerStationId}`
@@ -67,6 +72,27 @@ export function KitchenOrdersPage() {
     return () => { active = false }
   }, [canPrepare, load])
 
+  const loadRef = useRef(load)
+
+  useEffect(() => {
+    loadRef.current = load
+  }, [load])
+
+  useEffect(() => {
+    if (!canPrepare) return
+    const unsubscribeOrders = subscribeToKitchenOrders(id, membership?.station_id ?? null, () => { void loadRef.current() })
+    const unsubscribeState = subscribeToRealtimeState((state) => {
+      setConnection(state)
+      const reconnected = previousConnection.current !== null && previousConnection.current !== 'connected' && state === 'connected'
+      previousConnection.current = state
+      if (reconnected) void loadRef.current()
+    })
+    return () => {
+      unsubscribeOrders()
+      unsubscribeState()
+    }
+  }, [canPrepare, id, membership?.station_id])
+
   async function mutate(order: ManagedOrder, operation: () => Promise<unknown>, message: string) {
     if (busyOrder !== null) return
     setBusyOrder(order.id)
@@ -77,7 +103,12 @@ export function KitchenOrdersPage() {
       setSuccess(message)
       await load()
     } catch (cause) {
-      setError(errorMessage(cause))
+      if (cause instanceof ApiError && cause.status === 409) {
+        await load()
+        setError(`${cause.message} The queue was refreshed with the latest saved state.`)
+      } else {
+        setError(errorMessage(cause))
+      }
     } finally {
       setBusyOrder(null)
     }
@@ -103,9 +134,12 @@ export function KitchenOrdersPage() {
       <div>
         <p className="text-sm font-semibold text-orange-800">{branch?.restaurant.name ?? 'Sofra kitchen'}</p>
         <h1 tabIndex={-1} className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">Kitchen {branch ? `at ${branch.name}` : 'queue'}</h1>
-        <p className="mt-2 max-w-2xl text-stone-700">Work through accepted orders, complete each station item, confirm packaging and only then mark the order ready. The countdown is calculated locally from the saved UTC deadline and never changes status by itself.</p>
+        <p className="mt-2 max-w-2xl text-stone-700">Work through accepted orders, complete each station item, confirm packaging and only then mark the order ready. The countdown is calculated locally from the saved UTC deadline and never changes status by itself. This queue reloads from the API when a relevant live event arrives.</p>
       </div>
-      <button className={ui.secondary} disabled={loading} onClick={() => void load()}>{loading ? 'Refreshing...' : 'Refresh queue'}</button>
+      <div className="flex flex-col items-start gap-3">
+        <ConnectionStatus state={connection} />
+        <button className={ui.secondary} disabled={loading} onClick={() => void load()}>{loading ? 'Refreshing...' : 'Refresh queue'}</button>
+      </div>
     </div>
     <div className="mt-6"><Feedback error={error} success={success} /></div>
 
@@ -113,7 +147,7 @@ export function KitchenOrdersPage() {
       {(['active', 'accepted', 'preparing', 'ready'] as const).map((status) => <button key={status} type="button" aria-current={filter === status ? 'page' : undefined} onClick={() => { setFilter(status); setPage(1) }} className={filter === status ? ui.primary : ui.secondary}>{status === 'active' ? 'Active orders' : statusLabel(status)}{status !== 'active' ? ` (${counts[status] ?? 0})` : ''}</button>)}
     </nav>
 
-    {loading && orders.length === 0 ? <p role="status" className="mt-10 text-stone-600">Loading kitchen orders...</p> : orders.length === 0 ? <section className={`${ui.card} mt-8`}><h2 className="text-xl font-bold">No orders in this view</h2><p className="mt-2 text-stone-600">Accepted orders appear here. Refresh after the manager accepts a new order; this page does not pretend to receive live updates.</p></section> : <ul className="mt-8 grid gap-5 xl:grid-cols-2">
+    {loading && orders.length === 0 ? <p role="status" className="mt-10 text-stone-600">Loading kitchen orders...</p> : orders.length === 0 ? <section className={`${ui.card} mt-8`}><h2 className="text-xl font-bold">No orders in this view</h2><p className="mt-2 text-stone-600">Accepted orders appear here. Live events reload this queue from the API; the manual refresh remains available.</p></section> : <ul className="mt-8 grid gap-5 xl:grid-cols-2">
       {orders.map((order) => {
         const countdown = readyCountdown(order.estimated_ready_at_utc, serverNow)
         const ready = canMarkReady(order.preparation)

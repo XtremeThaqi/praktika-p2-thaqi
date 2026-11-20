@@ -14,9 +14,11 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class OrderWorkflow
 {
+    public function __construct(private readonly OrderStatePublisher $publisher) {}
+
     public function accept(int $orderId, int $branchId, User $actor, Carbon $estimatedReadyAt): Order
     {
-        return DB::transaction(function () use ($orderId, $branchId, $actor, $estimatedReadyAt) {
+        $order = DB::transaction(function () use ($orderId, $branchId, $actor, $estimatedReadyAt) {
             $order = $this->lockOrder($orderId, $branchId);
             $this->requireStatus($order, [Order::STATUS_PENDING], 'Only pending orders can be accepted.');
 
@@ -30,11 +32,15 @@ class OrderWorkflow
 
             return $order->fresh();
         }, 3);
+
+        $this->publisher->publish($order, 'accepted');
+
+        return $order;
     }
 
     public function reject(int $orderId, int $branchId, User $actor, string $reason): Order
     {
-        return DB::transaction(function () use ($orderId, $branchId, $actor, $reason) {
+        $order = DB::transaction(function () use ($orderId, $branchId, $actor, $reason) {
             $order = $this->lockOrder($orderId, $branchId);
             $this->requireStatus($order, [Order::STATUS_PENDING], 'Only pending orders can be rejected.');
             $this->releaseCapacity($order);
@@ -42,11 +48,15 @@ class OrderWorkflow
 
             return $order->fresh();
         }, 3);
+
+        $this->publisher->publish($order, 'rejected');
+
+        return $order;
     }
 
     public function cancel(int $orderId, int $branchId, User $actor, bool $manager, ?string $reason = null): Order
     {
-        return DB::transaction(function () use ($orderId, $branchId, $actor, $manager, $reason) {
+        $order = DB::transaction(function () use ($orderId, $branchId, $actor, $manager, $reason) {
             $order = $this->lockOrder($orderId, $branchId);
             $allowed = $manager
                 ? [Order::STATUS_ACCEPTED, Order::STATUS_PREPARING, Order::STATUS_READY]
@@ -60,11 +70,15 @@ class OrderWorkflow
 
             return $order->fresh();
         }, 3);
+
+        $this->publisher->publish($order, 'cancelled');
+
+        return $order;
     }
 
     public function cancelByCustomer(int $orderId, int $customerId, User $actor): Order
     {
-        return DB::transaction(function () use ($orderId, $customerId, $actor) {
+        $order = DB::transaction(function () use ($orderId, $customerId, $actor) {
             $order = Order::where('customer_id', $customerId)
                 ->whereKey($orderId)
                 ->lockForUpdate()
@@ -76,11 +90,15 @@ class OrderWorkflow
 
             return $order->fresh();
         }, 3);
+
+        $this->publisher->publish($order, 'cancelled');
+
+        return $order;
     }
 
     public function updateEstimatedReady(int $orderId, int $branchId, User $actor, Carbon $estimatedReadyAt, string $reason): Order
     {
-        return DB::transaction(function () use ($orderId, $branchId, $actor, $estimatedReadyAt, $reason) {
+        $order = DB::transaction(function () use ($orderId, $branchId, $actor, $estimatedReadyAt, $reason) {
             $order = $this->lockOrder($orderId, $branchId);
             $this->requireStatus($order, [Order::STATUS_ACCEPTED, Order::STATUS_PREPARING], 'Only accepted or preparing orders can receive a new estimated ready time.');
 
@@ -107,11 +125,15 @@ class OrderWorkflow
 
             return $order->fresh();
         }, 3);
+
+        $this->publisher->publish($order, 'deadline_changed');
+
+        return $order;
     }
 
     public function startPreparation(int $orderId, int $branchId, User $actor): Order
     {
-        return DB::transaction(function () use ($orderId, $branchId, $actor) {
+        $order = DB::transaction(function () use ($orderId, $branchId, $actor) {
             $order = $this->lockOrder($orderId, $branchId);
             $this->requireStatus($order, [Order::STATUS_ACCEPTED], 'Only accepted orders can enter preparation.');
 
@@ -120,11 +142,15 @@ class OrderWorkflow
 
             return $order->fresh();
         }, 3);
+
+        $this->publisher->publish($order, 'preparation_started');
+
+        return $order;
     }
 
     public function updateItem(int $orderId, int $branchId, int $itemId, User $actor, string $targetStatus): OrderItem
     {
-        return DB::transaction(function () use ($orderId, $branchId, $itemId, $actor, $targetStatus) {
+        [$order, $item] = DB::transaction(function () use ($orderId, $branchId, $itemId, $actor, $targetStatus) {
             $order = $this->lockOrder($orderId, $branchId);
             $this->requireStatus($order, [Order::STATUS_PREPARING], 'Items can only be prepared while the order is in preparation.');
 
@@ -157,13 +183,17 @@ class OrderWorkflow
                 'changed_at_utc' => now()->utc(),
             ]);
 
-            return $item->fresh();
+            return [$order->fresh(), $item->fresh()];
         }, 3);
+
+        $this->publisher->publish($order, 'item_updated');
+
+        return $item;
     }
 
     public function confirmPackaging(int $orderId, int $branchId, User $actor): Order
     {
-        return DB::transaction(function () use ($orderId, $branchId, $actor) {
+        [$order, $confirmed] = DB::transaction(function () use ($orderId, $branchId, $actor) {
             $order = $this->lockOrder($orderId, $branchId);
             $this->requireStatus($order, [Order::STATUS_PREPARING], 'Packaging can only be confirmed while the order is in preparation.');
             $this->assertEveryItemCompleted($order, 'Every item must be completed before packaging can be confirmed.');
@@ -172,15 +202,23 @@ class OrderWorkflow
                 $order->packaging_confirmed_at_utc = now()->utc();
                 $order->packaging_confirmed_by = $actor->id;
                 $order->save();
+
+                return [$order->fresh(), true];
             }
 
-            return $order->fresh();
+            return [$order->fresh(), false];
         }, 3);
+
+        if ($confirmed) {
+            $this->publisher->publish($order, 'packaging_confirmed');
+        }
+
+        return $order;
     }
 
     public function markReady(int $orderId, int $branchId, User $actor): Order
     {
-        return DB::transaction(function () use ($orderId, $branchId, $actor) {
+        $order = DB::transaction(function () use ($orderId, $branchId, $actor) {
             $order = $this->lockOrder($orderId, $branchId);
             $this->requireStatus($order, [Order::STATUS_PREPARING], 'Only orders in preparation can be marked ready.');
             $this->assertEveryItemCompleted($order, 'Every item must be completed before the order can be marked ready.');
@@ -193,6 +231,10 @@ class OrderWorkflow
 
             return $order->fresh();
         }, 3);
+
+        $this->publisher->publish($order, 'ready');
+
+        return $order;
     }
 
     private function lockOrder(int $orderId, int $branchId): Order

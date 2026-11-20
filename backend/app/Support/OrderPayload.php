@@ -26,6 +26,71 @@ class OrderPayload
         return $this->base($order, $items, $stationId);
     }
 
+    /**
+     * Customer-facing projection for order tracking and reconnect recovery.
+     * It intentionally omits staff identities, payment records, station
+     * assignments and every other internal fulfillment field.
+     */
+    public function customer(Order $order): array
+    {
+        $order->loadMissing([
+            'branch:id,name,city,timezone,pickup_instructions',
+            'items.options',
+            'payment',
+            'statusHistory',
+            'readyTimeHistory',
+        ]);
+
+        return [
+            'id' => $order->id,
+            'branch_id' => $order->branch_id,
+            'branch' => $order->branch ? [
+                'id' => $order->branch->id,
+                'name' => $order->branch->name,
+                'city' => $order->branch->city,
+                'timezone' => $order->branch->timezone,
+                'pickup_instructions' => $order->branch->pickup_instructions,
+            ] : null,
+            'pickup_mode' => $order->pickup_mode,
+            'requested_pickup_at_utc' => $this->iso($order->requested_pickup_at_utc),
+            'estimated_ready_at_utc' => $this->iso($order->estimated_ready_at_utc),
+            'preparation_started_at_utc' => $this->iso($order->preparation_started_at_utc),
+            'capacity_released_at_utc' => $this->iso($order->capacity_released_at_utc),
+            'status' => $order->status,
+            'status_version' => $order->status_version,
+            'total_cents' => $order->total_cents,
+            'payment' => $order->payment ? ['status' => $order->payment->status] : null,
+            'server_time_utc' => now()->utc()->toIso8601String(),
+            'created_at' => $this->iso($order->created_at),
+            'items' => $order->items->map(fn (OrderItem $item) => [
+                'id' => $item->id,
+                'product_name_snapshot' => $item->product_name_snapshot,
+                'quantity' => $item->quantity,
+                'unit_price_cents' => $item->unit_price_cents,
+                'line_total_cents' => $item->line_total_cents,
+                'note' => $item->note,
+                'options' => $item->options->map(fn ($option) => [
+                    'group_name_snapshot' => $option->group_name_snapshot,
+                    'choice_name_snapshot' => $option->choice_name_snapshot,
+                    'price_delta_cents_snapshot' => $option->price_delta_cents_snapshot,
+                ])->values()->all(),
+            ])->values()->all(),
+            'status_history' => $order->statusHistory->map(fn (OrderStatusHistory $history) => [
+                'version' => $history->version,
+                'from_status' => $history->from_status,
+                'to_status' => $history->to_status,
+                'reason' => $history->reason,
+                'changed_at_utc' => $this->iso($history->changed_at_utc),
+            ])->values()->all(),
+            'ready_time_history' => $order->readyTimeHistory->map(fn (ReadyTimeHistory $history) => [
+                'previous_ready_at_utc' => $this->iso($history->previous_ready_at_utc),
+                'new_ready_at_utc' => $this->iso($history->new_ready_at_utc),
+                'reason' => $history->reason,
+                'changed_at_utc' => $this->iso($history->changed_at_utc),
+            ])->values()->all(),
+        ];
+    }
+
     private function base(Order $order, $items, ?int $viewerStationId = null): array
     {
         $order->loadMissing([
