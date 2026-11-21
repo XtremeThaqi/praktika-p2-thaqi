@@ -16,22 +16,22 @@ export function SiteLayout() {
   }
   return (
     <div className="flex min-h-screen flex-col bg-[#fffdf9] text-stone-900">
-      <header className="border-b border-stone-200 bg-white/90">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-          <Link to="/" className="flex items-center gap-3 text-xl font-bold tracking-tight" aria-label="Sofra home">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-orange-600 text-xl text-white" aria-hidden="true">S</span>
+      <header className="sticky top-0 z-30 border-b border-stone-200/90 bg-[#fffdf9]/95 backdrop-blur">
+        <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <Link to="/" className="flex items-center gap-3 rounded-xl text-xl font-bold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2" aria-label="Sofra home">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-orange-700 font-display text-xl text-white shadow-sm" aria-hidden="true">S</span>
             Sofra
           </Link>
-          <nav aria-label="Account" className="flex items-center gap-4 text-sm font-semibold">
-            <Link to="/menu" className="text-stone-700 hover:text-orange-700">Menus</Link>
-            {!loading && (user ? <>{(user.is_platform_admin || user.memberships.length > 0) && <Link to="/account#branches" className="hidden text-stone-700 hover:text-orange-700 sm:inline">Branches</Link>}<Link to="/account" className="text-stone-700 hover:text-orange-700">Account</Link><button type="button" onClick={handleSignOut} disabled={signingOut} className="rounded-xl bg-stone-900 px-4 py-2 text-white hover:bg-stone-700 disabled:opacity-60">{signingOut ? 'Signing out…' : 'Sign out'}</button></> : <><Link to="/login" className="text-stone-700 hover:text-orange-700">Sign in</Link><Link to="/register" className="rounded-xl bg-orange-600 px-4 py-2 text-white hover:bg-orange-700">Join Sofra</Link></>)}
+          <nav aria-label="Account" className="flex items-center gap-1 text-sm font-semibold sm:gap-2">
+            <Link to="/menu" className="rounded-lg px-2.5 py-2 text-stone-700 transition hover:bg-orange-50 hover:text-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 sm:px-3">Menus</Link>
+            {!loading && (user ? <>{(user.is_platform_admin || user.memberships.length > 0) && <Link to="/account#branches" className="hidden rounded-lg px-3 py-2 text-stone-700 transition hover:bg-orange-50 hover:text-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 sm:inline">Branches</Link>}<Link to="/account" className="rounded-lg px-2.5 py-2 text-stone-700 transition hover:bg-orange-50 hover:text-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 sm:px-3">Account</Link><button type="button" onClick={handleSignOut} disabled={signingOut} className="min-h-11 rounded-xl bg-stone-900 px-3.5 py-2 font-semibold text-white transition hover:bg-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-500 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 sm:px-4">{signingOut ? 'Signing out…' : 'Sign out'}</button></> : <><Link to="/login" className="rounded-lg px-2.5 py-2 text-stone-700 transition hover:bg-orange-50 hover:text-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 sm:px-3">Sign in</Link><Link to="/register" className="min-h-11 rounded-xl bg-orange-700 px-3.5 py-2 font-semibold text-white transition hover:bg-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 sm:px-4">Join Sofra</Link></>)}
           </nav>
         </div>
-        {signOutError && <p role="alert" className="mx-auto max-w-6xl px-6 pb-3 text-sm text-red-700">{signOutError}</p>}
+        {signOutError && <p role="alert" className="mx-auto max-w-6xl px-4 pb-3 text-sm text-red-700 sm:px-6">{signOutError}</p>}
       </header>
       <Outlet />
       <footer className="mt-auto border-t border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-6 text-sm text-stone-600">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm text-stone-600 sm:px-6">
           <span>© 2026 Sofra · Restaurant pickup ordering</span>
           <span className="flex items-center gap-4"><Link to="/menu" className="font-semibold text-orange-800 hover:text-orange-700">Browse menus</Link><span>Built for Shkolla Digjitale Lipjan</span></span>
         </div>
