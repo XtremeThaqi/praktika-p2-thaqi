@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\CartQuoteController;
 use App\Http\Controllers\Api\KitchenOrderController;
 use App\Http\Controllers\Api\ManagerOrderController;
 use App\Http\Controllers\Api\MenuManagementController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OpeningHoursController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\PickupSettingsController;
@@ -37,6 +38,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/orders', [OrderController::class, 'index']);
     Route::get('/orders/{order}', [OrderController::class, 'show']);
     Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel']);
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
+    Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markRead']);
 
     Route::get('/staff/branches', [StaffBranchController::class, 'index']);
     Route::get('/staff/branches/{branch}/context', [StaffBranchController::class, 'context']);

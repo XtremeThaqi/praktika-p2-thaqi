@@ -3,6 +3,7 @@ export type Membership = { branch_id: number; branch_name: string; restaurant_id
 export type Profile = { id: number; name: string; email: string; is_platform_admin: boolean; memberships: Membership[] }
 export type StaffBranch = { id: number; name: string; city: string; status: string; restaurant: { id: number; name: string }; role: string }
 export type StaffBranchContext = StaffBranch & { timezone: string; default_prep_minutes: number }
+export type CustomerNotification = { id: string; title: string; message: string; kind: string; order_id: number | null; estimated_ready_at_utc: string | null; tracking_path: string | null; read_at: string | null; created_at: string }
 
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
 
@@ -123,4 +124,14 @@ export async function createOrder(input: { branch_id: number; pickup_mode: 'asap
 }
 export async function customerOrders(): Promise<CustomerOrderDetail[]> { return (await request<{ data: { data: CustomerOrderDetail[] } }>('/api/orders')).data.data }
 export async function customerOrder(orderId: number): Promise<CustomerOrderDetail> { return (await request<{ data: CustomerOrderDetail }>(`/api/orders/${orderId}`)).data }
+export async function customerNotifications(): Promise<{ items: CustomerNotification[]; unreadCount: number }> {
+  const response = await request<{ data: CustomerNotification[]; meta: { unread_count: number } }>('/api/notifications')
+  return { items: response.data, unreadCount: response.meta.unread_count }
+}
+export async function notificationUnreadCount(): Promise<number> {
+  return (await request<{ data: { unread_count: number } }>('/api/notifications/unread-count')).data.unread_count
+}
+export async function markNotificationRead(id: string): Promise<CustomerNotification> {
+  return (await request<{ data: CustomerNotification }>(`/api/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' })).data
+}
 export async function pickupSlots(branchId: number, date: string): Promise<Array<{ starts_at: string; ends_at: string; remaining: number; available: boolean }>> { return (await request<{ data: Array<{ starts_at: string; ends_at: string; remaining: number; available: boolean }> }>(`/api/public/branches/${branchId}/pickup-slots?date=${encodeURIComponent(date)}`)).data }
