@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/context'
+import { NotificationCenter } from './NotificationCenter'
 
 export function SiteLayout() {
   const { user, loading, signOut } = useAuth()
@@ -22,6 +23,7 @@ export function SiteLayout() {
             <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-orange-700 font-display text-xl text-white shadow-sm" aria-hidden="true">S</span>
             Sofra
           </Link>
+          {user && !loading && <NotificationCenter />}
           <nav aria-label="Account" className="flex items-center gap-1 text-sm font-semibold sm:gap-2">
             <Link to="/menu" className="rounded-lg px-2.5 py-2 text-stone-700 transition hover:bg-orange-50 hover:text-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 sm:px-3">Menus</Link>
             {!loading && (user ? <>{(user.is_platform_admin || user.memberships.length > 0) && <Link to="/account#branches" className="hidden rounded-lg px-3 py-2 text-stone-700 transition hover:bg-orange-50 hover:text-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 sm:inline">Branches</Link>}<Link to="/account" className="rounded-lg px-2.5 py-2 text-stone-700 transition hover:bg-orange-50 hover:text-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 sm:px-3">Account</Link><button type="button" onClick={handleSignOut} disabled={signingOut} className="min-h-11 rounded-xl bg-stone-900 px-3.5 py-2 font-semibold text-white transition hover:bg-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-500 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 sm:px-4">{signingOut ? 'Signing out…' : 'Sign out'}</button></> : <><Link to="/login" className="rounded-lg px-2.5 py-2 text-stone-700 transition hover:bg-orange-50 hover:text-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 sm:px-3">Sign in</Link><Link to="/register" className="min-h-11 rounded-xl bg-orange-700 px-3.5 py-2 font-semibold text-white transition hover:bg-orange-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 sm:px-4">Join Sofra</Link></>)}

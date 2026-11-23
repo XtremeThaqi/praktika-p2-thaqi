@@ -14,7 +14,10 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class OrderWorkflow
 {
-    public function __construct(private readonly OrderStatePublisher $publisher) {}
+    public function __construct(
+        private readonly OrderStatePublisher $publisher,
+        private readonly OrderNotificationPublisher $notifications,
+    ) {}
 
     public function accept(int $orderId, int $branchId, User $actor, Carbon $estimatedReadyAt): Order
     {
@@ -127,6 +130,7 @@ class OrderWorkflow
         }, 3);
 
         $this->publisher->publish($order, 'deadline_changed');
+        $this->notifications->publish($order, 'deadline_changed');
 
         return $order;
     }
@@ -233,6 +237,7 @@ class OrderWorkflow
         }, 3);
 
         $this->publisher->publish($order, 'ready');
+        $this->notifications->publish($order, 'ready');
 
         return $order;
     }

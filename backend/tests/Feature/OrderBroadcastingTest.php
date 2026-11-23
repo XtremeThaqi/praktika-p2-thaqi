@@ -374,4 +374,69 @@ class OrderBroadcastingTest extends TestCase
 
         $this->assertDatabaseHas('orders', ['id' => $orderId, 'status' => Order::STATUS_ACCEPTED]);
     }
+
+    public function test_ready_and_changed_deadline_create_private_customer_notifications(): void
+    {
+        $orderId = $this->placeOrder();
+        $this->accept($orderId);
+
+        $this->actingAs($this->manager)->patchJson($this->managerUrl($orderId, '/estimated-ready-at'), [
+            'estimated_ready_at' => $this->readyAt(45),
+            'reason' => 'Kitchen needs ten more minutes.',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('notifications', [
+            'notifiable_id' => $this->customer->id,
+            'type' => 'App\\Notifications\\OrderDeadlineChangedNotification',
+        ]);
+        $this->assertDatabaseCount('notifications', 1);
+
+        $this->actingAs($this->kitchen)->postJson($this->kitchenUrl($orderId, '/start'))->assertOk();
+        $itemId = Order::findOrFail($orderId)->items()->firstOrFail()->id;
+        $this->actingAs($this->kitchen)->patchJson($this->kitchenUrl($orderId, "/items/{$itemId}"), ['status' => 'in_progress'])->assertOk();
+        $this->actingAs($this->kitchen)->patchJson($this->kitchenUrl($orderId, "/items/{$itemId}"), ['status' => 'completed'])->assertOk();
+        $this->actingAs($this->kitchen)->postJson($this->kitchenUrl($orderId, '/packaging'))->assertOk();
+        $this->actingAs($this->kitchen)->postJson($this->kitchenUrl($orderId, '/ready'))->assertOk();
+
+        $this->assertDatabaseHas('notifications', [
+            'notifiable_id' => $this->customer->id,
+            'type' => 'App\\Notifications\\OrderReadyNotification',
+        ]);
+        $this->assertDatabaseCount('notifications', 2);
+    }
+
+    public function test_notification_api_is_private_and_marks_only_owned_notifications_read(): void
+    {
+        $orderId = $this->placeOrder();
+        $this->accept($orderId);
+        $this->actingAs($this->manager)->patchJson($this->managerUrl($orderId, '/estimated-ready-at'), [
+            'estimated_ready_at' => $this->readyAt(45),
+            'reason' => 'Kitchen needs ten more minutes.',
+        ])->assertOk();
+        $notification = $this->customer->notifications()->firstOrFail();
+        $other = User::factory()->create();
+
+        $this->actingAs($other)->getJson('/api/notifications')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->actingAs($other)->patchJson("/api/notifications/{$notification->id}/read")->assertNotFound();
+        $this->actingAs($this->customer)->getJson('/api/notifications')->assertOk()->assertJsonPath('meta.unread_count', 1);
+        $this->actingAs($this->customer)->patchJson("/api/notifications/{$notification->id}/read")->assertOk()->assertJsonPath('data.read_at', fn ($value) => is_string($value));
+        $this->actingAs($this->customer)->getJson('/api/notifications/unread-count')->assertOk()->assertJsonPath('data.unread_count', 0);
+    }
+
+    public function test_failed_and_unchanged_deadline_mutations_do_not_create_notifications(): void
+    {
+        $orderId = $this->placeOrder();
+        $this->accept($orderId);
+        $this->actingAs($this->manager)->patchJson($this->managerUrl($orderId, '/estimated-ready-at'), [
+            'estimated_ready_at' => now()->addMinutes(25)->utc()->toIso8601String(),
+            'reason' => 'This is the same deadline.',
+        ])->assertStatus(422);
+        $this->assertDatabaseCount('notifications', 0);
+
+        $this->actingAs($this->manager)->patchJson($this->managerUrl($orderId, '/estimated-ready-at'), [
+            'estimated_ready_at' => now()->subMinutes(5)->utc()->toIso8601String(),
+            'reason' => 'This deadline is in the past.',
+        ])->assertStatus(422);
+        $this->assertDatabaseCount('notifications', 0);
+    }
 }
