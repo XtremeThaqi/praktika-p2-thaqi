@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ConnectionStatus } from '../components/ConnectionStatus'
+import { PickupCodePanel } from '../components/PickupCodePanel'
 import { customerOrder, type CustomerOrderDetail } from '../lib/api'
 import { errorMessage, ui } from '../lib/management-ui'
 import { subscribeToOrder, subscribeToRealtimeState } from '../lib/realtime'
@@ -125,6 +126,8 @@ export function OrderTrackingPage() {
       {order.status === 'rejected' && <p className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">The restaurant rejected this order.</p>}
       {order.status === 'cancelled' && <p className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">This order was cancelled.</p>}
     </section>
+
+    <PickupCodePanel key={`${order.id}-${order.status_version}`} orderId={order.id} />
 
     <section className="mt-6 grid gap-4 sm:grid-cols-2" aria-label="Pickup times">
       <div className={`${ui.card} border-dashed`}>

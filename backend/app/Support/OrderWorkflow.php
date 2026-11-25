@@ -4,19 +4,23 @@ namespace App\Support;
 
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Payment;
 use App\Models\PickupSlot;
+use App\Models\PickupToken;
 use App\Models\ReadyTimeHistory;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class OrderWorkflow
 {
     public function __construct(
         private readonly OrderStatePublisher $publisher,
         private readonly OrderNotificationPublisher $notifications,
+        private readonly PickupTokenService $pickupTokens,
     ) {}
 
     public function accept(int $orderId, int $branchId, User $actor, Carbon $estimatedReadyAt): Order
@@ -238,6 +242,72 @@ class OrderWorkflow
 
         $this->publisher->publish($order, 'ready');
         $this->notifications->publish($order, 'ready');
+
+        return $order;
+    }
+
+    public function recordPayment(int $orderId, int $branchId, User $actor): Order
+    {
+        return DB::transaction(function () use ($orderId, $branchId, $actor) {
+            $order = $this->lockOrder($orderId, $branchId);
+            $this->requireStatus($order, [Order::STATUS_READY], 'Only ready orders can be paid at pickup.');
+
+            $payment = $order->payment()->lockForUpdate()->first();
+            if ($payment === null) {
+                throw new ConflictHttpException('This order has no payment record.');
+            }
+            if ($payment->status === Payment::STATUS_PAID) {
+                return $order->fresh();
+            }
+            if ($payment->status !== Payment::STATUS_UNPAID) {
+                throw new ConflictHttpException('This payment cannot be recorded from its current state.');
+            }
+
+            $payment->status = Payment::STATUS_PAID;
+            $payment->paid_at_utc = now()->utc();
+            $payment->recorded_by = $actor->id;
+            $payment->save();
+
+            return $order->fresh();
+        }, 3);
+    }
+
+    public function handover(int $orderId, int $branchId, User $actor, string $pickupCode): Order
+    {
+        $order = DB::transaction(function () use ($orderId, $branchId, $actor, $pickupCode) {
+            $order = $this->lockOrder($orderId, $branchId);
+            $this->requireStatus($order, [Order::STATUS_READY], 'Only ready orders can be handed over.');
+            $this->assertEveryItemCompleted($order, 'Every item must be completed before handover.');
+
+            if ($order->packaging_confirmed_at_utc === null) {
+                throw new ConflictHttpException('Confirm packaging before handing over the order.');
+            }
+
+            $token = PickupToken::where('order_id', $order->id)->lockForUpdate()->first();
+            if ($token === null || ! $this->pickupTokens->matches($token, $pickupCode)) {
+                throw new NotFoundHttpException('That pickup code is not valid for this order.');
+            }
+            if ($token->isUsed()) {
+                throw new ConflictHttpException('This pickup code has already been used.');
+            }
+
+            $payment = $order->payment()->lockForUpdate()->first();
+            if ($payment === null || $payment->status !== Payment::STATUS_PAID) {
+                throw new ConflictHttpException('Record payment before completing the handover.');
+            }
+
+            $token->used_at_utc = now()->utc();
+            $token->used_by = $actor->id;
+            $token->save();
+
+            $order->completed_at_utc = now()->utc();
+            $order->completed_by = $actor->id;
+            $this->transition($order, Order::STATUS_COMPLETED, $actor);
+
+            return $order->fresh();
+        }, 3);
+
+        $this->publisher->publish($order, 'completed');
 
         return $order;
     }

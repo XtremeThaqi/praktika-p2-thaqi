@@ -111,12 +111,13 @@ class ChannelAuthorizationTest extends TestCase
         $this->authorize(null, "private-orders.{$this->orderId}")->assertForbidden();
     }
 
-    public function test_only_the_branch_manager_can_join_the_manager_channel(): void
+    public function test_branch_managers_and_pickup_staff_can_join_the_branch_orders_channel(): void
     {
         $this->authorize($this->manager, "private-branches.{$this->branch->id}.orders")->assertOk();
+        $this->authorize($this->pickup, "private-branches.{$this->branch->id}.orders")->assertOk();
         $this->authorize($this->otherManager, "private-branches.{$this->branch->id}.orders")->assertForbidden();
         $this->authorize($this->customer, "private-branches.{$this->branch->id}.orders")->assertForbidden();
-        $this->authorize($this->pickup, "private-branches.{$this->branch->id}.orders")->assertForbidden();
+        $this->authorize($this->kitchenAll, "private-branches.{$this->branch->id}.orders")->assertForbidden();
     }
 
     public function test_platform_administrator_can_join_staff_channels_but_customer_cannot(): void

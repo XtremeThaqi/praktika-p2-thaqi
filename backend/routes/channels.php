@@ -38,7 +38,7 @@ Broadcast::channel('branches.{branchId}.orders', function (User $user, string $b
 
     return StaffMembership::where('user_id', $user->id)
         ->where('branch_id', (int) $branchId)
-        ->where('role', StaffMembership::ROLE_MANAGER)
+        ->whereIn('role', [StaffMembership::ROLE_MANAGER, StaffMembership::ROLE_PICKUP])
         ->where('is_active', true)
         ->exists();
 });

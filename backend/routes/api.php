@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\MenuManagementController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OpeningHoursController;
 use App\Http\Controllers\Api\OrderController;
+use App\Http\Controllers\Api\PickupOrderController;
 use App\Http\Controllers\Api\PickupSettingsController;
 use App\Http\Controllers\Api\PublicMenuController;
 use App\Http\Controllers\Api\RestaurantManagementController;
@@ -37,6 +38,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/orders', [OrderController::class, 'store']);
     Route::get('/orders', [OrderController::class, 'index']);
     Route::get('/orders/{order}', [OrderController::class, 'show']);
+    Route::get('/orders/{order}/pickup-code', [OrderController::class, 'pickupCode']);
     Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel']);
     Route::get('/notifications', [NotificationController::class, 'index']);
     Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
@@ -79,6 +81,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/kitchen/branches/{branch}/orders/{order}/items/{item}', [KitchenOrderController::class, 'updateItem'])->whereNumber('order')->whereNumber('item');
     Route::post('/kitchen/branches/{branch}/orders/{order}/packaging', [KitchenOrderController::class, 'packaging'])->whereNumber('order');
     Route::post('/kitchen/branches/{branch}/orders/{order}/ready', [KitchenOrderController::class, 'ready'])->whereNumber('order');
+    Route::get('/pickup/branches/{branch}/orders', [PickupOrderController::class, 'index']);
+    Route::post('/pickup/branches/{branch}/verify', [PickupOrderController::class, 'verify'])->middleware('throttle:pickup-verify');
+    Route::post('/pickup/branches/{branch}/orders/{order}/payment', [PickupOrderController::class, 'payment'])->whereNumber('order');
+    Route::post('/pickup/branches/{branch}/orders/{order}/handover', [PickupOrderController::class, 'handover'])->whereNumber('order');
     Route::get('/manage/branches/{branch}/menu/{type}', [MenuManagementController::class, 'index'])->whereIn('type', ['categories', 'products', 'stations', 'option-groups']);
     Route::post('/manage/branches/{branch}/menu/{type}', [MenuManagementController::class, 'store'])->whereIn('type', ['categories', 'products', 'stations', 'option-groups']);
     Route::get('/manage/branches/{branch}/menu/{type}/{id}', [MenuManagementController::class, 'show'])->whereIn('type', ['categories', 'products', 'stations', 'option-groups']);

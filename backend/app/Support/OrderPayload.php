@@ -91,6 +91,62 @@ class OrderPayload
         ];
     }
 
+    /**
+     * Pickup-station projection: enough information to identify, charge and
+     * hand over an order, without customer contact details, staff histories
+     * or internal station assignments.
+     */
+    public function pickup(Order $order): array
+    {
+        $order->loadMissing([
+            'branch:id,name,timezone',
+            'customer:id,name',
+            'items.options',
+            'payment.recordedBy:id,name',
+            'completedBy:id,name',
+        ]);
+
+        return [
+            'id' => $order->id,
+            'branch_id' => $order->branch_id,
+            'branch' => $order->branch ? [
+                'id' => $order->branch->id,
+                'name' => $order->branch->name,
+                'timezone' => $order->branch->timezone,
+            ] : null,
+            'status' => $order->status,
+            'status_version' => $order->status_version,
+            'pickup_mode' => $order->pickup_mode,
+            'requested_pickup_at_utc' => $this->iso($order->requested_pickup_at_utc),
+            'estimated_ready_at_utc' => $this->iso($order->estimated_ready_at_utc),
+            'total_cents' => $order->total_cents,
+            'server_time_utc' => now()->utc()->toIso8601String(),
+            'created_at' => $this->iso($order->created_at),
+            'customer' => $order->customer ? ['id' => $order->customer->id, 'name' => $order->customer->name] : null,
+            'payment' => $order->payment ? [
+                'status' => $order->payment->status,
+                'amount_cents' => $order->payment->amount_cents,
+                'paid_at_utc' => $this->iso($order->payment->paid_at_utc),
+                'recorded_by' => $this->user($order->payment->recordedBy),
+            ] : null,
+            'items' => $order->items->map(fn (OrderItem $item) => [
+                'id' => $item->id,
+                'product_name_snapshot' => $item->product_name_snapshot,
+                'quantity' => $item->quantity,
+                'unit_price_cents' => $item->unit_price_cents,
+                'line_total_cents' => $item->line_total_cents,
+                'note' => $item->note,
+                'options' => $item->options->map(fn ($option) => [
+                    'group_name_snapshot' => $option->group_name_snapshot,
+                    'choice_name_snapshot' => $option->choice_name_snapshot,
+                    'price_delta_cents_snapshot' => $option->price_delta_cents_snapshot,
+                ])->values()->all(),
+            ])->values()->all(),
+            'completed_at_utc' => $this->iso($order->completed_at_utc),
+            'completed_by' => $this->user($order->completedBy),
+        ];
+    }
+
     private function base(Order $order, $items, ?int $viewerStationId = null): array
     {
         $order->loadMissing([
