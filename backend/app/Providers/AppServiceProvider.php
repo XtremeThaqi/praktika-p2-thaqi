@@ -39,5 +39,12 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('auth-register', fn (Request $request) => Limit::perHour(10)->by($request->ip()));
+
+        RateLimiter::for('pickup-verify', function (Request $request) {
+            $user = $request->user();
+            $identity = $user ? (string) $user->id : (string) $request->ip();
+
+            return Limit::perMinute(20)->by($identity.'|'.$request->ip());
+        });
     }
 }

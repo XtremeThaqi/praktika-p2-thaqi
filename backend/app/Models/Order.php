@@ -50,6 +50,8 @@ class Order extends Model
         'packaging_confirmed_at_utc',
         'packaging_confirmed_by',
         'capacity_released_at_utc',
+        'completed_at_utc',
+        'completed_by',
         'status',
         'status_version',
         'total_cents',
@@ -63,6 +65,8 @@ class Order extends Model
             'preparation_started_at_utc' => 'datetime',
             'packaging_confirmed_at_utc' => 'datetime',
             'capacity_released_at_utc' => 'datetime',
+            'completed_at_utc' => 'datetime',
+            'completed_by' => 'integer',
             'total_cents' => 'integer',
             'status_version' => 'integer',
         ];
@@ -98,6 +102,11 @@ class Order extends Model
         return $this->hasOne(Payment::class);
     }
 
+    public function pickupToken(): HasOne
+    {
+        return $this->hasOne(PickupToken::class);
+    }
+
     public function readyTimeHistory(): HasMany
     {
         return $this->hasMany(ReadyTimeHistory::class)->orderBy('changed_at_utc')->orderBy('id');
@@ -106,6 +115,11 @@ class Order extends Model
     public function packagingConfirmedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'packaging_confirmed_by');
+    }
+
+    public function completedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'completed_by');
     }
 
     public function isActive(): bool
