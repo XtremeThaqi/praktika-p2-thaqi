@@ -62,6 +62,12 @@ class BranchPolicy
             ? Response::allow() : Response::denyAsNotFound();
     }
 
+    public function viewReports(User $user, Branch $branch): Response
+    {
+        return $this->hasRole($user, $branch, [StaffMembership::ROLE_MANAGER])
+            ? Response::allow() : Response::denyAsNotFound();
+    }
+
     public function prepareOrders(User $user, Branch $branch): Response
     {
         return $this->hasRole($user, $branch, [StaffMembership::ROLE_KITCHEN])

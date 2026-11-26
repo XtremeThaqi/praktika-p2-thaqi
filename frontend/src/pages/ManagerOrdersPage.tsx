@@ -150,6 +150,7 @@ export function ManagerOrdersPage() {
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
       <Link to={`/manage/branches/${id}`} className="text-orange-800 underline">Back to branch</Link>
       <Link to={`/manage/branches/${id}/menu`} className="text-orange-800 underline">Manage menu</Link>
+      <Link to={`/manage/branches/${id}/reports`} className="text-orange-800 underline">Reports</Link>
       <Link to="/account" className="text-orange-800 underline">Account</Link>
     </div>
     <div className="mt-6 flex flex-wrap items-end justify-between gap-4">

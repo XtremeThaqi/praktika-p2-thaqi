@@ -1,3 +1,10 @@
+/** Integer cents in, exact euro display out. No floating-point arithmetic is used. */
+export function euro(cents: number): string {
+  const absolute = Math.abs(Math.trunc(cents))
+  const whole = Math.floor(absolute / 100).toLocaleString('en-US')
+  return `${cents < 0 ? '-' : ''}€${whole}.${String(absolute % 100).padStart(2, '0')}`
+}
+
 /** Parse a decimal euro amount exactly into integer cents. */
 export function cents(input: string, signed = false): number {
   const normalized = input.trim()

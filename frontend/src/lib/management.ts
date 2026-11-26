@@ -1,4 +1,5 @@
 import { request } from './api'
+import type { BranchReport } from './reports'
 
 export type Category = { id: number; name: string; slug: string }
 export type Restaurant = { id: number; business_category_id: number; category: Category | null; name: string; slug: string; description: string | null; contact_email: string | null; contact_phone: string | null; status: 'pending' | 'approved' | 'rejected' | 'suspended'; approved_by: number | null; approved_at: string | null; branches_count: number; branches?: { id: number; name: string; city: string; status: string }[] }
@@ -23,4 +24,5 @@ export const management = {
   saveHours: async (id: number, intervals: Interval[]) => (await request<Data<Interval[]>>(`/api/manage/branches/${id}/opening-hours`, { method: 'PUT', body: JSON.stringify({ intervals }) })).data,
   settings: async (id: number) => (await request<Data<PickupSettings>>(`/api/manage/branches/${id}/pickup-settings`)).data,
   saveSettings: async (id: number, body: PickupSettings) => (await request<Data<PickupSettings>>(`/api/manage/branches/${id}/pickup-settings`, { method: 'PUT', body: JSON.stringify(body) })).data,
+  reports: async (id: number, from: string, to: string) => (await request<Data<BranchReport>>(`/api/manage/branches/${id}/reports?${new URLSearchParams({ from, to }).toString()}`)).data,
 }
