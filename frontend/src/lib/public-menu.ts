@@ -1,4 +1,7 @@
 import { request } from './api'
+import { euro } from './money'
+
+export { euro } from './money'
 
 export type PublicRestaurant = {
   id: number
@@ -89,13 +92,6 @@ export const publicMenu = {
     request<PublicPage<PublicBranchSummary>>(`/api/public/branches?${query.toString()}`, { signal }),
   menu: async (branchId: number, signal?: AbortSignal): Promise<PublicMenu> =>
     (await request<{ data: PublicMenu }>(`/api/public/branches/${branchId}/menu`, { signal })).data,
-}
-
-/** Integer cents in, exact euro display out. No floating-point arithmetic is used. */
-export function euro(cents: number): string {
-  const absolute = Math.abs(Math.trunc(cents))
-  const whole = Math.floor(absolute / 100).toLocaleString('en-US')
-  return `${cents < 0 ? '-' : ''}€${whole}.${String(absolute % 100).padStart(2, '0')}`
 }
 
 export function priceDelta(cents: number): string {
