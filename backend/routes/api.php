@@ -36,7 +36,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::patch('/auth/profile', [AuthController::class, 'updateProfile']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
-    Route::post('/orders', [OrderController::class, 'store']);
+    Route::post('/orders', [OrderController::class, 'store'])->middleware('throttle:order-create');
     Route::get('/orders', [OrderController::class, 'index']);
     Route::get('/orders/{order}', [OrderController::class, 'show']);
     Route::get('/orders/{order}/pickup-code', [OrderController::class, 'pickupCode']);
@@ -86,7 +86,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/pickup/branches/{branch}/orders', [PickupOrderController::class, 'index']);
     Route::post('/pickup/branches/{branch}/verify', [PickupOrderController::class, 'verify'])->middleware('throttle:pickup-verify');
     Route::post('/pickup/branches/{branch}/orders/{order}/payment', [PickupOrderController::class, 'payment'])->whereNumber('order');
-    Route::post('/pickup/branches/{branch}/orders/{order}/handover', [PickupOrderController::class, 'handover'])->whereNumber('order');
+    Route::post('/pickup/branches/{branch}/orders/{order}/handover', [PickupOrderController::class, 'handover'])->whereNumber('order')->middleware('throttle:pickup-verify');
     Route::get('/manage/branches/{branch}/menu/{type}', [MenuManagementController::class, 'index'])->whereIn('type', ['categories', 'products', 'stations', 'option-groups']);
     Route::post('/manage/branches/{branch}/menu/{type}', [MenuManagementController::class, 'store'])->whereIn('type', ['categories', 'products', 'stations', 'option-groups']);
     Route::get('/manage/branches/{branch}/menu/{type}/{id}', [MenuManagementController::class, 'show'])->whereIn('type', ['categories', 'products', 'stations', 'option-groups']);

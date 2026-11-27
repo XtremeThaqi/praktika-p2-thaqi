@@ -4,7 +4,7 @@
 
 Sofra's first-party React app uses Laravel Sanctum's stateful API middleware with Laravel's `web` session guard. The browser calls `GET /sanctum/csrf-cookie`, then sends the readable `XSRF-TOKEN` cookie value in `X-XSRF-TOKEN` on writes. All frontend API calls use `credentials: include`. Laravel's session cookie is HttpOnly; the frontend stores no authentication token in localStorage or sessionStorage. The frontend and API use `127.0.0.1` on ports 5173 and 8000, respectively. Cookie and CORS origins must match the deployed hosts exactly.
 
-The API returns JSON for `/api/*`. Validation failures are 422, unauthenticated access 401, customer access to the staff branch list 403, and unauthorized branch IDs 404 to avoid disclosing branch existence. Login failures use one generic 401 message. Login is limited to five attempts per minute per normalized email and IP; registration to ten attempts per hour per IP. Laravel regenerates the session on successful login/registration and invalidates it on logout. A 401 from a protected frontend request clears the local profile state.
+The API returns JSON for `/api/*`. Validation failures are 422, unauthenticated access 401, customer access to the staff branch list 403, and unauthorized branch IDs 404 to avoid disclosing branch existence. Login failures use one generic 401 message. Named rate limiters protect login (five attempts per minute per normalized email and IP), registration (ten attempts per hour per IP), order creation (ten requests per minute per authenticated user ID and IP), and pickup-code verification (twenty attempts per minute per identity and IP on both `/verify` and handover). Throttled responses are 429 and include `Retry-After`. Laravel regenerates the session on successful login/registration and invalidates it on logout. A 401 from a protected frontend request clears the local profile state.
 
 ## API contract
 
@@ -51,6 +51,12 @@ Platform administrators alone create restaurants, edit their profiles, approve/r
 ## Day 6 menu permissions
 
 `/api/manage/branches/{branch}/menu/*` requires the same Sanctum session and `BranchPolicy::manage` decision as branch settings. A platform administrator or an active manager of the exact branch can list and edit its categories, products, stations, option groups, choices and assignments, and can manage product images. Kitchen, pickup and customer roles have no private menu-management access. Nested IDs are resolved from persisted branch/group ownership; cross-branch access returns 404. Writes recheck the actor's membership inside a transaction and record safe audits. See [menu-management.md](api/menu-management.md) for the contract.
+
+## Day 17 rate limits and security hardening
+
+`POST /api/orders` requires an authenticated Sanctum session, a valid `Idempotency-Key`, and the `order-create` limiter: ten requests per minute per authenticated user ID and IP. Identical retries with the same key return the original order until the budget is exhausted; changed payloads still return `409`. The limiter protects request volume, while idempotency guarantees at most one persisted order per key.
+
+Pickup-code checks share the `pickup-verify` limiter at twenty attempts per minute per identity and IP on both `POST /api/pickup/branches/{branch}/verify` and `POST /api/pickup/branches/{branch}/orders/{order}/handover`. A throttled handover does not consume the token, record payment or change order state. Limits use Laravel's configured cache store, so deployments with multiple app servers must use a shared cache. The page 10 control matrix and residual risks are in [security-review.md](security-review.md).
 
 ## Verification
 
