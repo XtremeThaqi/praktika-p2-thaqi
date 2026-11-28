@@ -16,7 +16,7 @@ import {
   type PickupOrder,
 } from '../lib/pickup'
 import { subscribeToManagerOrders, subscribeToRealtimeState } from '../lib/realtime'
-import { type ConnectionState } from '../lib/realtime-state'
+import { didReconnect, type ConnectionState } from '../lib/realtime-state'
 import { euro } from '../lib/public-menu'
 
 export function PickupOrdersPage() {
@@ -87,7 +87,7 @@ export function PickupOrdersPage() {
     const unsubscribeOrders = subscribeToManagerOrders(id, () => { void loadRef.current() })
     const unsubscribeState = subscribeToRealtimeState((state) => {
       setConnection(state)
-      const reconnected = previousConnection.current !== null && previousConnection.current !== 'connected' && state === 'connected'
+      const reconnected = didReconnect(previousConnection.current, state)
       previousConnection.current = state
       if (reconnected) void loadRef.current()
     })
