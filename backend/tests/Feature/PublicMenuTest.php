@@ -317,6 +317,111 @@ class PublicMenuTest extends TestCase
         $this->getJson('/api/public/branches?search='.str_repeat('a', 101))->assertUnprocessable();
     }
 
+    public function test_public_discovery_search_matches_restaurant_branch_and_city_for_eligible_branches_only(): void
+    {
+        $sofra = $this->approvedRestaurant('Sofra Kitchen');
+        $qendra = $this->branch($sofra, 'Qendra', 'qendra');
+        $qendra->forceFill(['city' => 'Lipjan'])->save();
+        $qendraCategory = $this->category($qendra, 'Qendra menu', 'qendra-menu');
+        $this->product($qendra, $qendraCategory, 'Qendra dish', 'qendra-dish');
+
+        $stacioni = $this->branch($sofra, 'Stacioni', 'stacioni');
+        $stacioni->forceFill(['city' => 'Ferizaj'])->save();
+        $stacioniCategory = $this->category($stacioni, 'Stacioni menu', 'stacioni-menu');
+        $this->product($stacioni, $stacioniCategory, 'Stacioni dish', 'stacioni-dish');
+
+        $empty = $this->branch($sofra, 'Sofra Empty', 'sofra-empty');
+        $empty->forceFill(['city' => 'Lipjan'])->save();
+        $emptyCategory = $this->category($empty, 'Empty menu', 'empty-menu');
+        $this->product($empty, $emptyCategory, 'Empty dish', 'empty-dish', 0, ['is_available' => false]);
+
+        $suspended = $this->branch($sofra, 'Sofra Depot', 'sofra-depot');
+        $suspended->forceFill(['city' => 'Lipjan', 'status' => Branch::STATUS_SUSPENDED])->save();
+        $suspendedCategory = $this->category($suspended, 'Depot menu', 'depot-menu');
+        $this->product($suspended, $suspendedCategory, 'Depot dish', 'depot-dish');
+
+        $roma = $this->approvedRestaurant('Pizza Roma');
+        $arberia = $this->branch($roma, 'Arberia', 'arberia');
+        $arberia->forceFill(['city' => 'Lipjan'])->save();
+        $arberiaCategory = $this->category($arberia, 'Roma menu', 'roma-menu');
+        $this->product($arberia, $arberiaCategory, 'Roma dish', 'roma-dish');
+
+        $pending = Restaurant::factory()->create(['name' => 'Sofra Pending']);
+        $pendingBranch = $this->branch($pending, 'Sofra Pending Branch', 'pending-branch');
+        $pendingBranch->forceFill(['city' => 'Lipjan'])->save();
+        $pendingCategory = $this->category($pendingBranch, 'Pending menu', 'pending-menu');
+        $this->product($pendingBranch, $pendingCategory, 'Pending dish', 'pending-dish');
+
+        $sofraResults = $this->getJson('/api/public/branches?search=Sofra')->assertOk();
+        $this->assertSame(2, $sofraResults->json('meta.total'));
+        $this->assertSame(
+            [['Sofra Kitchen', 'Qendra'], ['Sofra Kitchen', 'Stacioni']],
+            array_map(fn (array $branch) => [$branch['restaurant']['name'], $branch['name']], $sofraResults->json('data'))
+        );
+
+        $this->getJson('/api/public/branches?search=Stacioni')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Stacioni');
+        $this->getJson('/api/public/branches?search=Ferizaj')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Stacioni');
+        $this->getJson('/api/public/branches?search=Arberia')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Arberia');
+        $this->getJson('/api/public/branches?search=Pizza')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.restaurant.name', 'Pizza Roma');
+
+        $lipjan = $this->getJson('/api/public/branches?search=Lipjan')->assertOk();
+        $this->assertSame(2, $lipjan->json('meta.total'));
+        $this->assertSame(
+            [['Pizza Roma', 'Arberia'], ['Sofra Kitchen', 'Qendra']],
+            array_map(fn (array $branch) => [$branch['restaurant']['name'], $branch['name']], $lipjan->json('data'))
+        );
+
+        foreach (['Sofra Empty', 'Sofra Depot', 'Sofra Pending', 'No such branch'] as $term) {
+            $this->getJson('/api/public/branches?search='.rawurlencode($term))->assertOk()->assertJsonCount(0, 'data');
+        }
+    }
+
+    public function test_public_discovery_pagination_is_deterministic_and_validates_bounds(): void
+    {
+        foreach ([['Alpha Kitchen', ['Main', 'Second']], ['Beta Kitchen', ['Main', 'Second']], ['Gamma Kitchen', ['Only']]] as [$restaurantName, $branchNames]) {
+            $restaurant = $this->approvedRestaurant($restaurantName);
+
+            foreach ($branchNames as $index => $branchName) {
+                $slug = strtolower($branchName).'-'.$index;
+                $branch = $this->branch($restaurant, $branchName, $slug);
+                $category = $this->category($branch, $branchName.' menu', $slug.'-menu');
+                $this->product($branch, $category, $branchName.' dish', $slug.'-dish');
+            }
+        }
+
+        $first = $this->getJson('/api/public/branches?per_page=2&page=1')->assertOk();
+        $this->assertSame(5, $first->json('meta.total'));
+        $this->assertSame(1, $first->json('meta.current_page'));
+        $this->assertSame(3, $first->json('meta.last_page'));
+        $this->assertSame(
+            [['Alpha Kitchen', 'Main'], ['Alpha Kitchen', 'Second']],
+            array_map(fn (array $branch) => [$branch['restaurant']['name'], $branch['name']], $first->json('data'))
+        );
+
+        $second = $this->getJson('/api/public/branches?per_page=2&page=2')->assertOk();
+        $this->assertSame(2, $second->json('meta.current_page'));
+        $this->assertSame(3, $second->json('meta.last_page'));
+        $this->assertSame(
+            [['Beta Kitchen', 'Main'], ['Beta Kitchen', 'Second']],
+            array_map(fn (array $branch) => [$branch['restaurant']['name'], $branch['name']], $second->json('data'))
+        );
+
+        $third = $this->getJson('/api/public/branches?per_page=2&page=3')->assertOk();
+        $this->assertSame(3, $third->json('meta.current_page'));
+        $this->assertSame(3, $third->json('meta.last_page'));
+        $this->assertSame([['Gamma Kitchen', 'Only']], array_map(fn (array $branch) => [$branch['restaurant']['name'], $branch['name']], $third->json('data')));
+
+        $beyond = $this->getJson('/api/public/branches?per_page=2&page=4')->assertOk();
+        $this->assertSame(4, $beyond->json('meta.current_page'));
+        $this->assertSame(3, $beyond->json('meta.last_page'));
+        $this->assertSame(5, $beyond->json('meta.total'));
+        $beyond->assertJsonCount(0, 'data');
+
+        foreach (['page=0', 'page=-1', 'page=abc', 'per_page=0', 'per_page=25', 'per_page=abc', 'search[]=Sofra'] as $query) {
+            $this->getJson('/api/public/branches?'.$query)->assertUnprocessable();
+        }
+    }
+
     public function test_public_menu_query_count_does_not_grow_with_more_products(): void
     {
         $restaurant = $this->approvedRestaurant();

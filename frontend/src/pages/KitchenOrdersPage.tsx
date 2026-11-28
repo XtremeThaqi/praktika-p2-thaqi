@@ -7,7 +7,7 @@ import { ApiError, staffBranchContext, type StaffBranchContext } from '../lib/ap
 import { errorMessage, ui } from '../lib/management-ui'
 import { orderManagement, type ManagedOrder, type ManagedOrderItem } from '../lib/order-management'
 import { subscribeToKitchenOrders, subscribeToRealtimeState } from '../lib/realtime'
-import { type ConnectionState } from '../lib/realtime-state'
+import { didReconnect, type ConnectionState } from '../lib/realtime-state'
 import { canMarkReady, formatInZone, nextPreparationAction, preparationLabel, readyCountdown, serverClockOffset, statusLabel } from '../lib/order-workflow'
 import { euro } from '../lib/public-menu'
 
@@ -83,7 +83,7 @@ export function KitchenOrdersPage() {
     const unsubscribeOrders = subscribeToKitchenOrders(id, membership?.station_id ?? null, () => { void loadRef.current() })
     const unsubscribeState = subscribeToRealtimeState((state) => {
       setConnection(state)
-      const reconnected = previousConnection.current !== null && previousConnection.current !== 'connected' && state === 'connected'
+      const reconnected = didReconnect(previousConnection.current, state)
       previousConnection.current = state
       if (reconnected) void loadRef.current()
     })

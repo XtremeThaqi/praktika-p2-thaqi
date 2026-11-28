@@ -58,6 +58,24 @@ export function createLatestRequestGuard() {
   }
 }
 
+/**
+ * A refresh is required only when the transport has actually returned from a
+ * non-connected state. The first observed state is the page's initial load, so
+ * it must not trigger a second fetch.
+ */
+export function didReconnect(previous: ConnectionState | null, next: ConnectionState): boolean {
+  return previous !== null && previous !== 'connected' && next === 'connected'
+}
+
+/**
+ * Only an event older than the highest version already observed can add no
+ * information. An equal version is not stale: deadline and item changes keep
+ * the current status version and must still trigger an authoritative refresh.
+ */
+export function isStaleOrderEvent(currentVersion: number, eventVersion: number): boolean {
+  return eventVersion < currentVersion
+}
+
 export type Unsubscribe = () => void
 
 /**

@@ -7,6 +7,8 @@ import { errorMessage, ui } from '../lib/management-ui'
 import { subscribeToOrder, subscribeToRealtimeState } from '../lib/realtime'
 import {
   createLatestRequestGuard,
+  didReconnect,
+  isStaleOrderEvent,
   type ConnectionState,
 } from '../lib/realtime-state'
 import {
@@ -28,6 +30,7 @@ export function OrderTrackingPage() {
   const [clockOffset, setClockOffset] = useState(0)
   const guard = useRef(createLatestRequestGuard())
   const previousConnection = useRef<ConnectionState | null>(null)
+  const latestVersion = useRef(0)
 
   const load = useCallback(async () => {
     if (!Number.isInteger(id) || id < 1) return
@@ -36,6 +39,7 @@ export function OrderTrackingPage() {
     try {
       const data = await customerOrder(id)
       if (!guard.current.isCurrent(request)) return
+      latestVersion.current = Math.max(latestVersion.current, data.status_version)
       setOrder(data)
       setClockOffset(serverClockOffset(data.server_time_utc, Date.now()))
       setError('')
@@ -50,6 +54,7 @@ export function OrderTrackingPage() {
     if (!Number.isInteger(id) || id < 1) return
     const requestGuard = guard.current
     let active = true
+    latestVersion.current = 0
     queueMicrotask(() => { if (active) void load() })
     return () => {
       active = false
@@ -64,10 +69,14 @@ export function OrderTrackingPage() {
 
   useEffect(() => {
     if (!Number.isInteger(id) || id < 1) return
-    const unsubscribeOrder = subscribeToOrder(id, () => { void load() })
+    const unsubscribeOrder = subscribeToOrder(id, (event) => {
+      if (isStaleOrderEvent(latestVersion.current, event.status_version)) return
+      latestVersion.current = Math.max(latestVersion.current, event.status_version)
+      void load()
+    })
     const unsubscribeState = subscribeToRealtimeState((state) => {
       setConnection(state)
-      const reconnected = previousConnection.current !== null && previousConnection.current !== 'connected' && state === 'connected'
+      const reconnected = didReconnect(previousConnection.current, state)
       previousConnection.current = state
       if (reconnected) void load()
     })

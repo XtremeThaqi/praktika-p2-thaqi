@@ -14,6 +14,7 @@ use App\Models\Restaurant;
 use App\Models\StaffMembership;
 use App\Models\Station;
 use App\Models\User;
+use App\Support\OrderPayload;
 use App\Support\PickupTokenService;
 use Carbon\Carbon;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -406,6 +407,85 @@ class PickupHandoverTest extends TestCase
             ->assertJsonPath('data.available', false)
             ->assertJsonPath('data.used', true)
             ->assertJsonPath('data.code', null);
+    }
+
+    public function test_fresh_api_and_model_reads_return_persisted_status_deadline_snapshots_and_completion(): void
+    {
+        $orderId = $this->placeOrder($this->customer);
+        $this->actingAs($this->manager)->postJson($this->managerUrl($orderId, '/accept'), [
+            'estimated_ready_at' => now()->addMinutes(20)->utc()->toIso8601String(),
+        ])->assertOk();
+
+        $changedReadyAt = now()->addMinutes(50)->utc()->toIso8601String();
+        $this->actingAs($this->manager)->patchJson($this->managerUrl($orderId, '/estimated-ready-at'), [
+            'estimated_ready_at' => $changedReadyAt,
+            'reason' => 'Oven maintenance',
+        ])->assertOk();
+
+        $this->actingAs($this->kitchen)->postJson($this->kitchenUrl($orderId, '/start'))->assertOk();
+        $itemId = Order::findOrFail($orderId)->items()->firstOrFail()->id;
+        $this->actingAs($this->kitchen)->patchJson($this->kitchenUrl($orderId, "/items/{$itemId}"), ['status' => 'in_progress'])->assertOk();
+        $this->actingAs($this->kitchen)->patchJson($this->kitchenUrl($orderId, "/items/{$itemId}"), ['status' => 'completed'])->assertOk();
+        $this->actingAs($this->kitchen)->postJson($this->kitchenUrl($orderId, '/packaging'))->assertOk();
+        $this->actingAs($this->kitchen)->postJson($this->kitchenUrl($orderId, '/ready'))->assertOk();
+
+        $code = $this->codeFor($orderId);
+        $this->pay($orderId);
+        $handover = $this->actingAs($this->pickup)
+            ->postJson($this->pickupUrl("/orders/{$orderId}/handover"), ['code' => $code])
+            ->assertOk()
+            ->assertJsonPath('data.status', Order::STATUS_COMPLETED)
+            ->assertJsonPath('data.completed_by.id', $this->pickup->id)
+            ->assertJsonPath('data.payment.status', Payment::STATUS_PAID)
+            ->assertJsonPath('data.payment.recorded_by.id', $this->pickup->id);
+        $this->assertNotNull($handover->json('data.completed_at_utc'));
+
+        $customerView = $this->actingAs($this->customer)->getJson("/api/orders/{$orderId}")->assertOk();
+        $customerView
+            ->assertJsonPath('data.status', Order::STATUS_COMPLETED)
+            ->assertJsonPath('data.status_version', 5)
+            ->assertJsonPath('data.estimated_ready_at_utc', Carbon::parse($changedReadyAt)->toIso8601String())
+            ->assertJsonPath('data.payment.status', Payment::STATUS_PAID)
+            ->assertJsonPath('data.items.0.product_name_snapshot', 'Grilled plate')
+            ->assertJsonPath('data.items.0.unit_price_cents', 800)
+            ->assertJsonPath('data.items.0.line_total_cents', 800)
+            ->assertJsonPath('data.status_history.4.to_status', Order::STATUS_COMPLETED)
+            ->assertJsonPath('data.ready_time_history.0.reason', 'Oven maintenance')
+            ->assertJsonPath('data.ready_time_history.0.new_ready_at_utc', Carbon::parse($changedReadyAt)->toIso8601String());
+        $this->assertCount(5, $customerView->json('data.status_history'));
+        $this->assertCount(1, $customerView->json('data.ready_time_history'));
+
+        $managerView = $this->actingAs($this->manager)->getJson($this->managerUrl($orderId))->assertOk();
+        $managerView
+            ->assertJsonPath('data.status', Order::STATUS_COMPLETED)
+            ->assertJsonPath('data.estimated_ready_at_utc', Carbon::parse($changedReadyAt)->toIso8601String())
+            ->assertJsonPath('data.payment.status', Payment::STATUS_PAID)
+            ->assertJsonPath('data.items.0.product_name_snapshot', 'Grilled plate')
+            ->assertJsonPath('data.items.0.unit_price_cents', 800)
+            ->assertJsonPath('data.status_history.4.to_status', Order::STATUS_COMPLETED)
+            ->assertJsonPath('data.status_history.4.changed_by.id', $this->pickup->id)
+            ->assertJsonPath('data.ready_time_history.0.reason', 'Oven maintenance')
+            ->assertJsonPath('data.ready_time_history.0.changed_by.id', $this->manager->id);
+
+        $fresh = Order::with(['statusHistory', 'readyTimeHistory', 'items.options', 'payment', 'pickupToken', 'completedBy'])
+            ->findOrFail($orderId);
+        $this->assertSame(Order::STATUS_COMPLETED, $fresh->status);
+        $this->assertTrue($fresh->estimated_ready_at_utc->equalTo(Carbon::parse($changedReadyAt)));
+        $this->assertSame(1, $fresh->statusHistory->where('to_status', Order::STATUS_COMPLETED)->count());
+        $this->assertSame(1, $fresh->readyTimeHistory->count());
+        $this->assertSame('Grilled plate', $fresh->items->first()->product_name_snapshot);
+        $this->assertSame(800, $fresh->items->first()->unit_price_cents);
+        $this->assertSame(Payment::STATUS_PAID, $fresh->payment->status);
+        $this->assertSame($this->pickup->id, $fresh->completed_by);
+        $this->assertNotNull($fresh->completed_at_utc);
+        $this->assertSame($this->pickup->id, $fresh->pickupToken->used_by);
+        $this->assertNotNull($fresh->pickupToken->used_at_utc);
+
+        $pickupProjection = app(OrderPayload::class)->pickup($fresh);
+        $this->assertSame($this->pickup->id, $pickupProjection['completed_by']['id']);
+        $this->assertSame($this->pickup->name, $pickupProjection['completed_by']['name']);
+        $this->assertSame(Carbon::parse($handover->json('data.completed_at_utc'))->toIso8601String(), $pickupProjection['completed_at_utc']);
+        $this->assertSame(Payment::STATUS_PAID, $pickupProjection['payment']['status']);
     }
 
     public function test_order_that_is_not_ready_cannot_be_completed(): void
