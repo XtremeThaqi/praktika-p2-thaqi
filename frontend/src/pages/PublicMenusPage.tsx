@@ -135,8 +135,8 @@ export function PublicMenusPage() {
             <h2 id="published-menus" className="font-display text-2xl text-stone-100">Published menus</h2>
             <p className="mt-2 text-sm text-stone-400">Only branches with available dishes are shown.</p>
           </div>
-          <div className="w-full sm:max-w-sm">
-            <label htmlFor="menu-search" className="sr-only">Search menus by restaurant, branch, or city</label>
+          <div className="w-full sm:max-w-sm" role="search">
+            <label htmlFor="menu-search" className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-stone-400">Search menus</label>
             <div className="relative">
               <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-stone-500" aria-hidden="true">⌕</span>
               <input
@@ -146,9 +146,9 @@ export function PublicMenusPage() {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Restaurant, branch, or city"
-                className="w-full rounded-full border border-white/15 bg-white/[0.04] py-3 pl-10 pr-24 text-sm text-stone-100 placeholder:text-stone-600 focus:border-amber-300/50 focus:outline-none focus:ring-2 focus:ring-amber-300/20"
+                className="w-full rounded-full border border-white/15 bg-white/[0.04] py-3 pl-10 pr-24 text-sm text-stone-100 placeholder:text-stone-500 focus:border-amber-300/50 focus:outline-none focus:ring-2 focus:ring-amber-300/20"
               />
-              {search && <button type="button" onClick={() => { setSearch(''); setQuery(''); setPage(1) }} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full px-2 py-1 text-xs font-semibold text-stone-400 hover:text-amber-200">Clear</button>}
+              {search && <button type="button" aria-label="Clear search" onClick={() => { setSearch(''); setQuery(''); setPage(1) }} className="absolute right-2 top-1/2 min-h-11 -translate-y-1/2 rounded-full px-3 text-xs font-semibold text-stone-400 hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300">Clear</button>}
             </div>
           </div>
         </div>
@@ -174,7 +174,7 @@ export function PublicMenusPage() {
           </div>}
 
           {branches.length > 0 && <>
-            <p className="mb-5 text-xs font-semibold uppercase tracking-[0.22em] text-stone-600">{query ? `${totalLabel} for “${query}”` : totalLabel}</p>
+            <p className="mb-5 text-xs font-semibold uppercase tracking-[0.22em] text-stone-400">{query ? `${totalLabel} for “${query}”` : totalLabel}</p>
             <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
               {branches.map((branch) => <MenuCard key={branch.id} branch={branch} />)}
             </ul>

@@ -19,7 +19,7 @@ export function PublicMenuLayout() {
           </Link>
           <nav aria-label="Sofra menu navigation" className="flex items-center gap-1 whitespace-nowrap text-sm font-semibold sm:gap-2">
             <Link to="/menu" className="rounded-full border border-white/15 px-3 py-2 text-stone-200 transition hover:border-amber-300/40 hover:text-amber-200 sm:px-4"><span className="sm:hidden">Menus</span><span className="hidden sm:inline">Browse menus</span></Link>
-            <Link to="/cart" className="rounded-full border border-white/15 px-3.5 py-2 text-stone-200 transition hover:border-amber-300/40 hover:text-amber-200 sm:px-4">Cart{count > 0 ? <span className="ml-1 tabular-nums text-amber-200">{count}</span> : null}<span className="sr-only">{count > 0 ? ` items` : ', empty'}</span></Link>
+            <Link to="/cart" className="rounded-full border border-white/15 px-3.5 py-2 text-stone-200 transition hover:border-amber-300/40 hover:text-amber-200 sm:px-4">Cart{count > 0 ? <><span className="sr-only">, </span><span className="ml-1 tabular-nums text-amber-200">{count}</span></> : null}<span className="sr-only">{count > 0 ? ' items' : ', empty'}</span></Link>
             {!loading && (user
               ? <Link to="/account" className="rounded-full px-2 py-2 text-stone-400 transition hover:text-amber-200 sm:px-3">Account</Link>
               : <Link to="/login" className="rounded-full px-2 py-2 text-stone-400 transition hover:text-amber-200 sm:px-3">Sign in</Link>)}

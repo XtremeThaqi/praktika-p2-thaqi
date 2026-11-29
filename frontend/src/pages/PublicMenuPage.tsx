@@ -136,7 +136,7 @@ function BranchInfo({ menu }: { menu: PublicMenu }) {
               <dd className="text-right tabular-nums text-stone-300">{hours.map(hourRange).join(', ')}</dd>
             </div>)}
           </dl>
-          <p className="mt-3 text-[0.68rem] text-stone-500">Times shown in {menu.branch.timezone}.</p>
+          <p className="mt-3 text-[0.68rem] text-stone-400">Times shown in {menu.branch.timezone}.</p>
         </> : <p className="mt-3 text-xs leading-5 text-stone-400">Opening hours are not listed for this branch.</p>}
       </div>
     </section>
@@ -319,7 +319,7 @@ function MenuContent({ branchId }: { branchId: number }) {
           <div className="min-w-0">
             <MobileCategoryNav categories={menu.categories} activeCategory={activeCategory} onSelect={scrollToCategory} />
             {menu.categories.length === 0 ? <EmptyMenu /> : <>
-              <p className="mb-8 text-sm text-stone-400">Open a dish for its ingredients, allergens, and available choices.</p>
+              <p className="mb-8 text-sm text-stone-400">Open a dish for its ingredients, allergens, and available choices. Dishes the branch has marked unavailable are hidden until they are available again.</p>
               {menu.categories.map((category, index) => <section
                 key={category.id}
                 id={`menu-category-${category.id}`}

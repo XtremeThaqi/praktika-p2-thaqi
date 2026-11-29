@@ -93,7 +93,7 @@ export function ManagementActionDialog({ title, description, confirmLabel, requi
     }
   }
 
-  return <dialog ref={dialogRef} tabIndex={-1} aria-labelledby={titleId} aria-describedby={descriptionId} aria-modal="true" onKeyDown={keepFocusInside} onCancel={(event) => { event.preventDefault(); dismiss() }} className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-stone-200 bg-white p-0 text-stone-950 shadow-2xl backdrop:bg-stone-950/55">
+  return <dialog ref={dialogRef} tabIndex={-1} aria-labelledby={titleId} aria-describedby={descriptionId} aria-modal="true" onKeyDown={keepFocusInside} onCancel={(event) => { event.preventDefault(); dismiss() }} className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-stone-200 bg-white p-0 text-stone-950 shadow-2xl backdrop:bg-stone-950/55">
     <form onSubmit={(event) => void submit(event)} noValidate className="space-y-5 p-5 sm:p-7">
       <div><h2 id={titleId} className="text-2xl font-bold tracking-tight">{title}</h2><p id={descriptionId} className="mt-2 text-sm leading-6 text-stone-700">{description}</p></div>
       {requiresReason && <label htmlFor={reasonId} className="block text-sm font-semibold text-stone-800">Reason <span className="font-normal text-stone-600">(8–500 characters)</span><textarea ref={reasonRef} id={reasonId} value={reason} onChange={(event) => { setReason(event.target.value); setError('') }} minLength={8} maxLength={500} rows={4} required aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined} className={ui.input} disabled={submitting} /></label>}
