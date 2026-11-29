@@ -144,7 +144,7 @@ export function KitchenOrdersPage() {
     <div className="mt-6"><Feedback error={error} success={success} /></div>
 
     <nav aria-label="Kitchen status filter" className="mt-6 flex flex-wrap gap-2">
-      {(['active', 'accepted', 'preparing', 'ready'] as const).map((status) => <button key={status} type="button" aria-current={filter === status ? 'page' : undefined} onClick={() => { setFilter(status); setPage(1) }} className={filter === status ? ui.primary : ui.secondary}>{status === 'active' ? 'Active orders' : statusLabel(status)}{status !== 'active' ? ` (${counts[status] ?? 0})` : ''}</button>)}
+      {(['active', 'accepted', 'preparing', 'ready'] as const).map((status) => <button key={status} type="button" aria-pressed={filter === status} onClick={() => { setFilter(status); setPage(1) }} className={filter === status ? ui.primary : ui.secondary}>{status === 'active' ? 'Active orders' : statusLabel(status)}{status !== 'active' ? ` (${counts[status] ?? 0})` : ''}</button>)}
     </nav>
 
     {loading && orders.length === 0 ? <p role="status" className="mt-10 text-stone-600">Loading kitchen orders...</p> : orders.length === 0 ? <section className={`${ui.card} mt-8`}><h2 className="text-xl font-bold">No orders in this view</h2><p className="mt-2 text-stone-600">Accepted orders appear here. Live events reload this queue from the API; the manual refresh remains available.</p></section> : <ul className="mt-8 grid gap-5 xl:grid-cols-2">

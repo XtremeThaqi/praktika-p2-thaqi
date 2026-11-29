@@ -45,10 +45,10 @@ export function HomePage() {
             <p className="mt-3 leading-7 text-stone-600">Published restaurant menus are live. This preview also checks the connection between the React app and Laravel API.</p>
             <div className="mt-8 rounded-2xl border border-stone-200 bg-stone-50 p-5" role="status" aria-live="polite">
               <div className="flex items-center gap-3">
-                <span className={`h-3 w-3 rounded-full ${connection === 'connected' ? 'bg-emerald-500' : connection === 'error' ? 'bg-red-500' : 'animate-pulse bg-amber-500'}`} aria-hidden="true" />
+                <span className={`h-3 w-3 rounded-full ${connection === 'connected' ? 'bg-emerald-500' : connection === 'error' ? 'bg-red-500' : 'animate-pulse bg-amber-500 motion-reduce:animate-none'}`} aria-hidden="true" />
                 <span className="font-semibold">{connection === 'connected' ? 'API connected' : connection === 'error' ? 'API unavailable' : 'Checking API connection…'}</span>
               </div>
-              {connection === 'error' && <><p className="mt-3 text-sm text-red-700">{error}</p><button className="mt-4 rounded-lg bg-stone-900 px-4 py-2 text-sm font-semibold text-white hover:bg-stone-700" type="button" onClick={() => { setConnection('loading'); retry() }}>Try again</button></>}
+              {connection === 'error' && <><p className="mt-3 text-sm text-red-700">{error}</p><button className="mt-4 min-h-11 rounded-lg bg-stone-900 px-4 py-2 text-sm font-semibold text-white hover:bg-stone-700" type="button" onClick={() => { setConnection('loading'); retry() }}>Try again</button></>}
             </div>
           </div>
         </div>

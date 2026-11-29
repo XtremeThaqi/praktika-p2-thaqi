@@ -87,10 +87,12 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
 
   if (!Number.isInteger(id) || id < 1) return <main className="mx-auto max-w-6xl px-6 py-14">Invalid branch address.</main>
   return <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 sm:py-14">
-    <Link to={user?.is_platform_admin ? '/admin/restaurants' : '/account'} className="text-sm font-semibold text-orange-800 underline">← Back to {user?.is_platform_admin ? 'restaurants' : 'account'}</Link>
-    <Link to={`/manage/branches/${id}/menu`} className="ml-5 text-sm font-semibold text-orange-800 underline">Manage menu</Link>
-    <Link to={`/manage/branches/${id}/orders`} className="ml-5 text-sm font-semibold text-orange-800 underline">Manage orders</Link>
-    <Link to={`/manage/branches/${id}/reports`} className="ml-5 text-sm font-semibold text-orange-800 underline">Reports</Link>
+    <nav aria-label="Branch management" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold text-orange-800">
+      <Link to={user?.is_platform_admin ? '/admin/restaurants' : '/account'} className="underline underline-offset-4">← Back to {user?.is_platform_admin ? 'restaurants' : 'account'}</Link>
+      <Link to={`/manage/branches/${id}/menu`} className="underline underline-offset-4">Manage menu</Link>
+      <Link to={`/manage/branches/${id}/orders`} className="underline underline-offset-4">Manage orders</Link>
+      <Link to={`/manage/branches/${id}/reports`} className="underline underline-offset-4">Reports</Link>
+    </nav>
     {loading ? <p role="status" className="mt-8 text-stone-600">Loading branch management…</p> : !branch || !profile || !settings ? <div className="mt-8"><Feedback error={error || 'This branch is unavailable.'} /><button className={`${ui.secondary} mt-4`} onClick={() => void load()}>Retry</button></div> : <>
       <div className="mt-6 flex flex-wrap items-end justify-between gap-5"><div><p className="text-sm font-semibold text-orange-800">{branch.restaurant.name}</p><h1 tabIndex={-1} className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{branch.name}</h1><p className="mt-2 text-stone-700">{branch.city} · {branch.status} · {branch.timezone}</p></div>{user?.is_platform_admin && <button disabled={busy} className={branch.status === 'active' ? ui.danger : ui.primary} onClick={() => setPendingAction(branch.status === 'active' ? 'suspend' : 'reactivate')}>{branch.status === 'active' ? 'Suspend branch' : 'Reactivate branch'}</button>}</div>
       <div className="mt-6"><Feedback error={error} success={success} />{busy && <p role="status" className="mt-2 text-sm text-stone-600">Saving changes…</p>}</div>

@@ -94,7 +94,7 @@ export function ProductDetailDialog({ product, categoryName, restaurantName, bra
     onCancel={(event) => { event.preventDefault(); onDismiss() }} onKeyDown={keepFocusInside}
     className="m-auto flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-3xl flex-col overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#12100e] p-0 text-stone-100 shadow-2xl backdrop:bg-black/75">
     <div className="relative min-h-0 overflow-y-auto overscroll-contain">
-      <button ref={closeRef} type="button" onClick={onDismiss} aria-label="Close dish details" className="absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/70 text-xl text-stone-200 transition hover:text-white">×</button>
+      <button ref={closeRef} type="button" onClick={onDismiss} aria-label="Close dish details" className="absolute right-4 top-4 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-black/70 text-xl text-stone-200 transition hover:text-white">×</button>
       {product.image_url && <div className="aspect-[16/9] overflow-hidden border-b border-white/10 bg-stone-900"><ProductMedia imageUrl={product.image_url} name={product.name} eager className="h-full w-full object-cover" /></div>}
       <div className="p-6 sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-300">{categoryName}</p>
@@ -137,7 +137,7 @@ export function ProductDetailDialog({ product, categoryName, restaurantName, bra
         <div className="flex flex-col gap-2 sm:flex-row"><button ref={keepRef} type="button" onClick={() => { submittedRef.current = false; setPendingLine(null); addRef.current?.focus() }} className="rounded-full border border-white/20 px-5 py-3 text-sm font-semibold">Keep current cart</button><button type="button" onClick={replaceBranch} className="rounded-full bg-amber-300 px-5 py-3 text-sm font-semibold text-stone-950">Replace cart and continue</button></div></div>
         : <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3"><span className="sr-only">Quantity</span><button type="button" onClick={() => setQuantity((value) => Math.max(1, value - 1))} disabled={quantity <= 1} aria-label="Decrease quantity" className="h-11 w-11 rounded-full border border-white/20 text-xl disabled:opacity-40">−</button><span className="min-w-7 text-center font-semibold tabular-nums" aria-live="polite">{quantity}</span><button type="button" onClick={() => setQuantity((value) => Math.min(MAX_QUANTITY, value + 1))} disabled={quantity >= MAX_QUANTITY} aria-label="Increase quantity" className="h-11 w-11 rounded-full border border-white/20 text-xl disabled:opacity-40">+</button></div>
-          <button ref={addRef} type="button" aria-disabled={Boolean(selectionError)} onClick={save} className="min-h-12 rounded-full bg-amber-300 px-6 py-3 font-semibold tabular-nums text-stone-950 transition hover:bg-amber-200">{initialLine ? 'Update cart' : 'Add to cart'} · {euro(Math.max(0, unit * quantity))}</button>
+          <button ref={addRef} type="button" aria-disabled={Boolean(selectionError)} onClick={save} className="min-h-12 rounded-full bg-amber-300 px-6 py-3 font-semibold tabular-nums text-stone-950 transition hover:bg-amber-200 aria-disabled:cursor-not-allowed aria-disabled:opacity-70">{initialLine ? 'Update cart' : 'Add to cart'} · {euro(Math.max(0, unit * quantity))}</button>
         </div>}
     </div>
   </dialog>

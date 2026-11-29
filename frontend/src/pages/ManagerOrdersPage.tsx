@@ -167,7 +167,7 @@ export function ManagerOrdersPage() {
     <div className="mt-6"><Feedback error={error} success={success} /></div>
 
     <nav aria-label="Order status filter" className="mt-6 flex flex-wrap gap-2">
-      {['all', ...ORDER_STATUSES].map((status) => <button key={status} type="button" aria-current={filter === status ? 'page' : undefined} onClick={() => { setFilter(status); setPage(1) }} className={filter === status ? ui.primary : ui.secondary}>{status === 'all' ? `All orders (${Object.values(counts).reduce((sum, value) => sum + value, 0)})` : `${statusLabel(status)} (${counts[status] ?? 0})`}</button>)}
+      {['all', ...ORDER_STATUSES].map((status) => <button key={status} type="button" aria-pressed={filter === status} onClick={() => { setFilter(status); setPage(1) }} className={filter === status ? ui.primary : ui.secondary}>{status === 'all' ? `All orders (${Object.values(counts).reduce((sum, value) => sum + value, 0)})` : `${statusLabel(status)} (${counts[status] ?? 0})`}</button>)}
     </nav>
 
     {loading && orders.length === 0 ? <p role="status" className="mt-10 text-stone-600">Loading the order queue...</p> : orders.length === 0 ? <section className={`${ui.card} mt-8`}><h2 className="text-xl font-bold">No orders in this view</h2><p className="mt-2 text-stone-600">Accepted orders appear here. Live events reload this queue from the API; the manual refresh remains available. New pending orders can always be discovered by refreshing.</p></section> : <ul className="mt-8 grid gap-5 lg:grid-cols-2">
