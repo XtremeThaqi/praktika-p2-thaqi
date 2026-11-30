@@ -47,16 +47,18 @@ Migrations `2026_11_14_000001` through `000006` create categories, stations, gro
 
 ## Demo data
 
-Run from `backend/`:
+The complete local demonstration dataset is created through the dedicated local-only command:
 
 ```powershell
 php artisan migrate
-php artisan db:seed --class=MenuDemoSeeder
+php artisan sofra:demo-seed
 ```
 
-Run the optional foundation seeder first if its fictional branches do not exist. The menu seeder creates no restaurants, branches, users or credentials. It matches the three known demo restaurant slugs plus their fictional description and existing `qender`/`stacion` branches. Across four branches it adds 4 categories, 4 stations, 12 products, 8 groups, 24 choices and 16 assignments. Products include pizza, traditional plates, pastries and espresso; reusable groups demonstrate required/optional, free, positive and negative modifiers. All records are explicitly labeled Demo/fictional. Declared allergens are deliberately unset until supplied by a restaurant.
+The command runs the foundation, menu and order demo seeders in that order. `php artisan db:seed --class=MenuDemoSeeder` remains available for the menu layer alone after the foundation rows exist, but it does not create the full order demonstration.
 
-Each branch's complete seed graph is written in one transaction with a branch row lock. If any existing category/station/group/product uses the reserved `demo-menu-` namespace, that branch is skipped entirely. Reruns never update existing menu content or repair partial user deletions. Missing branches are skipped. This conservative behavior protects genuine records and operator edits. The final specification's 30-product/five-business-type dataset remains a later milestone; today's 12 products can be expanded without schema changes.
+The menu seeder creates no restaurants, branches, users or credentials. It matches the approved fictional demo restaurants and their active branches. Across six active branches it ensures 6 categories, 6 stations, 36 products, 12 groups, 36 choices and 30 assignments. Products include pizza, traditional plates, pastries, burgers, coffee and sold-out examples; reusable groups demonstrate required/optional, free, positive and negative modifiers. All records are explicitly labeled Demo/fictional. Declared ingredients and allergens remain unset until supplied by a restaurant.
+
+Each branch's menu graph is written in one transaction with a branch row lock. A branch is skipped only when its reserved `demo-menu-selection` category already belongs to a different owner; that protects genuine records and operator edits. Reruns add missing demo rows but never overwrite an existing product name, price or option assignment. Missing branches are skipped. The final specification's 30-product/five-business-type minimum is now satisfied by the demo command.
 
 ## Verification
 

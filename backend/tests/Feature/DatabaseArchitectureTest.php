@@ -177,11 +177,12 @@ class DatabaseArchitectureTest extends TestCase
         $this->artisan('db:seed')->assertSuccessful();
 
         $this->assertDatabaseCount('business_categories', 6);
-        $this->assertDatabaseCount('restaurants', 3);
-        $this->assertDatabaseCount('branches', 4);
+        $this->assertDatabaseCount('restaurants', 5);
+        $this->assertDatabaseCount('branches', 7);
         $this->assertDatabaseCount('users', 5);
-        $this->assertDatabaseCount('staff_memberships', 4);
+        $this->assertDatabaseCount('staff_memberships', 14);
+        $this->assertSame(5, Restaurant::where('status', Restaurant::STATUS_APPROVED)->count());
         $this->assertSame(2, Restaurant::where('slug', 'demo-pizzeria-ardhi')->firstOrFail()->branches()->count());
-        $this->assertSame(2, User::where('email', 'manager@demo.sofra.invalid')->firstOrFail()->branches()->count());
+        $this->assertSame(6, User::where('email', 'manager@demo.sofra.invalid')->firstOrFail()->branches()->count());
     }
 }

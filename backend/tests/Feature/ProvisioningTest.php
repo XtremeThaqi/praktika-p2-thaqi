@@ -56,6 +56,6 @@ class ProvisioningTest extends TestCase
             ->expectsQuestion('Confirm demo password', 'DemoPassword123!')
             ->assertSuccessful();
         $this->assertTrue(Hash::check('DemoPassword123!', $user->fresh()->password));
-        $this->assertDatabaseCount('staff_memberships', 4);
+        $this->assertDatabaseCount('staff_memberships', 14);
     }
 }
