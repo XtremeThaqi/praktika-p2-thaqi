@@ -40,6 +40,8 @@ Environment key:
 
 ## Manual checks still outstanding
 
+The executable three-device script for these checks is in [the demo runbook](demo-runbook.md). Do not mark any item complete without real browser/device evidence.
+
 1. T07: observe a real kitchen-to-customer update within 5 seconds on three devices.
 2. T10: switch a real browser offline/online and confirm the authoritative refresh and no backward status.
 3. T17: restart the physical API and Reverb processes, then refresh the customer tracking page.

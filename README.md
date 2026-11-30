@@ -1,6 +1,6 @@
 # Sofra — Restaurant Food Ordering Platform
 
-Sofra is a restaurant pickup ordering platform for Project 02 of the Shkolla Digjitale Lipjan professional internship. The current Day 17 work adds a security-hardening pass on top of manager branch reports and analytics: order-creation and handover rate limits, a page 10 control audit, and regression coverage. The product already includes authenticated ordering, branch-scoped management, kitchen and pickup-station workflows, private Laravel Reverb order events, customer tracking with a one-time QR/manual pickup code, payment recording at pickup, atomic handover completion, manager/kitchen/pickup live refresh, reconnect recovery and authoritative API synchronization.
+Sofra is a restaurant pickup ordering platform for Project 02 of the Shkolla Digjitale Lipjan professional internship. Day 19's responsive UX and accessibility work is merged. Day 20 completes the fictional demonstration dataset, repeatable local setup and a three-device demonstration runbook for final delivery. The product already includes authenticated ordering, branch-scoped management, kitchen and pickup-station workflows, private Laravel Reverb order events, customer tracking with a one-time QR/manual pickup code, payment recording at pickup, atomic handover completion, manager/kitchen/pickup live refresh, reconnect recovery and authoritative API synchronization.
 
 ## Stack and structure
 
@@ -60,13 +60,54 @@ An administrator created through `php artisan sofra:admin-create` can open `/adm
 
 Product image uploads require a writable PHP `upload_tmp_dir`. On XAMPP Windows, check that the configured directory exists and the PHP process can write to it. If uploads report a temporary-file warning, set this in the PHP configuration used by the server and restart PHP; `php -i` shows the active value. Keep `backend/storage/app/public` writable and run `php artisan storage:link` once to display uploaded images. Never commit the uploaded files.
 
-To add the optional **fictional foundation data**, stop the backend server or use another terminal in `backend/` and run:
+## Fictional demonstration data
+
+The normal setup above creates the schema but no demonstration restaurants, menus or orders. For a local demonstration, run the dedicated local-only command from `backend/`:
 
 ```powershell
-php artisan db:seed
+php artisan sofra:demo-seed
 ```
 
-This creates six business categories, three restaurants, four branches, five demo users, and four staff memberships. It is safe to rerun. Demo email addresses use `.invalid`; their passwords are random. To explicitly set a local password for all five fictional accounts, run `php artisan sofra:demo-passwords` and enter it at the hidden prompt. This command is local-only and requires confirmation; it never runs during seeding. To create the first administrator, run `php artisan sofra:admin-create`. An existing account can only be promoted with the explicit `--promote-existing` option and confirmation. Do not use a real password for demo accounts.
+It requires `APP_ENV=local` and refuses to run in testing, staging or production. It creates or completes the fictional records without deleting existing work and is safe to rerun. The complete local sequence is:
+
+```powershell
+cd backend
+composer install
+Copy-Item .env.example .env
+php artisan key:generate
+# Configure DB_DATABASE, DB_USERNAME, DB_PASSWORD and the Reverb/Frontend values in .env.
+php artisan migrate
+php artisan sofra:demo-seed
+php artisan sofra:admin-create
+php artisan sofra:demo-passwords
+```
+
+`sofra:admin-create` asks for the administrator email, name and password interactively. `sofra:demo-passwords` asks once for a local password for the five fictional foundation accounts. Neither command writes credentials to the repository or the seeders. Do not use a real password for demo accounts.
+
+The demo dataset contains only fictional records marked in the database:
+
+- Six business categories and five approved restaurants: Demo Pizzeria Ardhi (two branches), Demo Kuzhina Lisi, Demo Furra Drita, Demo Laboratori i Shpejtë and Demo Kafe Panorama.
+- Seven branches, including one intentionally suspended branch for the closed-branch edge case.
+- Full-day opening hours and pickup settings for the active demo branches.
+- 36 persisted products, 12 option groups and required/optional choices. Six products are deliberately unavailable/sold out.
+- Five fictional `.invalid` accounts, 14 staff memberships across the restaurants, and 18 persisted demonstration orders covering pending, accepted, preparing, ready, completed, cancelled, rejected, immediate, scheduled and overdue preparation.
+- Real edge-case records for a closed branch, a fully reserved pickup slot and consumed pickup codes.
+
+The five fictional accounts are:
+
+| Email | Demonstration role |
+| --- | --- |
+| `manager@demo.sofra.invalid` | Branch manager |
+| `kitchen@demo.sofra.invalid` | Kitchen staff |
+| `pickup@demo.sofra.invalid` | Pickup staff |
+| `customer-one@demo.sofra.invalid` | Customer |
+| `customer-two@demo.sofra.invalid` | Customer |
+
+All order fixtures use the real application models and the `OrderWorkflow` transitions. Timestamps for one preparing order are moved into the past after its valid transitions so the kitchen queue has an honest overdue example. Stable `sofra-demo-order-*` idempotency keys prevent a rerun from creating another order or consuming another pickup token.
+
+The full three-device script is in the [demo runbook](docs/demo-runbook.md). Manual checks T07, T10 and T17 remain pending until they are performed with the running API, Reverb and real browsers.
+
+`php artisan db:seed` still runs only the small foundation seeder for schema/database tests. It is not the complete demonstration dataset; use `sofra:demo-seed` for the demo.
 
 ## Environment and security
 
@@ -118,4 +159,4 @@ The [ER diagram](docs/database/er-diagram.md) covers the planned platform, while
 
 Work is developed on a `feat/...` branch and reviewed through a Pull Request into `main`. Keep unrelated changes and secrets out of commits.
 
-**Current status:** Day 19 responsive UX and accessibility audit on `feat/responsive-ux`. Frontend-wide responsive checks at 360×800, 390×844, 768×1024, 1024×768 and 1440×900 with zero horizontal overflow. Accessibility fixes: `ManagementUI.Field` now wires `aria-invalid`/`aria-describedby`, `AuthPage` form fields have proper `aria-describedby`, `OrderDeadlineDialog` and `NotificationCenter` have wired error states, touch targets minimum `h-11 w-11`, `motion-reduce:animate-none` applied. UI states verified: loading, empty, error, retry, connection disconnected, order rejected, deadline exceeded, form validation, saving/submitting, empty histories. Wolt Kosovo UX observations documented in `docs/design-system.md` with Sofra design decisions. Frontend tests pass (35/35), lint clean, build successful. Manual checks T07/T10/T17 still pending. All changes uncommitted on `feat/responsive-ux` from Day 18 base commit `68458b8763b8c79a59a969a16694a2a2b4a4fde0`. Implemented: responsive layout wrapping, aria error wiring, touch-target sizing, motion-reduce handling, header skip link, nav link flex-wrap, quantity button height, status dot reduced-motion.
+**Current status:** Day 19 is merged. Day 20 is demo-data and final delivery preparation on `feat/demo-readiness`. The local-only `sofra:demo-seed` command now creates the complete fictional demonstration dataset: six categories, five approved restaurants, seven branches (including one closed branch), 36 products, 12 option groups, 14 staff memberships, 18 persisted orders covering every status and pickup mode, and real edge-case records for a fully reserved slot, unavailable products and consumed pickup codes. The new demo-data tests cover the environment guard, PDF minimums, real order invariants, edge cases, idempotent reruns, preservation of non-demo records and the existing test-database safety guard. The three-device script and pending manual checks are in `docs/demo-runbook.md`; Day 20 details are in `docs/day-20-progress.md`. Manual checks T07, T10, T17 and the final three-device demonstration remain pending until performed with the running system.

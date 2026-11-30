@@ -60,7 +60,7 @@ class MenuArchitectureTest extends TestCase
         $this->seed(MenuDemoSeeder::class);
         $this->assertSame('Existing owner menu', $category->fresh()->name);
         $this->assertSame(0, $branch->products()->count());
-        $this->assertDatabaseCount('products', 9);
+        $this->assertDatabaseCount('products', 30);
     }
 
     private function assignment(Product $product, int $min = 0, int $max = 2): OptionGroup
@@ -285,7 +285,7 @@ class MenuArchitectureTest extends TestCase
         $product = Product::firstOrFail();
         $product->update(['price_cents' => 1234]);
         $this->seed(MenuDemoSeeder::class);
-        foreach (['menu_categories' => 4, 'stations' => 4, 'products' => 12, 'option_groups' => 8, 'option_choices' => 24, 'product_option_groups' => 16] as $table => $count) {
+        foreach (['menu_categories' => 6, 'stations' => 6, 'products' => 36, 'option_groups' => 12, 'option_choices' => 36, 'product_option_groups' => 30] as $table => $count) {
             $this->assertDatabaseCount($table, $count);
         }
         $this->assertSame(1234, $product->fresh()->price_cents);

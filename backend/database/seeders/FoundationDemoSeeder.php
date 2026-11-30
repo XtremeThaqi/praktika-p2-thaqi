@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Branch;
 use App\Models\BusinessCategory;
+use App\Models\OpeningHour;
 use App\Models\Restaurant;
 use App\Models\StaffMembership;
 use App\Models\Station;
@@ -13,6 +14,10 @@ use Illuminate\Support\Str;
 
 class FoundationDemoSeeder extends Seeder
 {
+    public const RESTAURANT_DESCRIPTION = 'Fictional restaurant for Sofra development and testing.';
+
+    public const BRANCH_ADDRESS_PREFIX = 'Rruga Demo ';
+
     public function run(): void
     {
         $categories = [
@@ -32,17 +37,34 @@ class FoundationDemoSeeder extends Seeder
             ['slug' => 'demo-pizzeria-ardhi', 'name' => 'Demo Pizzeria Ardhi', 'category' => 'pizzeria'],
             ['slug' => 'demo-kuzhina-lisi', 'name' => 'Demo Kuzhina Lisi', 'category' => 'traditional-restaurant'],
             ['slug' => 'demo-furra-drita', 'name' => 'Demo Furra Drita', 'category' => 'bakery'],
+            ['slug' => 'demo-laboratori-i-shpejte', 'name' => 'Demo Laboratori i Shpejtë', 'category' => 'fast-food'],
+            ['slug' => 'demo-kafe-panorama', 'name' => 'Demo Kafe Panorama', 'category' => 'cafe'],
         ];
 
         foreach ($restaurants as $data) {
-            Restaurant::firstOrCreate(
+            $restaurant = Restaurant::firstOrCreate(
                 ['slug' => $data['slug']],
                 [
                     'name' => $data['name'],
                     'business_category_id' => BusinessCategory::where('slug', $data['category'])->firstOrFail()->id,
-                    'description' => 'Fictional restaurant for Sofra development and testing.',
+                    'description' => self::RESTAURANT_DESCRIPTION,
+                    'contact_email' => $data['slug'].'@demo.sofra.invalid',
                 ],
             );
+
+            if ($restaurant->description !== self::RESTAURANT_DESCRIPTION) {
+                throw new \RuntimeException("The reserved demo restaurant slug {$data['slug']} belongs to a non-demo record.");
+            }
+
+            // Publish only our own fictional records. A manually created record that
+            // happens to share a slug is left untouched.
+            if ($restaurant->status === Restaurant::STATUS_PENDING
+                && $restaurant->approved_at === null) {
+                $restaurant->forceFill([
+                    'status' => Restaurant::STATUS_APPROVED,
+                    'approved_at' => now()->utc(),
+                ])->save();
+            }
         }
 
         $branches = [
@@ -50,14 +72,44 @@ class FoundationDemoSeeder extends Seeder
             ['restaurant' => 'demo-pizzeria-ardhi', 'slug' => 'stacion', 'name' => 'Stacion', 'address' => 'Rruga Demo 2'],
             ['restaurant' => 'demo-kuzhina-lisi', 'slug' => 'qender', 'name' => 'Qendër', 'address' => 'Rruga Demo 3'],
             ['restaurant' => 'demo-furra-drita', 'slug' => 'qender', 'name' => 'Qendër', 'address' => 'Rruga Demo 4'],
+            ['restaurant' => 'demo-laboratori-i-shpejte', 'slug' => 'qender', 'name' => 'Qendër', 'address' => 'Rruga Demo 5'],
+            ['restaurant' => 'demo-kafe-panorama', 'slug' => 'qender', 'name' => 'Qendër', 'address' => 'Rruga Demo 6'],
+            ['restaurant' => 'demo-kafe-panorama', 'slug' => 'oborr', 'name' => 'Oborr (i mbyllur)', 'address' => 'Rruga Demo 7'],
         ];
 
         foreach ($branches as $data) {
             $restaurant = Restaurant::where('slug', $data['restaurant'])->firstOrFail();
-            Branch::firstOrCreate(
+            $branch = Branch::firstOrCreate(
                 ['restaurant_id' => $restaurant->id, 'slug' => $data['slug']],
-                ['name' => $data['name'], 'address_line_1' => $data['address'], 'city' => 'Lipjan'],
+                [
+                    'name' => $data['name'],
+                    'address_line_1' => $data['address'],
+                    'city' => 'Lipjan',
+                    'contact_email' => $data['restaurant'].'-'.$data['slug'].'@demo.sofra.invalid',
+                    'pickup_instructions' => 'Fictional demo pickup point. Present your pickup code at the counter.',
+                ],
             );
+
+            if (! $branch->wasRecentlyCreated && ! $this->isDemoBranch($branch)) {
+                throw new \RuntimeException("The reserved demo branch {$data['restaurant']}/{$data['slug']} belongs to a non-demo record.");
+            }
+
+            if ($branch->wasRecentlyCreated && $data['slug'] === 'oborr') {
+                $branch->forceFill([
+                    'status' => Branch::STATUS_SUSPENDED,
+                    'pickup_enabled' => false,
+                    'pickup_instructions' => 'This fictional branch is intentionally closed for the demo edge case.',
+                ])->save();
+            }
+
+            if ($this->isDemoBranch($branch)) {
+                // Some local PHP builds do not ship the Europe/Pristina alias.
+                // Europe/Belgrade has the same offset and DST rules.
+                if (! in_array($branch->timezone, timezone_identifiers_list(), true)) {
+                    $branch->forceFill(['timezone' => 'Europe/Belgrade'])->save();
+                }
+                $this->ensureOpeningHours($branch);
+            }
         }
 
         $users = [
@@ -76,21 +128,39 @@ class FoundationDemoSeeder extends Seeder
         }
 
         $pizzeria = Restaurant::where('slug', 'demo-pizzeria-ardhi')->firstOrFail();
-        $center = Branch::where('restaurant_id', $pizzeria->id)->where('slug', 'qender')->firstOrFail();
-        $station = Branch::where('restaurant_id', $pizzeria->id)->where('slug', 'stacion')->firstOrFail();
+        $pizzeriaCenter = Branch::where('restaurant_id', $pizzeria->id)->where('slug', 'qender')->firstOrFail();
+        $pizzeriaStation = Branch::where('restaurant_id', $pizzeria->id)->where('slug', 'stacion')->firstOrFail();
+        $kuzhina = Branch::whereHas('restaurant', fn ($query) => $query->where('slug', 'demo-kuzhina-lisi'))
+            ->where('slug', 'qender')->firstOrFail();
+        $burger = Branch::whereHas('restaurant', fn ($query) => $query->where('slug', 'demo-laboratori-i-shpejte'))
+            ->where('slug', 'qender')->firstOrFail();
+        $cafe = Branch::whereHas('restaurant', fn ($query) => $query->where('slug', 'demo-kafe-panorama'))
+            ->where('slug', 'qender')->firstOrFail();
+        $bakery = Branch::whereHas('restaurant', fn ($query) => $query->where('slug', 'demo-furra-drita'))
+            ->where('slug', 'qender')->firstOrFail();
 
         $assignments = [
-            ['email' => 'manager@demo.sofra.invalid', 'branch_id' => $center->id, 'role' => StaffMembership::ROLE_MANAGER],
-            ['email' => 'manager@demo.sofra.invalid', 'branch_id' => $station->id, 'role' => StaffMembership::ROLE_MANAGER],
-            ['email' => 'kitchen@demo.sofra.invalid', 'branch_id' => $center->id, 'role' => StaffMembership::ROLE_KITCHEN],
-            ['email' => 'pickup@demo.sofra.invalid', 'branch_id' => $station->id, 'role' => StaffMembership::ROLE_PICKUP],
+            ['email' => 'manager@demo.sofra.invalid', 'branch' => $pizzeriaCenter, 'role' => StaffMembership::ROLE_MANAGER],
+            ['email' => 'manager@demo.sofra.invalid', 'branch' => $pizzeriaStation, 'role' => StaffMembership::ROLE_MANAGER],
+            ['email' => 'kitchen@demo.sofra.invalid', 'branch' => $pizzeriaCenter, 'role' => StaffMembership::ROLE_KITCHEN],
+            ['email' => 'kitchen@demo.sofra.invalid', 'branch' => $pizzeriaStation, 'role' => StaffMembership::ROLE_KITCHEN],
+            ['email' => 'pickup@demo.sofra.invalid', 'branch' => $pizzeriaStation, 'role' => StaffMembership::ROLE_PICKUP],
+            ['email' => 'pickup@demo.sofra.invalid', 'branch' => $pizzeriaCenter, 'role' => StaffMembership::ROLE_PICKUP],
+            ['email' => 'manager@demo.sofra.invalid', 'branch' => $kuzhina, 'role' => StaffMembership::ROLE_MANAGER],
+            ['email' => 'kitchen@demo.sofra.invalid', 'branch' => $kuzhina, 'role' => StaffMembership::ROLE_KITCHEN],
+            ['email' => 'pickup@demo.sofra.invalid', 'branch' => $kuzhina, 'role' => StaffMembership::ROLE_PICKUP],
+            ['email' => 'manager@demo.sofra.invalid', 'branch' => $burger, 'role' => StaffMembership::ROLE_MANAGER],
+            ['email' => 'kitchen@demo.sofra.invalid', 'branch' => $burger, 'role' => StaffMembership::ROLE_KITCHEN],
+            ['email' => 'manager@demo.sofra.invalid', 'branch' => $cafe, 'role' => StaffMembership::ROLE_MANAGER],
+            ['email' => 'kitchen@demo.sofra.invalid', 'branch' => $cafe, 'role' => StaffMembership::ROLE_KITCHEN],
+            ['email' => 'manager@demo.sofra.invalid', 'branch' => $bakery, 'role' => StaffMembership::ROLE_MANAGER],
         ];
 
         foreach ($assignments as $assignment) {
             StaffMembership::firstOrCreate(
                 [
                     'user_id' => User::where('email', $assignment['email'])->firstOrFail()->id,
-                    'branch_id' => $assignment['branch_id'],
+                    'branch_id' => $assignment['branch']->id,
                 ],
                 ['role' => $assignment['role']],
             );
@@ -98,13 +168,35 @@ class FoundationDemoSeeder extends Seeder
 
         // Menu seeding is optional; when it has already created the demo station,
         // scope the demo kitchen user so station isolation can be demonstrated.
-        $demoStation = Station::where('branch_id', $center->id)->where('slug', 'demo-menu-kitchen')->first();
+        $demoStation = Station::where('branch_id', $pizzeriaCenter->id)->where('slug', 'demo-menu-kitchen')->first();
         if ($demoStation) {
             StaffMembership::where('user_id', User::where('email', 'kitchen@demo.sofra.invalid')->firstOrFail()->id)
-                ->where('branch_id', $center->id)
+                ->where('branch_id', $pizzeriaCenter->id)
                 ->where('role', StaffMembership::ROLE_KITCHEN)
                 ->whereNull('station_id')
                 ->update(['station_id' => $demoStation->id]);
+        }
+    }
+
+    private function isDemoBranch(Branch $branch): bool
+    {
+        return $branch->address_line_1 !== null
+            && str_starts_with($branch->address_line_1, self::BRANCH_ADDRESS_PREFIX);
+    }
+
+    private function ensureOpeningHours(Branch $branch): void
+    {
+        // Preserve manually configured hours. The demo only adds a full-day
+        // schedule when the branch has no hours at all.
+        if ($branch->openingHours()->exists()) {
+            return;
+        }
+
+        for ($weekday = 1; $weekday <= 7; $weekday++) {
+            OpeningHour::firstOrCreate(
+                ['branch_id' => $branch->id, 'weekday' => $weekday, 'opens_at' => '00:00'],
+                ['closes_at' => '23:59', 'closes_next_day' => false],
+            );
         }
     }
 }

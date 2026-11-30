@@ -14,47 +14,159 @@ use Illuminate\Support\Facades\DB;
 
 class MenuDemoSeeder extends Seeder
 {
+    private const CATEGORY_SLUG = 'demo-menu-selection';
+
+    private const CATEGORY_NAME = 'Demo menu — fictional';
+
+    /**
+     * Fictional product catalogue. Slugs 0-2 are the original Day 5 records and
+     * keep their existing names, prices and option assignments.
+     *
+     * @var array<string, array<int, array{slug: string, name: string, price: int, prep: int, available?: bool, groups?: array<int, string>}>>
+     */
+    private const MENUS = [
+        'demo-pizzeria-ardhi' => [
+            ['slug' => 'demo-menu-item-0', 'name' => 'Demo Margherita', 'price' => 800, 'prep' => 10, 'groups' => ['portion', 'extras']],
+            ['slug' => 'demo-menu-item-1', 'name' => 'Demo Pepperoni', 'price' => 950, 'prep' => 12, 'groups' => ['portion', 'extras']],
+            ['slug' => 'demo-menu-item-2', 'name' => 'Demo Vegetarian pizza', 'price' => 900, 'prep' => 15],
+            ['slug' => 'demo-menu-item-3', 'name' => 'Demo Four cheese', 'price' => 1050, 'prep' => 14, 'groups' => ['portion', 'extras']],
+            ['slug' => 'demo-menu-item-4', 'name' => 'Demo Garlic bread', 'price' => 350, 'prep' => 5],
+            ['slug' => 'demo-menu-item-5', 'name' => 'Demo Seasonal pizza (sold out)', 'price' => 1100, 'prep' => 18, 'available' => false, 'groups' => ['portion']],
+        ],
+        'demo-kuzhina-lisi' => [
+            ['slug' => 'demo-menu-item-0', 'name' => 'Demo Grilled vegetables', 'price' => 650, 'prep' => 10],
+            ['slug' => 'demo-menu-item-1', 'name' => 'Demo Traditional bean stew', 'price' => 550, 'prep' => 15],
+            ['slug' => 'demo-menu-item-2', 'name' => 'Demo Chicken plate', 'price' => 850, 'prep' => 18],
+            ['slug' => 'demo-menu-item-3', 'name' => 'Demo Stuffed pepper', 'price' => 700, 'prep' => 20, 'groups' => ['portion', 'extras']],
+            ['slug' => 'demo-menu-item-4', 'name' => 'Demo House salad', 'price' => 450, 'prep' => 7],
+            ['slug' => 'demo-menu-item-5', 'name' => 'Demo Seasonal stew (sold out)', 'price' => 600, 'prep' => 25, 'available' => false, 'groups' => ['portion']],
+        ],
+        'demo-furra-drita' => [
+            ['slug' => 'demo-menu-item-0', 'name' => 'Demo Cheese pastry', 'price' => 250, 'prep' => 5],
+            ['slug' => 'demo-menu-item-1', 'name' => 'Demo Spinach pastry', 'price' => 230, 'prep' => 5],
+            ['slug' => 'demo-menu-item-2', 'name' => 'Demo Espresso', 'price' => 150, 'prep' => 3],
+            ['slug' => 'demo-menu-item-3', 'name' => 'Demo Butter croissant', 'price' => 220, 'prep' => 6, 'groups' => ['portion', 'extras']],
+            ['slug' => 'demo-menu-item-4', 'name' => 'Demo Fruit tart', 'price' => 320, 'prep' => 8],
+            ['slug' => 'demo-menu-item-5', 'name' => 'Demo Burek (sold out)', 'price' => 300, 'prep' => 12, 'available' => false, 'groups' => ['portion']],
+        ],
+        'demo-laboratori-i-shpejte' => [
+            ['slug' => 'demo-menu-item-0', 'name' => 'Demo Classic burger', 'price' => 750, 'prep' => 12, 'groups' => ['portion', 'extras']],
+            ['slug' => 'demo-menu-item-1', 'name' => 'Demo Chicken burger', 'price' => 820, 'prep' => 14, 'groups' => ['portion', 'extras']],
+            ['slug' => 'demo-menu-item-2', 'name' => 'Demo Veggie burger', 'price' => 700, 'prep' => 12, 'groups' => ['portion', 'extras']],
+            ['slug' => 'demo-menu-item-3', 'name' => 'Demo Fries', 'price' => 250, 'prep' => 6],
+            ['slug' => 'demo-menu-item-4', 'name' => 'Demo Onion rings', 'price' => 300, 'prep' => 7],
+            ['slug' => 'demo-menu-item-5', 'name' => 'Demo Milkshake (sold out)', 'price' => 420, 'prep' => 4, 'available' => false, 'groups' => ['portion']],
+        ],
+        'demo-kafe-panorama' => [
+            ['slug' => 'demo-menu-item-0', 'name' => 'Demo Espresso', 'price' => 150, 'prep' => 3],
+            ['slug' => 'demo-menu-item-1', 'name' => 'Demo Macchiato', 'price' => 180, 'prep' => 3],
+            ['slug' => 'demo-menu-item-2', 'name' => 'Demo Iced latte', 'price' => 280, 'prep' => 5, 'groups' => ['portion', 'extras']],
+            ['slug' => 'demo-menu-item-3', 'name' => 'Demo Lemonade', 'price' => 250, 'prep' => 4],
+            ['slug' => 'demo-menu-item-4', 'name' => 'Demo Croissant', 'price' => 220, 'prep' => 6],
+            ['slug' => 'demo-menu-item-5', 'name' => 'Demo Cake slice (sold out)', 'price' => 350, 'prep' => 5, 'available' => false, 'groups' => ['portion']],
+        ],
+    ];
+
+    /**
+     * @var array<string, array{name: string, min: int, max: int, choices: array<int, array{0: string, 1: int}>}>
+     */
+    private const GROUPS = [
+        'portion' => [
+            'name' => 'Demo portion',
+            'min' => 1,
+            'max' => 1,
+            'choices' => [['Standard', 0], ['Large', 200], ['Small', -50]],
+        ],
+        'extras' => [
+            'name' => 'Demo extras',
+            'min' => 0,
+            'max' => 2,
+            'choices' => [['Extra cheese', 150], ['Mushrooms', 80], ['No added salt', 0]],
+        ],
+    ];
+
     public function run(): void
     {
-        $menus = [
-            'demo-pizzeria-ardhi' => [['Margherita', 800], ['Pepperoni', 950], ['Vegetarian pizza', 900]],
-            'demo-kuzhina-lisi' => [['Grilled vegetables', 650], ['Traditional bean stew', 550], ['Chicken plate', 850]],
-            'demo-furra-drita' => [['Cheese pastry', 250], ['Spinach pastry', 230], ['Espresso', 150]],
-        ];
-        foreach ($menus as $restaurantSlug => $items) {
-            $branches = Branch::whereHas('restaurant', fn ($query) => $query->where('slug', $restaurantSlug)
-                ->where('description', 'Fictional restaurant for Sofra development and testing.'))
-                ->whereIn('slug', ['qender', 'stacion'])->get();
-            foreach ($branches as $branch) {
-                DB::transaction(function () use ($branch, $items) {
-                    // Serialize repeat runs; an existing reserved namespace belongs to its current owner.
-                    Branch::whereKey($branch->id)->lockForUpdate()->firstOrFail();
-                    foreach ([MenuCategory::class, Station::class, OptionGroup::class, Product::class] as $model) {
-                        if ($model::where('branch_id', $branch->id)->where('slug', 'like', 'demo-menu-%')->exists()) {
-                            return;
-                        }
+        $branches = Branch::query()
+            ->where('status', Branch::STATUS_ACTIVE)
+            ->whereHas('restaurant', fn ($query) => $query->where('description', FoundationDemoSeeder::RESTAURANT_DESCRIPTION))
+            ->with('restaurant')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($branches as $branch) {
+            DB::transaction(function () use ($branch) {
+                // Serialize repeat runs; an existing reserved namespace belongs to its current owner.
+                Branch::whereKey($branch->id)->lockForUpdate()->firstOrFail();
+
+                $existingCategory = MenuCategory::where('branch_id', $branch->id)
+                    ->where('slug', self::CATEGORY_SLUG)
+                    ->first();
+
+                if ($existingCategory !== null && $existingCategory->name !== self::CATEGORY_NAME) {
+                    return;
+                }
+
+                $items = self::MENUS[$branch->restaurant->slug] ?? null;
+                if ($items === null) {
+                    return;
+                }
+
+                $category = MenuCategory::firstOrCreate(
+                    ['branch_id' => $branch->id, 'slug' => self::CATEGORY_SLUG],
+                    ['name' => self::CATEGORY_NAME, 'description' => 'Fictional menu for development and demonstration.'],
+                );
+                $station = Station::firstOrCreate(
+                    ['branch_id' => $branch->id, 'slug' => 'demo-menu-kitchen'],
+                    ['name' => 'Demo preparation'],
+                );
+
+                $groups = [];
+                foreach (self::GROUPS as $slug => $definition) {
+                    $group = OptionGroup::firstOrCreate(
+                        ['branch_id' => $branch->id, 'slug' => 'demo-menu-'.$slug],
+                        ['name' => $definition['name']],
+                    );
+
+                    foreach ($definition['choices'] as $index => [$name, $delta]) {
+                        OptionChoice::firstOrCreate(
+                            ['option_group_id' => $group->id, 'slug' => 'demo-choice-'.$index],
+                            ['name' => $name, 'price_delta_cents' => $delta, 'sort_order' => $index],
+                        );
                     }
-                    $category = MenuCategory::create(['branch_id' => $branch->id, 'slug' => 'demo-menu-selection', 'name' => 'Demo menu — fictional', 'description' => 'Fictional menu for development.']);
-                    $station = Station::create(['branch_id' => $branch->id, 'slug' => 'demo-menu-kitchen', 'name' => 'Demo preparation']);
-                    $groups = [];
-                    foreach ([['portion', 1, 1, [['Standard', 0], ['Large', 200], ['Small', -50]]], ['extras', 0, 2, [['Extra cheese', 150], ['Mushrooms', 80], ['No added salt', 0]]]] as [$slug, $min, $max, $choices]) {
-                        $group = OptionGroup::create(['branch_id' => $branch->id, 'slug' => 'demo-menu-'.$slug, 'name' => 'Demo '.$slug]);
-                        foreach ($choices as $index => [$name, $delta]) {
-                            OptionChoice::create(['option_group_id' => $group->id, 'name' => $name, 'slug' => 'demo-choice-'.$index, 'price_delta_cents' => $delta, 'sort_order' => $index]);
-                        }
-                        $groups[] = [$group, $min, $max];
+
+                    $groups[$slug] = $group;
+                }
+
+                foreach ($items as $index => $item) {
+                    $product = Product::firstOrCreate(
+                        ['branch_id' => $branch->id, 'slug' => $item['slug']],
+                        [
+                            'menu_category_id' => $category->id,
+                            'station_id' => $station->id,
+                            'name' => $item['name'],
+                            'description' => 'Fictional demo item for the Sofra demonstration. Ingredients and allergens require restaurant verification.',
+                            'price_cents' => $item['price'],
+                            'prep_minutes' => $item['prep'],
+                            'sort_order' => $index,
+                            'is_available' => $item['available'] ?? true,
+                        ],
+                    );
+
+                    foreach ($item['groups'] ?? [] as $sort => $groupSlug) {
+                        $definition = self::GROUPS[$groupSlug];
+                        ProductOptionGroup::firstOrCreate(
+                            ['product_id' => $product->id, 'option_group_id' => $groups[$groupSlug]->id],
+                            [
+                                'branch_id' => $branch->id,
+                                'min_selections' => $definition['min'],
+                                'max_selections' => $definition['max'],
+                                'sort_order' => $sort,
+                            ],
+                        );
                     }
-                    foreach ($items as $index => [$name, $price]) {
-                        $product = Product::create(['branch_id' => $branch->id, 'menu_category_id' => $category->id, 'station_id' => $station->id, 'name' => 'Demo '.$name, 'slug' => 'demo-menu-item-'.$index, 'description' => 'Fictional example; ingredients and allergens require restaurant verification.', 'price_cents' => $price, 'prep_minutes' => 10, 'sort_order' => $index]);
-                        // Two shared groups for the first two items; the third demonstrates base-only pricing.
-                        if ($index < 2) {
-                            foreach ($groups as $order => [$group, $min, $max]) {
-                                ProductOptionGroup::create(['branch_id' => $branch->id, 'product_id' => $product->id, 'option_group_id' => $group->id, 'min_selections' => $min, 'max_selections' => $max, 'sort_order' => $order]);
-                            }
-                        }
-                    }
-                });
-            }
+                }
+            });
         }
     }
 }
