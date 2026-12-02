@@ -2,6 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { Feedback, Field } from '../components/ManagementUI'
+import { EmptyState } from '../components/ui/EmptyState'
+import { PageHeader, SectionHeader } from '../components/ui/PageHeader'
+import { StaffNav } from '../components/ui/StaffNav'
 import { management, type Branch } from '../lib/management'
 import { errorMessage, ui } from '../lib/management-ui'
 import { euro } from '../lib/public-menu'
@@ -91,28 +94,35 @@ export function BranchReportsPage() {
     await fetchRange(from, to, true)
   }
 
-  if (!Number.isInteger(id) || id < 1) return <main className="mx-auto max-w-6xl px-6 py-14">Invalid branch address.</main>
-  if (!canManage) return <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-14"><h1 className="text-3xl font-bold">Branch reports</h1><p className="mt-3 text-stone-700">You do not have manager access to this branch.</p></main>
+  if (!Number.isInteger(id) || id < 1) {
+    return <main className="sofra-container flex-1 py-14"><PageHeader eyebrow="Manager workspace" title="Invalid branch address" description="Choose a branch from your account to open its reports." /></main>
+  }
+  if (!canManage) {
+    return <main className="sofra-container flex-1 py-14"><EmptyState eyebrow="Restricted workspace" title="You do not have manager access to this branch." description="Ask the restaurant administrator to grant manager access, or return to your account to choose another branch." action={<Link to="/account" className={ui.secondary}>Back to account</Link>} /></main>
+  }
 
   const viewState = reportViewState(report, loading, error)
   const metrics = report ? reportMetrics(report, euro) : []
   const products = report ? reportProductRows(report.top_products) : []
+  const navItems = [
+    { label: 'Branch', to: `/manage/branches/${id}` },
+    { label: 'Orders', to: `/manage/branches/${id}/orders` },
+    { label: 'Menu', to: `/manage/branches/${id}/menu` },
+    { label: 'Reports', to: `/manage/branches/${id}/reports`, active: true },
+    { label: 'Account', to: '/account' },
+  ]
 
-  return <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 sm:py-14">
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
-      <Link to={`/manage/branches/${id}`} className="text-orange-800 underline">Back to branch</Link>
-      <Link to={`/manage/branches/${id}/orders`} className="text-orange-800 underline">Manage orders</Link>
-      <Link to={`/manage/branches/${id}/menu`} className="text-orange-800 underline">Manage menu</Link>
-      <Link to="/account" className="text-orange-800 underline">Account</Link>
-    </div>
+  return <main className="sofra-container flex-1 py-8 sm:py-12">
+    <StaffNav items={navItems} label="Branch workspace" />
 
-    <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <p className="text-sm font-semibold text-orange-800">{branch?.restaurant.name ?? 'Sofra management'}</p>
-        <h1 tabIndex={-1} className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">Reports {branch ? `at ${branch.name}` : ''}</h1>
-        <p className="mt-2 max-w-2xl text-stone-700">Review branch orders, collected payments, product demand and preparation performance for a selected calendar period.</p>
-      </div>
-      <button type="button" className={ui.secondary} disabled={loading || busy} onClick={() => { if (report) void fetchRange(report.range.from, report.range.to, true); else setReloadKey((value) => value + 1) }}>{loading ? 'Loading...' : busy ? 'Updating...' : 'Refresh reports'}</button>
+    <div className="mt-7">
+      <PageHeader
+        eyebrow={branch?.restaurant.name ?? 'Sofra management'}
+        title={branch ? `Reports · ${branch.name}` : 'Reports'}
+        description="Review branch orders, collected payments, product demand and preparation performance for a selected calendar period."
+        meta={<><span>{branch?.city ?? 'Branch'}</span><span aria-hidden="true">·</span><span>{branch?.timezone ?? 'Branch timezone'}</span></>}
+        actions={<button type="button" className={ui.secondary} disabled={loading || busy} onClick={() => { if (report) void fetchRange(report.range.from, report.range.to, true); else setReloadKey((value) => value + 1) }}>{loading ? 'Loading…' : busy ? 'Updating…' : 'Refresh reports'}</button>}
+      />
     </div>
 
     <form className={`${ui.card} mt-6`} onSubmit={(event) => void applyRange(event)} noValidate>
@@ -123,74 +133,69 @@ export function BranchReportsPage() {
         <Field label="End date" hint="Inclusive final calendar day in the branch timezone.">
           <input required type="date" className={ui.input} value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} />
         </Field>
-        <button className={ui.primary} disabled={loading || busy || !from || !to}>{busy ? 'Applying range...' : 'Apply range'}</button>
+        <button className={ui.primary} disabled={loading || busy || !from || !to}>{busy ? 'Applying range…' : 'Apply range'}</button>
       </div>
-      <p className="mt-4 text-sm leading-6 text-stone-600">Dates use {branch?.timezone ?? 'the branch timezone'}. The end date is inclusive; the API converts both boundaries to UTC. Revenue reflects payments received in the period, not order totals.</p>
+      <p className="mt-4 max-w-3xl text-sm leading-6 text-sofra-muted">Dates use {branch?.timezone ?? 'the branch timezone'}. The end date is inclusive; the API converts both boundaries to UTC. Revenue reflects payments received in the period, not order totals.</p>
     </form>
 
-    <div className="mt-6"><Feedback error={error} success={success} /></div>
+    <div className="mt-6 space-y-2"><Feedback error={error} success={success} /></div>
 
-    {viewState === 'loading' && <p role="status" className="mt-10 text-stone-600">Loading branch reports...</p>}
+    {viewState === 'loading' && <p role="status" className="mt-10 text-sm text-sofra-muted">Loading branch reports…</p>}
 
-    {viewState === 'error' && !report && <section className={`${ui.card} mt-8`}>
-      <h2 className="text-xl font-bold">Reports are unavailable</h2>
-      <p className="mt-2 text-stone-600">{error || 'The reports could not be loaded.'}</p>
-      <button type="button" className={`${ui.secondary} mt-4`} onClick={() => setReloadKey((value) => value + 1)}>Try again</button>
-    </section>}
+    {viewState === 'error' && !report && <EmptyState className="mt-8" eyebrow="Reports unavailable" title="Reports are unavailable" description={error || 'The reports could not be loaded.'} action={<button type="button" className={ui.secondary} onClick={() => setReloadKey((value) => value + 1)}>Try again</button>} />}
 
     {report && <>
-      {viewState === 'empty' && <p role="status" className="mt-6 rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm leading-6 text-stone-700">No orders were placed in this period. The zero values below are valid results, not missing data.</p>}
+      {viewState === 'empty' && <p role="status" className="mt-6 border-l-2 border-sofra-teal bg-sofra-teal-soft px-4 py-3 text-sm leading-6 text-sofra-teal">No orders were placed in this period. The zero values below are valid results, not missing data.</p>}
 
       <section aria-labelledby="report-summary-heading" className="mt-8">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="report-summary-heading" className="text-2xl font-bold">Summary</h2>
-            <p className="mt-1 text-sm text-stone-600">{report.range.from} to {report.range.to} · {report.range.timezone}</p>
-          </div>
-          {busy && <p role="status" className="text-sm text-stone-600">Updating reports...</p>}
-        </div>
-        <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <SectionHeader
+          id="report-summary-heading"
+          eyebrow={loading ? 'Loading' : `${report.range.from} to ${report.range.to}`}
+          title="Summary"
+          description={`${report.range.timezone} · ${busy ? 'Updating reports…' : 'Collected revenue uses payment timestamps.'}`}
+        />
+        <dl className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {metrics.map((metric) => <div key={metric.key} className={ui.card}>
-            <dt className="text-sm font-semibold text-stone-600">{metric.label}</dt>
-            <dd className="mt-2 text-3xl font-bold tabular-nums tracking-tight">{metric.value}</dd>
-            <dd className="mt-2 text-xs leading-5 text-stone-600">{metric.detail}</dd>
+            <dt className="sofra-eyebrow text-sofra-muted">{metric.label}</dt>
+            <dd className="mt-2 font-display text-3xl leading-none tabular-nums tracking-tight text-sofra-teal">{metric.value}</dd>
+            <dd className="mt-2.5 text-xs leading-5 text-sofra-muted">{metric.detail}</dd>
           </div>)}
         </dl>
       </section>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
         <section className={ui.card} aria-labelledby="top-products-heading">
-          <h2 id="top-products-heading" className="text-xl font-bold">Most ordered products</h2>
-          <p className="mt-1 text-sm text-stone-600">Top five by quantity, using the product name saved with each order.</p>
-          {products.length === 0 ? <p className="mt-5 rounded-xl bg-stone-50 p-4 text-sm text-stone-700">No product sales in this period.</p> : <ol className="mt-5 space-y-4">
-            {products.map((product) => <li key={`${product.rank}-${product.product_name}`}>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="font-semibold"><span className="mr-2 text-stone-500">{product.rank}.</span>{product.product_name}</p>
-                <p className="text-sm font-semibold tabular-nums text-stone-700">{product.quantity} ordered</p>
-              </div>
-              <div aria-hidden="true" className="mt-2 h-2 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full bg-orange-600" style={{ width: `${product.share}%` }} /></div>
-            </li>)}
-          </ol>}
+          <SectionHeader id="top-products-heading" title="Most ordered products" description="Top five by quantity, using the product name saved with each order." />
+          {products.length === 0
+            ? <p className="mt-5 border-l-2 border-sofra-line bg-sofra-sand/30 px-4 py-3 text-sm text-sofra-muted">No product sales in this period.</p>
+            : <ol className="mt-5 space-y-4">
+              {products.map((product) => <li key={`${product.rank}-${product.product_name}`}>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="font-semibold"><span className="mr-2 text-xs tabular-nums text-sofra-muted">{String(product.rank).padStart(2, '0')}</span>{product.product_name}</p>
+                  <p className="text-sm font-semibold tabular-nums text-sofra-ink">{product.quantity} ordered</p>
+                </div>
+                <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden bg-sofra-sand"><div className="h-full bg-sofra-burgundy" style={{ width: `${product.share}%` }} /></div>
+              </li>)}
+            </ol>}
         </section>
 
         <section className={ui.card} aria-labelledby="closed-orders-heading">
-          <h2 id="closed-orders-heading" className="text-xl font-bold">Cancelled and rejected</h2>
-          <p className="mt-1 text-sm text-stone-600">Counted separately and never included in sold products or collected revenue.</p>
+          <SectionHeader id="closed-orders-heading" title="Cancelled and rejected" description="Counted separately and never included in sold products or collected revenue." />
           <dl className="mt-5 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
-              <dt className="text-sm font-semibold text-stone-600">Cancelled orders</dt>
-              <dd className="mt-2 text-3xl font-bold tabular-nums">{report.summary.cancelled_orders}</dd>
+            <div className="border border-sofra-line bg-sofra-sand/25 p-4">
+              <dt className="sofra-eyebrow text-sofra-muted">Cancelled orders</dt>
+              <dd className="mt-2 font-display text-3xl tabular-nums text-sofra-teal">{report.summary.cancelled_orders}</dd>
             </div>
-            <div className="rounded-xl border border-stone-200 bg-stone-50 p-4">
-              <dt className="text-sm font-semibold text-stone-600">Rejected orders</dt>
-              <dd className="mt-2 text-3xl font-bold tabular-nums">{report.summary.rejected_orders}</dd>
+            <div className="border border-sofra-line bg-sofra-sand/25 p-4">
+              <dt className="sofra-eyebrow text-sofra-muted">Rejected orders</dt>
+              <dd className="mt-2 font-display text-3xl tabular-nums text-sofra-teal">{report.summary.rejected_orders}</dd>
             </div>
           </dl>
-          <p className="mt-4 text-xs leading-5 text-stone-600">Orders are counted by their placement date. Collected revenue uses the paid timestamp, so an order paid in this period is included even if it was placed earlier.</p>
+          <p className="mt-4 text-xs leading-5 text-sofra-muted">Orders are counted by their placement date. Collected revenue uses the paid timestamp, so an order paid in this period is included even if it was placed earlier.</p>
         </section>
       </div>
 
-      <p className="mt-6 text-xs leading-5 text-stone-500">Preparation average uses the order's recorded preparation start and first ready transition. Late-ready counts each eligible order once when that ready transition happened after the confirmed estimated ready time. Both metrics use orders placed in the selected period and exclude cancelled and rejected orders.</p>
+      <p className="mt-6 border-t border-sofra-line pt-4 text-xs leading-5 text-sofra-muted">Preparation average uses the order’s recorded preparation start and first ready transition. Late-ready counts each eligible order once when that ready transition happened after the confirmed estimated ready time. Both metrics use orders placed in the selected period and exclude cancelled and rejected orders.</p>
     </>}
   </main>
 }
