@@ -98,17 +98,29 @@ class ChannelAuthorizationTest extends TestCase
     {
         $request = $user ? $this->actingAs($user) : $this;
 
-        return $request->postJson('/broadcasting/auth', [
+        return $request->postJson('/api/broadcasting/auth', [
             'socket_id' => '1234.5678',
             'channel_name' => $channel,
         ]);
+    }
+
+    public function test_broadcasting_auth_route_is_registered_once_under_the_api_prefix(): void
+    {
+        $routes = collect(app('router')->getRoutes()->getRoutes())
+            ->filter(fn ($route) => $route->uri() === 'api/broadcasting/auth');
+
+        $this->assertCount(1, $routes);
+        $route = $routes->first();
+        $this->assertContains('api', $route->middleware());
+        $this->assertContains('auth:sanctum', $route->middleware());
+        $this->assertTrue($route->methods() === ['GET', 'HEAD', 'POST'] || in_array('POST', $route->methods(), true));
     }
 
     public function test_only_the_owning_customer_can_join_an_order_channel(): void
     {
         $this->authorize($this->customer, "private-orders.{$this->orderId}")->assertOk();
         $this->authorize($this->otherCustomer, "private-orders.{$this->orderId}")->assertForbidden();
-        $this->authorize(null, "private-orders.{$this->orderId}")->assertForbidden();
+        $this->authorize(null, "private-orders.{$this->orderId}")->assertStatus(403);
     }
 
     public function test_branch_managers_and_pickup_staff_can_join_the_branch_orders_channel(): void

@@ -5,15 +5,17 @@ export type StaffBranch = { id: number; name: string; city: string; status: stri
 export type StaffBranchContext = StaffBranch & { timezone: string; default_prep_minutes: number }
 export type CustomerNotification = { id: string; title: string; message: string; kind: string; order_id: number | null; estimated_ready_at_utc: string | null; tracking_path: string | null; read_at: string | null; created_at: string }
 
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || `${window.location.protocol}//${window.location.hostname}:8000`).replace(/\/$/, '')
 
 export class ApiError extends Error {
   status: number
   fields: Record<string, string[]>
-  constructor(status: number, message: string, fields: Record<string, string[]> = {}) {
+  code: string | null
+  constructor(status: number, message: string, fields: Record<string, string[]> = {}, code: string | null = null) {
     super(message)
     this.status = status
     this.fields = fields
+    this.code = code
   }
 }
 
@@ -36,14 +38,19 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   if (!response.ok) {
     if (response.status === 401 && path !== '/api/auth/login') window.dispatchEvent(new Event('sofra:session-expired'))
     const body = await response.json().catch(() => ({}))
-    throw new ApiError(response.status, typeof body.message === 'string' && body.message.trim() ? body.message : `Request failed (HTTP ${response.status}).`, body.errors || {})
+    throw new ApiError(response.status, typeof body.message === 'string' && body.message.trim() ? body.message : `Request failed (HTTP ${response.status}).`, body.errors || {}, typeof body.code === 'string' ? body.code : null)
   }
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }
 
+let csrfRequest: Promise<void> | null = null
 async function csrf(): Promise<void> { await request('/sanctum/csrf-cookie') }
-export async function ensureCsrf(): Promise<void> { if (!xsrfToken()) await csrf() }
+export async function ensureCsrf(): Promise<void> {
+  if (xsrfToken()) return
+  csrfRequest ??= csrf().finally(() => { csrfRequest = null })
+  await csrfRequest
+}
 
 export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   const data = await request<HealthResponse>('/api/health', { signal })
@@ -53,19 +60,19 @@ export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
 
 export async function me(): Promise<Profile> { return (await request<{ data: Profile }>('/api/auth/me')).data }
 export async function updateProfile(name: string): Promise<Profile> {
-  await csrf()
+  await ensureCsrf()
   return (await request<{ data: Profile }>('/api/auth/profile', { method: 'PATCH', body: JSON.stringify({ name }) })).data
 }
 export async function login(email: string, password: string): Promise<Profile> {
-  await csrf()
+  await ensureCsrf()
   return (await request<{ data: Profile }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })).data
 }
 export async function register(name: string, email: string, password: string, password_confirmation: string): Promise<Profile> {
-  await csrf()
+  await ensureCsrf()
   return (await request<{ data: Profile }>('/api/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password, password_confirmation }) })).data
 }
 export async function logout(): Promise<void> {
-  await csrf()
+  await ensureCsrf()
   try { await request('/api/auth/logout', { method: 'POST' }) }
   catch (error) { if (!(error instanceof ApiError && error.status === 401)) throw error }
 }
@@ -134,4 +141,4 @@ export async function notificationUnreadCount(): Promise<number> {
 export async function markNotificationRead(id: string): Promise<CustomerNotification> {
   return (await request<{ data: CustomerNotification }>(`/api/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' })).data
 }
-export async function pickupSlots(branchId: number, date: string): Promise<Array<{ starts_at: string; ends_at: string; remaining: number; available: boolean }>> { return (await request<{ data: Array<{ starts_at: string; ends_at: string; remaining: number; available: boolean }> }>(`/api/public/branches/${branchId}/pickup-slots?date=${encodeURIComponent(date)}`)).data }
+export async function pickupSlots(branchId: number, date: string, signal?: AbortSignal): Promise<Array<{ starts_at: string; ends_at: string; remaining: number; available: boolean }>> { return (await request<{ data: Array<{ starts_at: string; ends_at: string; remaining: number; available: boolean }> }>(`/api/public/branches/${branchId}/pickup-slots?date=${encodeURIComponent(date)}`, { signal })).data }

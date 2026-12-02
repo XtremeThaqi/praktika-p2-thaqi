@@ -24,9 +24,9 @@ class DebugAuthTest extends TestCase
             'pickup_mode' => 'asap', 'status' => Order::STATUS_PENDING,
             'status_version' => 1, 'total_cents' => 1000,
         ]);
-        $first = $this->actingAs($owner)->postJson('/broadcasting/auth', ['socket_id' => '1234.5678', 'channel_name' => "private-orders.{$order->id}"]);
+        $first = $this->actingAs($owner)->postJson('/api/broadcasting/auth', ['socket_id' => '1234.5678', 'channel_name' => "private-orders.{$order->id}"]);
         $first->assertOk();
-        $second = $this->actingAs($other)->postJson('/broadcasting/auth', ['socket_id' => '1234.5678', 'channel_name' => "private-orders.{$order->id}"]);
+        $second = $this->actingAs($other)->postJson('/api/broadcasting/auth', ['socket_id' => '1234.5678', 'channel_name' => "private-orders.{$order->id}"]);
         $second->assertForbidden();
     }
 }

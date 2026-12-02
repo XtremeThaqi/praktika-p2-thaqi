@@ -1,12 +1,12 @@
 # Sofra — Restaurant Food Ordering Platform
 
-Sofra is a restaurant pickup ordering platform for Project 02 of the Shkolla Digjitale Lipjan professional internship. Day 19's responsive UX and accessibility work is merged. Day 20 completes the fictional demonstration dataset, repeatable local setup and a three-device demonstration runbook for final delivery. The product already includes authenticated ordering, branch-scoped management, kitchen and pickup-station workflows, private Laravel Reverb order events, customer tracking with a one-time QR/manual pickup code, payment recording at pickup, atomic handover completion, manager/kitchen/pickup live refresh, reconnect recovery and authoritative API synchronization.
+Sofra is a restaurant pickup ordering platform for Project 02 of the Shkolla Digjitale Lipjan professional internship. Day 20 completed the fictional demonstration dataset, repeatable local setup and a three-device demonstration runbook. Day 21 is the final acceptance rehearsal on `feat/final-acceptance`. The staff-side workflow is delivered: branch-scoped management, kitchen and pickup queues, customer tracking with a one-time QR/manual pickup code, payment recording at pickup, atomic handover completion, and private Laravel Reverb events backed by authoritative API projections. Two Day 21 blockers were recorded in the [final acceptance report](docs/final-acceptance-report.md): the cart stopped at quote review with no checkout/order-submission UI, and the physical three-device demonstration was pending. Checkout was subsequently implemented and browser-verified, and the private-channel authorization and reconnect guards are now in place. T07 and T10 pass browser verification; the physical three-device demonstration was completed on 2026-12-02 across three devices; no video recording was saved. The automated suites pass. The current recommendation is **READY FOR SUBMISSION — documented Pint baseline accepted as a reviewed exception.**
 
 ## Stack and structure
 
 - `backend/` — Laravel 12 API (PHP 8.2+)
 - `frontend/` — React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router
-- `docs/` — progress, setup notes, and [database design](docs/database/schema-design.md)
+- `docs/` — progress, setup notes, [final acceptance report](docs/final-acceptance-report.md), [presentation outline](docs/final-presentation-outline.md), and [database design](docs/database/schema-design.md)
 - `.github/workflows/` — backend and frontend checks
 - MySQL/MariaDB — separate local database named `praktika_p2`
 
@@ -105,7 +105,7 @@ The five fictional accounts are:
 
 All order fixtures use the real application models and the `OrderWorkflow` transitions. Timestamps for one preparing order are moved into the past after its valid transitions so the kitchen queue has an honest overdue example. Stable `sofra-demo-order-*` idempotency keys prevent a rerun from creating another order or consuming another pickup token.
 
-The full three-device script is in the [demo runbook](docs/demo-runbook.md). Manual checks T07, T10 and T17 remain pending until they are performed with the running API, Reverb and real browsers.
+The full three-device script is in the [demo runbook](docs/demo-runbook.md). During the Day 21 single-machine rehearsal, T17 passed while T07 and T10 failed. Subsequent Day 24 browser verification passed T07 and T10, and the physical three-device demonstration was completed on 2026-12-02. No video recording was saved. See the [final acceptance report](docs/final-acceptance-report.md).
 
 `php artisan db:seed` still runs only the small foundation seeder for schema/database tests. It is not the complete demonstration dataset; use `sofra:demo-seed` for the demo.
 
@@ -131,7 +131,7 @@ cd frontend
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-The local placeholders in both `.env.example` files must agree on the Reverb key, host, port and HTTP scheme. This implementation uses `ShouldBroadcastNow` and `QUEUE_CONNECTION=sync`, so a queue worker is not required for these order events. Verify the connection by opening the customer tracking page and the manager or kitchen queue, then changing an order through the authorized UI; each view should show its live connection indicator and reload the saved API projection after an event or reconnect.
+The local placeholders in both `.env.example` files must agree on the Reverb key, host, port and HTTP scheme. This implementation uses `ShouldBroadcastNow` and `QUEUE_CONNECTION=sync`, so a queue worker is not required for these order events. The Day 21 browser rehearsal found that the order pages showed “Live updates: Connected” while the private-channel auth request was rejected; the root cause was a malformed doubled authorizer URL, fixed on Day 24 with a relative path. The private channel now authorizes and the Day 24 browser run received `.OrderStateChanged` and updated the customer without a reload. **Refresh order** / **Refresh queue** remain available, and the API projection stays authoritative. See the [final acceptance report](docs/final-acceptance-report.md).
 
 ## Verification
 
@@ -151,12 +151,14 @@ npm run build
 
 CI runs the Laravel suite with SQLite and MariaDB 10.4 plus frontend lint/build. For an isolated **local test database**, create `praktika_p2_test` and run `php vendor/bin/phpunit -c phpunit.mariadb.xml` from `backend/`. Before Laravel's database test traits run, the test guard allows only in-memory SQLite or local `praktika_p2_test`; database URLs and read/write connection overrides are rejected. Never run `migrate:fresh` on `praktika_p2`.
 
-The [acceptance-test matrix](docs/acceptance-test-matrix.md) maps all 18 PDF scenarios (T01-T18) to backend/frontend tests, environments and remaining manual checks. Day 18 results, including the MariaDB concurrency run, are recorded in the [Day 18 report](docs/day-18-progress.md).
+The [acceptance-test matrix](docs/acceptance-test-matrix.md) maps all 18 PDF scenarios (T01-T18) to backend/frontend tests, environments and remaining manual checks. Day 18 results, including the MariaDB concurrency run, are recorded in the [Day 18 report](docs/day-18-progress.md). Day 21 live results, blockers and the final recommendation are in the [final acceptance report](docs/final-acceptance-report.md).
 
 The [ER diagram](docs/database/er-diagram.md) covers the planned platform, while [schema design](docs/database/schema-design.md) distinguishes the Day 2 tables from later migrations. New schema tests cover relationships, unique constraints, foreign keys, deletion restrictions, and repeatable seeding.
 
 ## Git workflow and status
 
+Day 23 retest: real Chromium verified ASAP checkout and post-success cart clearing; the scheduled-slot API returned an available slot. T07 and T10 have since passed browser verification; the physical three-device demonstration was completed on 2026-12-02 across three devices; no video recording was saved. See [Day 23 progress](docs/day-23-progress.md).
+
 Work is developed on a `feat/...` branch and reviewed through a Pull Request into `main`. Keep unrelated changes and secrets out of commits.
 
-**Current status:** Day 19 is merged. Day 20 is demo-data and final delivery preparation on `feat/demo-readiness`. The local-only `sofra:demo-seed` command now creates the complete fictional demonstration dataset: six categories, five approved restaurants, seven branches (including one closed branch), 36 products, 12 option groups, 14 staff memberships, 18 persisted orders covering every status and pickup mode, and real edge-case records for a fully reserved slot, unavailable products and consumed pickup codes. The new demo-data tests cover the environment guard, PDF minimums, real order invariants, edge cases, idempotent reruns, preservation of non-demo records and the existing test-database safety guard. The three-device script and pending manual checks are in `docs/demo-runbook.md`; Day 20 details are in `docs/day-20-progress.md`. Manual checks T07, T10, T17 and the final three-device demonstration remain pending until performed with the running system.
+**Current status (2026-12-02):** verification on `feat/final-acceptance` is green. Backend SQLite runs 204 passed / 3 skipped / 1,918 assertions (the skips are MariaDB-only tests); the full MariaDB suite runs **207 passed / 0 skipped / 1,951 assertions**, including 7 `ChannelAuthorizationTest` tests with 28 assertions. Frontend runs **41 passed**, lint reports 0 warnings and 0 errors across 58 files, and the TypeScript + Vite production build passes with one non-blocking chunk-size warning (main JS 636.43 kB, gzip 179.76 kB). The staff-side lifecycle was exercised through the real UI: manager accept, kitchen start/complete/packaging/ready gates, pickup verification, payment gate, handover, duplicate-code rejection and role checks all passed; a physical API + Reverb restart preserved the order and deadline (T17). The private-channel authorization fix and the reconnect guard fix are browser-verified (T07 and T10 pass in a real Chromium browser), and the checkout UI was verified through the real cart → quote → **Place order** → order page path. The **physical three-device demonstration was completed on 2026-12-02 across three devices**; no video recording was saved. The acceptance-test matrix maps all 18 PDF scenarios (T01-T18) to backend/frontend tests, environments and remaining manual checks. Day 21 live results, blockers and the final recommendation are in the [final acceptance report](docs/final-acceptance-report.md). Repository-wide Pint still reports pre-existing style failures: eight tracked files were verified unchanged from `HEAD`, plus two untracked local inspection scripts; no auto-fixes were applied.

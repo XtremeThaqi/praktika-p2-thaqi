@@ -76,6 +76,26 @@ export function isStaleOrderEvent(currentVersion: number, eventVersion: number):
   return eventVersion < currentVersion
 }
 
+/**
+ * Decide whether the browser should explicitly ask the transport to reconnect.
+ * The application's "reconnecting" label is only a description: pusher-js may
+ * have stopped retrying after the network was lost, so returning online has to
+ * start a real connection attempt. Repeated attempts are rate limited and a
+ * healthy or unconfigured transport is never touched.
+ */
+export function shouldAttemptTransportReconnect(input: {
+  online: boolean
+  state: ConnectionState
+  lastAttemptAt: number | null
+  now: number
+  minimumIntervalMs?: number
+}): boolean {
+  if (!input.online) return false
+  if (input.state === 'connected' || input.state === 'unconfigured') return false
+  const interval = input.minimumIntervalMs ?? 2_000
+  return input.lastAttemptAt === null || input.now - input.lastAttemptAt >= interval
+}
+
 export type Unsubscribe = () => void
 
 /**

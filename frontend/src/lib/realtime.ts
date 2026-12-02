@@ -1,8 +1,11 @@
 import Echo from 'laravel-echo'
 import Pusher from 'pusher-js'
+import { ensureCsrf, request } from './api'
+import { createChannelAuthorizer, BROADCAST_AUTHORIZATION_PATH, type ChannelAuthorizationData } from './realtime-auth'
 import {
   connectionStateForTransport,
   createSubscriptionHub,
+  shouldAttemptTransportReconnect,
   type ConnectionState,
   type Unsubscribe,
 } from './realtime-state'
@@ -19,15 +22,16 @@ export type OrderStateEvent = {
 
 type EchoClient = Echo<'reverb'>
 
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
 const appKey = (import.meta.env.VITE_REVERB_APP_KEY || '').trim()
 const host = (import.meta.env.VITE_REVERB_HOST || '127.0.0.1').trim()
 const port = Number(import.meta.env.VITE_REVERB_PORT || 8080)
 const scheme = (import.meta.env.VITE_REVERB_SCHEME || 'http').trim() === 'https' ? 'https' : 'http'
 const configured = appKey.length > 0
+const RECONNECT_MIN_INTERVAL_MS = 2_000
 
 let client: EchoClient | null = null
 let connectionState: ConnectionState = configured ? 'reconnecting' : 'unconfigured'
+let lastReconnectAttemptAt: number | null = null
 const connectionListeners = new Set<(state: ConnectionState) => void>()
 
 function publishState(next: ConnectionState): void {
@@ -38,6 +42,48 @@ function publishState(next: ConnectionState): void {
 
 function currentState(): ConnectionState {
   return connectionState
+}
+
+function online(): boolean {
+  return typeof navigator === 'undefined' || navigator.onLine
+}
+
+/** The transport's own view of the connection, or null when it is unknown. */
+function currentTransportStatus(): string | null {
+  if (!client) return null
+  try {
+    const status = client.connectionStatus()
+    return typeof status === 'string' ? status : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Returning online is not the same thing as the WebSocket reconnecting. Ask
+ * pusher-js to start a real connection attempt when it is safe to do so. The
+ * call is rate limited and pusher-js ignores it while a connection or retry
+ * runner already exists.
+ */
+function attemptTransportReconnect(): void {
+  const echo = ensureClient()
+  if (!echo) return
+
+  const now = Date.now()
+  if (!shouldAttemptTransportReconnect({
+    online: online(),
+    state: connectionState,
+    lastAttemptAt: lastReconnectAttemptAt,
+    now,
+    minimumIntervalMs: RECONNECT_MIN_INTERVAL_MS,
+  })) return
+
+  lastReconnectAttemptAt = now
+  try {
+    echo.connector.pusher?.connection?.connect()
+  } catch {
+    // pusher-js keeps its own retry schedule; a failed attempt is not fatal.
+  }
 }
 
 function ensureClient(): EchoClient | null {
@@ -53,24 +99,41 @@ function ensureClient(): EchoClient | null {
     wssPort: port,
     forceTLS: scheme === 'https',
     enabledTransports: scheme === 'https' ? ['wss'] : ['ws'],
-    authEndpoint: `${apiBaseUrl}/broadcasting/auth`,
-    auth: {
-      headers: {
-        Accept: 'application/json',
-        'X-Requested-With': 'XMLHttpRequest',
-      },
-    },
-    withCredentials: true,
+    authorizer: createChannelAuthorizer(async ({ socket_id, channel_name }) => {
+      await ensureCsrf()
+      return request<ChannelAuthorizationData>(BROADCAST_AUTHORIZATION_PATH, {
+        method: 'POST',
+        body: JSON.stringify({ socket_id, channel_name }),
+      })
+    }),
   })
 
   client.connector.onConnectionChange((status) => {
-    publishState(connectionStateForTransport(status))
+    // While the browser reports no network, "connected" from the socket is
+    // stale; keep the honest offline label until the browser returns online.
+    const mapped = connectionStateForTransport(status)
+    publishState(mapped === 'connected' && !online() ? 'offline' : mapped)
   })
 
   if (typeof window !== 'undefined') {
-    window.addEventListener('offline', () => publishState('offline'))
+    window.addEventListener('offline', () => {
+      // The browser detects the loss before the socket does, so show it at once.
+      publishState('offline')
+    })
     window.addEventListener('online', () => {
-      if (connectionState !== 'connected') publishState('reconnecting')
+      attemptTransportReconnect()
+      // Do not assume "reconnecting": re-read the transport so a socket that
+      // never actually dropped returns to "connected" instead of showing a
+      // false reconnect label forever. Returning from offline triggers exactly
+      // one authoritative reload through didReconnect.
+      const status = currentTransportStatus()
+      if (status) publishState(connectionStateForTransport(status))
+    })
+  }
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') attemptTransportReconnect()
     })
   }
 
