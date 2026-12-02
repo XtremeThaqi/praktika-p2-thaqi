@@ -328,13 +328,13 @@ class SecurityHardeningTest extends TestCase
             ->assertNotFound();
 
         $this->actingAs($this->manager)
-            ->postJson('/broadcasting/auth', [
+            ->postJson('/api/broadcasting/auth', [
                 'socket_id' => '1234.5678',
                 'channel_name' => "private-branches.{$this->branch->id}.orders",
             ])
             ->assertForbidden();
         $this->actingAs($this->pickup)
-            ->postJson('/broadcasting/auth', [
+            ->postJson('/api/broadcasting/auth', [
                 'socket_id' => '1234.5678',
                 'channel_name' => "private-branches.{$this->branch->id}.orders",
             ])

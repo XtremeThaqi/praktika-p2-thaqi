@@ -16,9 +16,9 @@ class AuthenticationTest extends TestCase
 
     private function stateful(): static
     {
-        config()->set('sanctum.stateful', ['127.0.0.1:5173']);
+        config()->set('sanctum.stateful', ['127.0.0.1:5173', 'localhost:5173']);
 
-        return $this->withHeader('Origin', 'http://127.0.0.1:5173');
+        return $this->withHeader('Origin', 'http://localhost:5173');
     }
 
     private function registration(array $overrides = []): array
