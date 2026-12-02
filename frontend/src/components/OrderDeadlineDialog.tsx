@@ -106,14 +106,14 @@ export function OrderDeadlineDialog({ title, description, confirmLabel, initialV
     }
   }
 
-  return <dialog ref={dialogRef} tabIndex={-1} aria-labelledby={titleId} aria-describedby={descriptionId} aria-modal="true" onKeyDown={keepFocusInside} onCancel={(event) => { event.preventDefault(); dismiss() }} className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-stone-200 bg-white p-0 text-stone-950 shadow-2xl backdrop:bg-stone-950/55">
+  return <dialog ref={dialogRef} tabIndex={-1} aria-labelledby={titleId} aria-describedby={descriptionId} aria-modal="true" onKeyDown={keepFocusInside} onCancel={(event) => { event.preventDefault(); dismiss() }} className={ui.dialog}>
     <form onSubmit={(event) => void submit(event)} noValidate className="space-y-5 p-5 sm:p-7">
-      <div><h2 id={titleId} className="text-2xl font-bold tracking-tight">{title}</h2><p id={descriptionId} className="mt-2 text-sm leading-6 text-stone-700">{description}</p></div>
-      <label htmlFor={dateId} className="block text-sm font-semibold text-stone-800">Estimated pickup-ready time<input ref={dateRef} id={dateId} type="datetime-local" value={dateTime} onChange={(event) => { setDateTime(event.target.value); setError(''); setErrorField('form') }} required aria-invalid={errorField === 'date'} aria-describedby={errorField === 'date' ? errorId : undefined} className={ui.input} disabled={submitting} /></label>
-      {requiresReason && <label htmlFor={reasonId} className="block text-sm font-semibold text-stone-800">Reason <span className="font-normal text-stone-600">(8-500 characters)</span><textarea ref={reasonRef} id={reasonId} value={reason} onChange={(event) => { setReason(event.target.value); setError(''); setErrorField('form') }} minLength={8} maxLength={500} rows={3} required aria-invalid={errorField === 'reason'} aria-describedby={errorField === 'reason' ? errorId : undefined} className={ui.input} disabled={submitting} /></label>}
-      {error && <p id={errorId} role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-      {submitting && <p role="status" className="text-sm text-stone-600">Saving change...</p>}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><button ref={cancelRef} type="button" onClick={dismiss} disabled={submitting} className={ui.secondary}>Cancel</button><button type="submit" disabled={submitting} className={ui.primary}>{submitting ? 'Saving...' : confirmLabel}</button></div>
+      <div><h2 id={titleId} className={ui.dialogTitle}>{title}</h2><p id={descriptionId} className={ui.dialogDescription}>{description}</p></div>
+      <label htmlFor={dateId} className="block text-sm font-semibold text-sofra-ink">Estimated pickup-ready time<input ref={dateRef} id={dateId} type="datetime-local" value={dateTime} onChange={(event) => { setDateTime(event.target.value); setError(''); setErrorField('form') }} required aria-invalid={errorField === 'date'} aria-describedby={errorField === 'date' ? errorId : undefined} className={ui.input} disabled={submitting} /></label>
+      {requiresReason && <label htmlFor={reasonId} className="block text-sm font-semibold text-sofra-ink">Reason <span className="font-normal text-sofra-muted">(8-500 characters)</span><textarea ref={reasonRef} id={reasonId} value={reason} onChange={(event) => { setReason(event.target.value); setError(''); setErrorField('form') }} minLength={8} maxLength={500} rows={3} required aria-invalid={errorField === 'reason'} aria-describedby={errorField === 'reason' ? errorId : undefined} className={ui.input} disabled={submitting} /></label>}
+      {error && <p id={errorId} role="alert" className={ui.dialogError}>{error}</p>}
+      {submitting && <p role="status" className="text-sm text-sofra-muted">Saving change...</p>}
+      <div className="flex flex-col-reverse gap-2 border-t border-sofra-line pt-5 sm:flex-row sm:justify-end"><button ref={cancelRef} type="button" onClick={dismiss} disabled={submitting} className={ui.secondary}>Cancel</button><button type="submit" disabled={submitting} className={ui.primary}>{submitting ? 'Saving...' : confirmLabel}</button></div>
     </form>
   </dialog>
 }

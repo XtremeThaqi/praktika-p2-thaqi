@@ -96,12 +96,66 @@ export function shouldAttemptTransportReconnect(input: {
   return input.lastAttemptAt === null || input.now - input.lastAttemptAt >= interval
 }
 
+export type CoalescedRunner = {
+  /** Run now, or once more after the in-flight run finishes. */
+  request: (task: () => void | Promise<void>) => void
+  /** Drop queued work and ignore later requests (used on unmount). */
+  dispose: () => void
+  readonly busy: boolean
+}
+
+/**
+ * Coalesce realtime-triggered reloads. A reconnect and several socket events
+ * often arrive together; without this they start parallel authoritative reads
+ * that can finish out of order. One run is allowed at a time and rapid
+ * triggers collapse into a single follow-up run.
+ */
+export function createCoalescedRunner(onError?: (cause: unknown) => void): CoalescedRunner {
+  let running = false
+  let queued: (() => void | Promise<void>) | null = null
+  let disposed = false
+
+  async function run(task: () => void | Promise<void>): Promise<void> {
+    if (disposed) return
+    if (running) {
+      queued = task
+      return
+    }
+    running = true
+    try {
+      await task()
+    } catch (cause) {
+      onError?.(cause)
+    } finally {
+      running = false
+      const next = queued
+      queued = null
+      if (next && !disposed) void run(next)
+    }
+  }
+
+  return {
+    request(task) {
+      void run(task)
+    },
+    dispose() {
+      disposed = true
+      queued = null
+    },
+    get busy() {
+      return running
+    },
+  }
+}
+
 export type Unsubscribe = () => void
 
 /**
  * Share one transport subscription per channel between any number of
  * listeners. This keeps duplicate events from creating duplicate websocket
- * subscriptions when React effects re-run.
+ * subscriptions when React effects re-run. A transport that throws while
+ * joining is treated as temporarily unavailable: the page keeps working and
+ * the next subscriber retries instead of reusing a dead entry.
  */
 export function createSubscriptionHub<Payload>(
   join: (key: string, dispatch: (payload: Payload) => void) => Unsubscribe,
@@ -112,7 +166,12 @@ export function createSubscriptionHub<Payload>(
     let entry = entries.get(key)
     if (!entry) {
       const listeners = new Set<(payload: Payload) => void>()
-      const stop = join(key, (payload) => listeners.forEach((callback) => callback(payload)))
+      let stop: Unsubscribe
+      try {
+        stop = join(key, (payload) => listeners.forEach((callback) => callback(payload)))
+      } catch {
+        return () => {}
+      }
       entry = { count: 0, listeners, stop }
       entries.set(key, entry)
     }

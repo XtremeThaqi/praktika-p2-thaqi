@@ -1,40 +1,55 @@
-import { createBrowserRouter, createRoutesFromElements, Route, RouterProvider } from 'react-router-dom'
+import { lazy, Suspense, type ReactNode } from 'react'
+import { createBrowserRouter, createRoutesFromElements, Link, Route, RouterProvider } from 'react-router-dom'
 import { SiteLayout } from './components/SiteLayout'
 import { PublicMenuLayout } from './components/PublicMenuLayout'
 import { HomePage } from './pages/HomePage'
-import { PublicMenusPage } from './pages/PublicMenusPage'
-import { PublicMenuPage } from './pages/PublicMenuPage'
 import { AuthProvider } from './auth/AuthContext'
 import { AuthPage } from './pages/AuthPage'
-import { AccountPage } from './pages/AccountPage'
 import { ProtectedRoute } from './components/ProtectedRoute'
-import { RestaurantManagementPage } from './pages/RestaurantManagementPage'
-import { BranchManagementPage } from './pages/BranchManagementPage'
-import { BranchReportsPage } from './pages/BranchReportsPage'
-import { MenuManagementPage } from './pages/MenuManagementPage'
-import { ManagerOrdersPage } from './pages/ManagerOrdersPage'
-import { KitchenOrdersPage } from './pages/KitchenOrdersPage'
-import { PickupOrdersPage } from './pages/PickupOrdersPage'
-import { OrderTrackingPage } from './pages/OrderTrackingPage'
-import { CartPage } from './pages/CartPage'
 import { CartProvider } from './cart/CartProvider'
+import { RouteError } from './components/RouteError'
+import { RouteFallback } from './components/RouteFallback'
+
+/**
+ * Pages are split by route so the entry chunk only carries the shared shell,
+ * authentication and cart state. Customer/staff workspaces load on demand;
+ * the realtime transport (Echo/Pusher) and the QR renderer leave the entry
+ * chunk with the pages that actually use them.
+ */
+const PublicMenusPage = lazy(() => import('./pages/PublicMenusPage').then((module) => ({ default: module.PublicMenusPage })))
+const PublicMenuPage = lazy(() => import('./pages/PublicMenuPage').then((module) => ({ default: module.PublicMenuPage })))
+const CartPage = lazy(() => import('./pages/CartPage').then((module) => ({ default: module.CartPage })))
+const AccountPage = lazy(() => import('./pages/AccountPage').then((module) => ({ default: module.AccountPage })))
+const OrderTrackingPage = lazy(() => import('./pages/OrderTrackingPage').then((module) => ({ default: module.OrderTrackingPage })))
+const RestaurantManagementPage = lazy(() => import('./pages/RestaurantManagementPage').then((module) => ({ default: module.RestaurantManagementPage })))
+const BranchManagementPage = lazy(() => import('./pages/BranchManagementPage').then((module) => ({ default: module.BranchManagementPage })))
+const MenuManagementPage = lazy(() => import('./pages/MenuManagementPage').then((module) => ({ default: module.MenuManagementPage })))
+const ManagerOrdersPage = lazy(() => import('./pages/ManagerOrdersPage').then((module) => ({ default: module.ManagerOrdersPage })))
+const KitchenOrdersPage = lazy(() => import('./pages/KitchenOrdersPage').then((module) => ({ default: module.KitchenOrdersPage })))
+const PickupOrdersPage = lazy(() => import('./pages/PickupOrdersPage').then((module) => ({ default: module.PickupOrdersPage })))
+const BranchReportsPage = lazy(() => import('./pages/BranchReportsPage').then((module) => ({ default: module.BranchReportsPage })))
+
+/** One Suspense boundary per page keeps the active layout mounted while a chunk loads. */
+function Page({ dark = false, children }: { dark?: boolean; children: ReactNode }) {
+  return <Suspense fallback={<RouteFallback dark={dark} />}>{children}</Suspense>
+}
 
 const router = createBrowserRouter(createRoutesFromElements(
-      <Route>
-        <Route element={<PublicMenuLayout />}>
-          <Route path="/menu" element={<PublicMenusPage />} />
-          <Route path="/menu/:branchId" element={<PublicMenuPage />} />
-          <Route path="/cart" element={<CartPage />} />
-        </Route>
-        <Route element={<SiteLayout />}>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/login" element={<AuthPage mode="login" />} />
-          <Route path="/register" element={<AuthPage mode="register" />} />
-          <Route element={<ProtectedRoute />}><Route path="/account" element={<AccountPage />} /><Route path="/orders/:orderId" element={<OrderTrackingPage />} /></Route>
-          <Route element={<ProtectedRoute />}><Route path="/admin/restaurants" element={<RestaurantManagementPage />} /><Route path="/manage/branches/:branchId" element={<BranchManagementPage />} /><Route path="/manage/branches/:branchId/menu" element={<MenuManagementPage />} /><Route path="/manage/branches/:branchId/orders" element={<ManagerOrdersPage />} /><Route path="/manage/branches/:branchId/reports" element={<BranchReportsPage />} /><Route path="/kitchen/branches/:branchId/orders" element={<KitchenOrdersPage />} /><Route path="/pickup/branches/:branchId" element={<PickupOrdersPage />} /></Route>
-          <Route path="*" element={<main className="mx-auto max-w-6xl px-6 py-24"><h1 className="text-4xl font-semibold">Page not found</h1><p className="mt-4 text-stone-600">That address is not part of Sofra yet.</p><a className="mt-6 inline-block font-semibold text-orange-700 underline" href="/">Return home</a></main>} />
-        </Route>
-      </Route>
+  <Route errorElement={<RouteError />}>
+    <Route element={<PublicMenuLayout />}>
+      <Route path="/menu" element={<Page dark><PublicMenusPage /></Page>} />
+      <Route path="/menu/:branchId" element={<Page dark><PublicMenuPage /></Page>} />
+      <Route path="/cart" element={<Page dark><CartPage /></Page>} />
+    </Route>
+    <Route element={<SiteLayout />}>
+      <Route path="/" element={<HomePage />} />
+      <Route path="/login" element={<AuthPage mode="login" />} />
+      <Route path="/register" element={<AuthPage mode="register" />} />
+      <Route element={<ProtectedRoute />}><Route path="/account" element={<Page><AccountPage /></Page>} /><Route path="/orders/:orderId" element={<Page><OrderTrackingPage /></Page>} /></Route>
+      <Route element={<ProtectedRoute />}><Route path="/admin/restaurants" element={<Page><RestaurantManagementPage /></Page>} /><Route path="/manage/branches/:branchId" element={<Page><BranchManagementPage /></Page>} /><Route path="/manage/branches/:branchId/menu" element={<Page><MenuManagementPage /></Page>} /><Route path="/manage/branches/:branchId/orders" element={<Page><ManagerOrdersPage /></Page>} /><Route path="/manage/branches/:branchId/reports" element={<Page><BranchReportsPage /></Page>} /><Route path="/kitchen/branches/:branchId/orders" element={<Page><KitchenOrdersPage /></Page>} /><Route path="/pickup/branches/:branchId" element={<Page><PickupOrdersPage /></Page>} /></Route>
+      <Route path="*" element={<main className="sofra-container flex-1 py-24"><p className="sofra-eyebrow text-sofra-burgundy">404</p><h1 className="mt-4 font-display text-4xl text-sofra-teal sm:text-5xl">Page not found</h1><p className="mt-4 text-sofra-muted">That address is not part of Sofra yet.</p><Link className="mt-6 inline-block font-semibold text-sofra-burgundy underline underline-offset-4" to="/">Return home</Link></main>} />
+    </Route>
+  </Route>
 ))
 
 function App() {

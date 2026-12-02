@@ -3,6 +3,11 @@ import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { ConnectionStatus } from '../components/ConnectionStatus'
 import { Feedback } from '../components/ManagementUI'
+import { EmptyState } from '../components/ui/EmptyState'
+import { PageHeader, SectionHeader } from '../components/ui/PageHeader'
+import { StaffNav } from '../components/ui/StaffNav'
+import { StatusBadge } from '../components/ui/StatusBadge'
+import { orderStatusTone, paymentStatusTone } from '../lib/status-tone'
 import { ApiError, staffBranchContext, type StaffBranchContext } from '../lib/api'
 import { errorMessage, ui } from '../lib/management-ui'
 import { formatInZone, readyCountdown, serverClockOffset, statusLabel } from '../lib/order-workflow'
@@ -16,7 +21,7 @@ import {
   type PickupOrder,
 } from '../lib/pickup'
 import { subscribeToManagerOrders, subscribeToRealtimeState } from '../lib/realtime'
-import { didReconnect, type ConnectionState } from '../lib/realtime-state'
+import { createCoalescedRunner, didReconnect, type ConnectionState } from '../lib/realtime-state'
 import { euro } from '../lib/public-menu'
 
 export function PickupOrdersPage() {
@@ -84,16 +89,18 @@ export function PickupOrdersPage() {
 
   useEffect(() => {
     if (!canHandle) return
-    const unsubscribeOrders = subscribeToManagerOrders(id, () => { void loadRef.current() })
+    const refreshGate = createCoalescedRunner()
+    const unsubscribeOrders = subscribeToManagerOrders(id, () => { refreshGate.request(() => loadRef.current()) })
     const unsubscribeState = subscribeToRealtimeState((state) => {
       setConnection(state)
       const reconnected = didReconnect(previousConnection.current, state)
       previousConnection.current = state
-      if (reconnected) void loadRef.current()
+      if (reconnected) refreshGate.request(() => loadRef.current())
     })
     return () => {
       unsubscribeOrders()
       unsubscribeState()
+      refreshGate.dispose()
     }
   }, [canHandle, id])
 
@@ -168,35 +175,40 @@ export function PickupOrdersPage() {
     }
   }
 
-  if (!Number.isInteger(id) || id < 1) return <main className="mx-auto max-w-6xl px-6 py-14">Invalid branch address.</main>
-  if (!canHandle) return <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-14"><h1 className="text-3xl font-bold">Pickup station</h1><p className="mt-3 text-stone-700">You do not have pickup access to this branch.</p></main>
+  if (!Number.isInteger(id) || id < 1) {
+    return <main className="sofra-container flex-1 py-14"><PageHeader eyebrow="Pickup workspace" title="Invalid branch address" description="Choose a branch from your account to open its pickup station." /></main>
+  }
+  if (!canHandle) {
+    return <main className="sofra-container flex-1 py-14"><EmptyState eyebrow="Restricted workspace" title="You do not have pickup access to this branch." description="Ask the restaurant administrator to grant pickup access, or return to your account to choose another branch." action={<Link to="/account" className={ui.secondary}>Back to account</Link>} /></main>
+  }
 
   const serverNow = now + clockOffset
   const verifiedBusy = verified ? busyOrder === verified.id : false
+  const navItems = [
+    { label: 'Pickup', to: `/pickup/branches/${id}`, active: true },
+    { label: 'Account', to: '/account' },
+  ]
 
-  return <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 sm:py-14">
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
-      <Link to="/account" className="text-orange-800 underline">Account</Link>
-      <span className="text-stone-500">Pickup station</span>
+  return <main className="sofra-container flex-1 py-8 sm:py-12">
+    <StaffNav items={navItems} label="Pickup workspace" trailing={<ConnectionStatus state={connection} />} />
+
+    <div className="mt-7">
+      <PageHeader
+        eyebrow={branch?.restaurant.name ?? 'Sofra pickup'}
+        title={branch ? `Pickup · ${branch.name}` : 'Pickup station'}
+        description="Verify the customer’s QR or manual code, record payment at pickup, then confirm the handover. Scanning or verifying never completes an order by itself."
+        meta={<><span className="tabular-nums">{orders.length} ready {orders.length === 1 ? 'order' : 'orders'}</span><span aria-hidden="true">·</span><span>Payment before handover</span></>}
+        actions={<button className={ui.secondary} disabled={loading} onClick={() => void load()}>{loading ? 'Refreshing…' : 'Refresh queue'}</button>}
+      />
     </div>
-    <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <p className="text-sm font-semibold text-orange-800">{branch?.restaurant.name ?? 'Sofra pickup'}</p>
-        <h1 tabIndex={-1} className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">Pickup {branch ? `at ${branch.name}` : 'station'}</h1>
-        <p className="mt-2 max-w-2xl text-stone-700">Verify the customer's QR or manual code, record payment at pickup, then confirm the handover. Scanning or verifying never completes an order by itself.</p>
-      </div>
-      <div className="flex flex-col items-start gap-3">
-        <ConnectionStatus state={connection} />
-        <button className={ui.secondary} disabled={loading} onClick={() => void load()}>{loading ? 'Refreshing...' : 'Refresh queue'}</button>
-      </div>
-    </div>
-    <div className="mt-6"><Feedback error={error} success={success} /></div>
+
+    <div className="mt-5 space-y-2"><Feedback error={error} success={success} /></div>
 
     <section className={`${ui.card} mt-6`} aria-labelledby="verify-heading">
-      <h2 id="verify-heading" className="text-xl font-bold">Verify a pickup code</h2>
+      <SectionHeader id="verify-heading" title="Verify a pickup code" description="Enter the code shown under the customer QR. Verification only checks the order — it does not complete the handover." />
       <form className="mt-4 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end" noValidate onSubmit={(event) => void verifyCode(event)}>
         <div>
-          <label htmlFor="pickup-code" className="block text-sm font-semibold text-stone-800">Pickup code</label>
+          <label htmlFor="pickup-code" className="block text-sm font-semibold text-sofra-ink">Pickup code</label>
           <input
             id="pickup-code"
             ref={codeRef}
@@ -210,69 +222,89 @@ export function PickupOrdersPage() {
             placeholder="0000 0000 0000 0000 0000 0000"
             aria-invalid={Boolean(codeError)}
             aria-describedby={codeError ? 'pickup-code-error pickup-code-hint' : 'pickup-code-hint'}
-            className={ui.input}
+            className={`${ui.input} font-mono tracking-wider`}
           />
-          <p id="pickup-code-hint" className="mt-1 text-xs text-stone-600">24 characters. Spaces, dashes and lowercase letters are accepted. The server checks the code against this branch.</p>
-          {codeError && <p id="pickup-code-error" role="alert" className="mt-2 text-sm font-semibold text-red-800">{codeError}</p>}
+          <p id="pickup-code-hint" className="mt-1.5 text-xs leading-5 text-sofra-muted">24 characters. Spaces, dashes and lowercase letters are accepted. The server checks the code against this branch.</p>
+          {codeError && <p id="pickup-code-error" role="alert" className="mt-2 border-l-2 border-sofra-error bg-sofra-error-soft px-3 py-2 text-sm leading-6 text-sofra-error">{codeError}</p>}
         </div>
         <button type="submit" className={ui.primary} disabled={verifying}>{verifying ? 'Verifying…' : 'Verify code'}</button>
       </form>
     </section>
 
-    {verified && <section className={`${ui.card} mt-6 border-orange-200`} aria-labelledby="verified-heading">
+    {verified && <section className={`${ui.card} mt-6 border-sofra-teal/40`} aria-labelledby="verified-heading">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="verified-heading" className="text-xl font-bold">Order #{verified.id}</h2>
-          <p className="mt-1 text-sm text-stone-600">{verified.customer?.name ?? 'Customer'} · {verified.pickup_mode === 'asap' ? 'ASAP' : 'Scheduled'} · {statusLabel(verified.status)}</p>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 id="verified-heading" className="font-display text-2xl leading-tight text-sofra-teal">Order #{verified.id}</h2>
+            <StatusBadge tone={orderStatusTone(verified.status)}>{statusLabel(verified.status)}</StatusBadge>
+            <StatusBadge tone={paymentStatusTone(verified.payment?.status)}>{verified.payment?.status === 'paid' ? 'Paid' : verified.payment ? 'Unpaid' : 'No payment record'}</StatusBadge>
+          </div>
+          <p className="mt-1.5 text-sm text-sofra-muted">{verified.customer?.name ?? 'Customer'} · {verified.pickup_mode === 'asap' ? 'As soon as possible' : 'Scheduled pickup'}</p>
         </div>
-        <p className="text-lg font-bold tabular-nums">{euro(verified.total_cents)}</p>
+        <p className="shrink-0 text-lg font-semibold tabular-nums text-sofra-ink">{euro(verified.total_cents)}</p>
       </div>
 
-      <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-        <div><dt className="font-semibold text-stone-600">Payment</dt><dd>{verified.payment ? `${verified.payment.status === 'paid' ? 'Paid' : 'Unpaid'} · ${euro(verified.payment.amount_cents)}` : 'No payment record'}</dd></div>
-        <div><dt className="font-semibold text-stone-600">Confirmed estimated ready</dt><dd>{formatInZone(verified.estimated_ready_at_utc, branch?.timezone)}</dd></div>
-        <div><dt className="font-semibold text-stone-600">Requested pickup</dt><dd>{formatInZone(verified.requested_pickup_at_utc, branch?.timezone)}</dd></div>
-        <div><dt className="font-semibold text-stone-600">Verified code</dt><dd className="font-mono text-xs tracking-wider">{verified.status === 'completed' ? 'Used for this handover' : formatPickupCode(verifiedCode || '')}</dd></div>
-        {verified.payment?.recorded_by && <div><dt className="font-semibold text-stone-600">Payment recorded by</dt><dd>{verified.payment.recorded_by.name}{verified.payment.paid_at_utc ? ` · ${formatInZone(verified.payment.paid_at_utc, branch?.timezone)}` : ''}</dd></div>}
-        {verified.completed_by && <div><dt className="font-semibold text-stone-600">Completed by</dt><dd>{verified.completed_by.name}{verified.completed_at_utc ? ` · ${formatInZone(verified.completed_at_utc, branch?.timezone)}` : ''}</dd></div>}
+      <dl className="mt-4 grid gap-3 border-y border-sofra-line py-4 text-sm sm:grid-cols-2">
+        <div><dt className="sofra-eyebrow text-sofra-muted">Payment</dt><dd className="mt-1">{verified.payment ? `${verified.payment.status === 'paid' ? 'Paid' : 'Unpaid'} · ${euro(verified.payment.amount_cents)}` : 'No payment record'}</dd></div>
+        <div><dt className="sofra-eyebrow text-sofra-muted">Confirmed estimated ready</dt><dd className="mt-1 tabular-nums">{formatInZone(verified.estimated_ready_at_utc, branch?.timezone)}</dd></div>
+        <div><dt className="sofra-eyebrow text-sofra-muted">Requested pickup</dt><dd className="mt-1 tabular-nums">{formatInZone(verified.requested_pickup_at_utc, branch?.timezone)}</dd></div>
+        <div><dt className="sofra-eyebrow text-sofra-muted">Verified code</dt><dd className="mt-1 font-mono text-xs tracking-wider">{verified.status === 'completed' ? 'Used for this handover' : formatPickupCode(verifiedCode || '')}</dd></div>
+        {verified.payment?.recorded_by && <div><dt className="sofra-eyebrow text-sofra-muted">Payment recorded by</dt><dd className="mt-1">{verified.payment.recorded_by.name}{verified.payment.paid_at_utc ? ` · ${formatInZone(verified.payment.paid_at_utc, branch?.timezone)}` : ''}</dd></div>}
+        {verified.completed_by && <div><dt className="sofra-eyebrow text-sofra-muted">Completed by</dt><dd className="mt-1">{verified.completed_by.name}{verified.completed_at_utc ? ` · ${formatInZone(verified.completed_at_utc, branch?.timezone)}` : ''}</dd></div>}
       </dl>
 
-      <ul className="mt-4 divide-y divide-stone-200 border-y border-stone-200">
+      <ul className="divide-y divide-sofra-line/70">
         {verified.items.map((item) => <li key={item.id} className="py-3">
-          <div className="flex flex-wrap items-start justify-between gap-2"><p className="font-semibold">{item.quantity} × {item.product_name_snapshot}</p><span className="text-sm tabular-nums text-stone-600">{euro(item.line_total_cents)}</span></div>
-          {item.options.length > 0 && <p className="mt-1 text-sm text-stone-600">{item.options.map((option) => `${option.group_name_snapshot}: ${option.choice_name_snapshot}`).join(', ')}</p>}
-          {item.note && <p className="mt-1 text-sm text-amber-900">Note: {item.note}</p>}
+          <div className="flex flex-wrap items-start justify-between gap-2"><p className="font-semibold">{item.quantity} × {item.product_name_snapshot}</p><span className="text-sm tabular-nums text-sofra-muted">{euro(item.line_total_cents)}</span></div>
+          {item.options.length > 0 && <p className="mt-1 text-sm leading-5 text-sofra-muted">{item.options.map((option) => `${option.group_name_snapshot}: ${option.choice_name_snapshot}`).join(', ')}</p>}
+          {item.note && <p className="mt-1.5 border-l-2 border-sofra-warning pl-2.5 text-sm leading-5 text-sofra-ink">Kitchen note: {item.note}</p>}
         </li>)}
       </ul>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {canRecordPickupPayment(verified) && <button className={ui.primary} disabled={verifiedBusy || loading} onClick={() => void recordPayment(verified)}>{verifiedBusy ? 'Recording…' : `Record payment · ${euro(verified.total_cents)}`}</button>}
         {canConfirmPickupHandover(verified) && <button className={ui.primary} disabled={verifiedBusy || loading} onClick={() => void confirmHandover(verified)}>{verifiedBusy ? 'Completing…' : 'Confirm handover'}</button>}
-        {verified.status === 'completed' && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">This order is complete. The pickup code is no longer active.</p>}
-        {verified.status === 'ready' && verified.payment?.status !== 'paid' && <p className="text-sm text-stone-700">Record the payment before confirming the handover.</p>}
-        {verified.status !== 'ready' && verified.status !== 'completed' && <p role="status" className="text-sm text-amber-900">This order is not ready. Handover stays disabled until the kitchen marks it ready.</p>}
+        {verified.status === 'completed' && <p role="status" className="border-l-2 border-sofra-success bg-sofra-success-soft px-3 py-2 text-sm leading-6 text-sofra-success">This order is complete. The pickup code is no longer active.</p>}
+        {verified.status === 'ready' && verified.payment?.status !== 'paid' && <p className="text-sm text-sofra-muted">Record the payment before confirming the handover.</p>}
+        {verified.status !== 'ready' && verified.status !== 'completed' && <p role="status" className="border-l-2 border-sofra-warning bg-sofra-warning-soft px-3 py-2 text-sm leading-6 text-sofra-warning">This order is not ready. Handover stays disabled until the kitchen marks it ready.</p>}
       </div>
     </section>}
 
     <section className="mt-10" aria-labelledby="queue-heading">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h2 id="queue-heading" className="text-2xl font-bold">Ready for pickup</h2><p className="mt-1 text-sm text-stone-600">Ready orders at this branch. Verify the customer's code before handing one over.</p></div>
-        <p className="text-sm text-stone-600">{orders.length} {orders.length === 1 ? 'order' : 'orders'}</p>
-      </div>
+      <SectionHeader
+        id="queue-heading"
+        eyebrow="Pickup queue"
+        title="Ready for pickup"
+        description="Ready orders at this branch. Verify the customer’s code before handing one over."
+        actions={<p className="text-sm tabular-nums text-sofra-muted">{orders.length} {orders.length === 1 ? 'order' : 'orders'}</p>}
+      />
 
-      {loading && orders.length === 0 ? <p role="status" className="mt-6 text-stone-600">Loading ready orders…</p> : orders.length === 0 ? <section className={`${ui.card} mt-6`}><h3 className="text-lg font-bold">No ready orders</h3><p className="mt-2 text-stone-600">Orders appear here after the kitchen marks every item complete, confirms packaging and marks the order ready.</p></section> : <ul className="mt-6 grid gap-5 xl:grid-cols-2">
-        {orders.map((order) => {
-          const countdown = readyCountdown(order.estimated_ready_at_utc, serverNow)
-          return <li key={order.id} className={ui.card}>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><h3 className="text-xl font-bold">Order #{order.id}</h3><p className="mt-1 text-sm text-stone-600">{order.customer?.name ?? 'Customer'} · {order.pickup_mode === 'asap' ? 'ASAP' : 'Scheduled'}</p></div>
-              <div className="text-right"><p className={`font-semibold ${countdown.overdue ? 'text-red-800' : 'text-stone-800'}`}>{countdown.label}</p><p className="text-xs text-stone-500">{formatInZone(order.estimated_ready_at_utc, branch?.timezone)}</p></div>
-            </div>
-            <p className="mt-3 text-sm text-stone-700">{order.items.length} {order.items.length === 1 ? 'item' : 'items'} · <span className="font-semibold tabular-nums">{euro(order.total_cents)}</span> · payment <span className={order.payment?.status === 'paid' ? 'font-semibold text-emerald-800' : 'font-semibold text-amber-900'}>{order.payment?.status === 'paid' ? 'paid' : 'unpaid'}</span></p>
-            <button className={`${ui.secondary} mt-4`} onClick={() => { codeRef.current?.focus(); codeRef.current?.scrollIntoView({ block: 'center' }) }}>Enter this order's code</button>
-          </li>
-        })}
-      </ul>}
+      {loading && orders.length === 0
+        ? <p role="status" className="mt-6 text-sm text-sofra-muted">Loading ready orders…</p>
+        : orders.length === 0
+          ? <EmptyState className="mt-6" title="No ready orders" description="Orders appear here after the kitchen marks every item complete, confirms packaging and marks the order ready." />
+          : <ul className="mt-6 grid gap-4 xl:grid-cols-2">
+            {orders.map((order) => {
+              const countdown = readyCountdown(order.estimated_ready_at_utc, serverNow)
+              return <li key={order.id} className={`${ui.card} border-l-2 border-l-sofra-success`}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h3 className="font-display text-2xl leading-tight text-sofra-teal">Order #{order.id}</h3>
+                      <StatusBadge tone="success">Ready</StatusBadge>
+                    </div>
+                    <p className="mt-1.5 text-sm text-sofra-muted">{order.customer?.name ?? 'Customer'} · {order.pickup_mode === 'asap' ? 'As soon as possible' : 'Scheduled pickup'}</p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className={`text-sm font-semibold tabular-nums ${countdown.overdue ? 'text-sofra-error' : 'text-sofra-ink'}`}>{countdown.label}</p>
+                    <p className="mt-0.5 text-xs tabular-nums text-sofra-muted">{formatInZone(order.estimated_ready_at_utc, branch?.timezone)}</p>
+                  </div>
+                </div>
+                <p className="mt-3 border-y border-sofra-line py-3 text-sm text-sofra-muted">{order.items.length} {order.items.length === 1 ? 'item' : 'items'} · <span className="font-semibold tabular-nums text-sofra-ink">{euro(order.total_cents)}</span> · payment <span className={order.payment?.status === 'paid' ? 'font-semibold text-sofra-success' : 'font-semibold text-sofra-warning'}>{order.payment?.status === 'paid' ? 'paid' : 'unpaid'}</span></p>
+                <button className={`${ui.secondary} mt-4`} onClick={() => { codeRef.current?.focus(); codeRef.current?.scrollIntoView({ block: 'center' }) }}>Enter this order’s code</button>
+              </li>
+            })}
+          </ul>}
     </section>
   </main>
 }

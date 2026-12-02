@@ -22,9 +22,9 @@ export function ProductMedia({ imageUrl, name, className = '', decorative = fals
     return (
       <span
         aria-hidden="true"
-        className={`${className} flex items-center justify-center bg-[radial-gradient(circle_at_30%_20%,rgba(251,191,36,0.18),transparent_55%),linear-gradient(145deg,#221c16,#100d0b)]`}
+        className={`${className} flex items-center justify-center bg-sofra-teal-deep`}
       >
-        <span className="font-display text-5xl text-amber-200/45 sm:text-6xl">{initial}</span>
+        <span className="font-display text-5xl text-sofra-ivory/40 sm:text-6xl">{initial}</span>
       </span>
     )
   }
