@@ -1,0 +1,550 @@
+import { createServer } from 'vite'
+import { chromium } from 'playwright'
+import { fileURLToPath } from 'node:url'
+import path from 'node:path'
+
+/**
+ * Day 28 customer-experience browser regression harness.
+ *
+ * The Vite dev server is started inside this script and every `/api/**` call is
+ * fulfilled with deterministic fixtures. No Laravel backend, database or live
+ * credentials are used. Product images are served locally through Playwright
+ * routing, never fetched from a third-party host.
+ */
+
+const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)))
+const VIEWPORTS = [
+  { width: 320, height: 800 },
+  { width: 360, height: 800 },
+  { width: 390, height: 844 },
+  { width: 768, height: 900 },
+  { width: 820, height: 900 },
+  { width: 1024, height: 900 },
+  { width: 1280, height: 900 },
+  { width: 1440, height: 900 },
+]
+
+const SVG_IMAGE = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500"><rect width="800" height="500" fill="#7f0508"/><circle cx="400" cy="250" r="120" fill="#d9b382"/></svg>`
+
+const results = []
+const problems = []
+const consoleErrors = []
+const pass = (name, detail = '') => { results.push({ name, detail }); console.log(`PASS: ${name}${detail ? ` — ${detail}` : ''}`) }
+const fail = (name, detail = '') => { problems.push(`${name}${detail ? `: ${detail}` : ''}`); console.error(`FAIL: ${name}${detail ? ` — ${detail}` : ''}`) }
+const check = (name, condition, detail = '') => condition ? pass(name, detail) : fail(name, detail)
+
+process.env.VITE_REVERB_APP_KEY = ''
+
+const server = await createServer({
+  root: ROOT,
+  logLevel: 'error',
+  server: { host: '127.0.0.1', port: 5199, strictPort: false },
+})
+await server.listen()
+const FRONTEND = (server.resolvedUrls?.local?.[0] ?? 'http://127.0.0.1:5199').replace(/\/$/, '')
+
+let authMode = 'signed-in'
+let menuImage = '/fixtures/dish.svg'
+let notificationPath = '/orders/1'
+let currentOrder = null
+
+const nowIso = () => new Date().toISOString()
+
+function orderFixture(overrides = {}) {
+  return {
+    id: 1,
+    branch_id: 1,
+    branch: { id: 1, name: 'Demo Kitchen', city: 'Lipjan', timezone: 'Europe/Belgrade', pickup_instructions: 'Collect at the counter.' },
+    pickup_mode: 'asap',
+    requested_pickup_at_utc: null,
+    estimated_ready_at_utc: null,
+    preparation_started_at_utc: null,
+    status: 'pending',
+    status_version: 1,
+    total_cents: 800,
+    server_time_utc: nowIso(),
+    created_at: nowIso(),
+    payment: { status: 'unpaid' },
+    items: [{
+      id: 11,
+      product_name_snapshot: 'Demo Dish',
+      quantity: 1,
+      unit_price_cents: 800,
+      line_total_cents: 800,
+      note: null,
+      options: [],
+    }],
+    status_history: [{ version: 1, from_status: null, to_status: 'pending', reason: null, changed_at_utc: nowIso() }],
+    ready_time_history: [],
+    ...overrides,
+  }
+}
+
+function menuFixture(imageUrl) {
+  return {
+    data: {
+      restaurant: { id: 1, name: 'Demo Kitchen', slug: 'demo-kitchen', description: 'A calm test kitchen.' },
+      branch: {
+        id: 1,
+        name: 'Lipjan Counter',
+        slug: 'lipjan-counter',
+        address_line_1: 'Rruga Demo 1',
+        address_line_2: null,
+        city: 'Lipjan',
+        postal_code: '14000',
+        contact_phone: null,
+        timezone: 'Europe/Belgrade',
+        opening_hours: [
+          { weekday: 1, opens_at: '09:00', closes_at: '18:00', closes_next_day: false },
+          { weekday: 2, opens_at: '09:00', closes_at: '18:00', closes_next_day: false },
+          { weekday: 3, opens_at: '09:00', closes_at: '18:00', closes_next_day: false },
+          { weekday: 4, opens_at: '09:00', closes_at: '18:00', closes_next_day: false },
+          { weekday: 5, opens_at: '09:00', closes_at: '18:00', closes_next_day: false },
+        ],
+      },
+      categories: [{
+        id: 10,
+        name: 'Pizza',
+        slug: 'pizza',
+        description: null,
+        products: [{
+          id: 101,
+          name: 'Demo Dish',
+          slug: 'demo-dish',
+          description: 'A real fixture dish.',
+          ingredients: null,
+          allergens: null,
+          price_cents: 800,
+          prep_minutes: 10,
+          image_url: imageUrl,
+          groups: [],
+        }],
+      }],
+    },
+  }
+}
+
+const profile = { id: 7, name: 'Test Customer', email: 'customer@example.invalid', is_platform_admin: false, memberships: [] }
+
+const corsHeaders = (route) => ({
+  'access-control-allow-origin': route.request().headers().origin || FRONTEND,
+  'access-control-allow-credentials': 'true',
+  'access-control-allow-headers': 'content-type, accept, x-xsrf-token, idempotency-key, x-requested-with',
+  'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+  'cache-control': 'no-store',
+})
+
+const fulfillJson = (route, body, status = 200) => route.fulfill({
+  status,
+  headers: { ...corsHeaders(route), 'content-type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
+async function installRoutes(context) {
+  await context.route('**/*', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const pathname = url.pathname
+
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({ status: 204, headers: corsHeaders(route), body: '' })
+    }
+
+    if (pathname === '/fixtures/dish.svg') {
+      return route.fulfill({ status: 200, headers: { ...corsHeaders(route), 'content-type': 'image/svg+xml' }, body: SVG_IMAGE })
+    }
+    if (pathname === '/fixtures/broken.svg') {
+      return route.fulfill({ status: 404, headers: { ...corsHeaders(route), 'content-type': 'text/plain' }, body: 'missing' })
+    }
+
+    if (pathname.startsWith('/api/')) {
+      if (pathname === '/api/auth/me') {
+        return authMode === 'signed-in' ? fulfillJson(route, { data: profile }) : fulfillJson(route, {}, 401)
+      }
+      if (pathname === '/api/notifications/unread-count') {
+        return fulfillJson(route, { data: { unread_count: 1 } })
+      }
+      if (pathname === '/api/notifications') {
+        return fulfillJson(route, {
+          data: [{
+            id: 'n1',
+            title: 'Order update',
+            message: 'Your order has an update.',
+            kind: 'order',
+            order_id: 1,
+            estimated_ready_at_utc: null,
+            tracking_path: notificationPath,
+            read_at: null,
+            created_at: nowIso(),
+          }],
+          meta: { unread_count: 1 },
+        })
+      }
+      if (/^\/api\/orders\/\d+\/pickup-code$/.test(pathname)) {
+        const status = currentOrder?.status ?? 'pending'
+        return fulfillJson(route, { data: { order_id: 1, status, available: false, used: false, code: null, message: 'No active pickup code.' } })
+      }
+      if (/^\/api\/orders\/\d+$/.test(pathname)) {
+        return currentOrder ? fulfillJson(route, { data: currentOrder }) : fulfillJson(route, {}, 404)
+      }
+      if (pathname === '/api/orders') {
+        return fulfillJson(route, { data: { data: currentOrder ? [currentOrder] : [] }, meta: { current_page: 1, last_page: 1, total: currentOrder ? 1 : 0 } })
+      }
+      if (/^\/api\/public\/branches\/\d+\/menu$/.test(pathname)) {
+        return fulfillJson(route, menuFixture(menuImage))
+      }
+      if (pathname === '/api/public/branches') {
+        return fulfillJson(route, { data: [], meta: { current_page: 1, last_page: 1, total: 0 } })
+      }
+      if (pathname === '/api/broadcasting/auth') {
+        return fulfillJson(route, { message: 'Unauthorized' }, 403)
+      }
+      return fulfillJson(route, { message: 'Not mocked.' }, 404)
+    }
+
+    return route.continue()
+  })
+}
+
+const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-gpu'] })
+const context = await browser.newContext()
+await installRoutes(context)
+const page = await context.newPage()
+
+page.on('console', (message) => {
+  if (message.type() === 'error') consoleErrors.push(message.text())
+})
+page.on('pageerror', (error) => consoleErrors.push(`PAGEERROR: ${error.message}`))
+
+async function gotoMenu() {
+  await page.goto(`${FRONTEND}/menu/1`, { waitUntil: 'networkidle' })
+  await page.waitForFunction(() => Boolean(document.querySelector('main section h1')), null, { timeout: 15000 })
+}
+
+async function waitForHeroSettled(expectImage) {
+  await page.waitForFunction((wantImage) => {
+    const section = document.querySelector('main section')
+    const image = section?.querySelector('img')
+    if (!wantImage) return !image
+    return Boolean(image && image.complete && image.naturalWidth > 0)
+  }, expectImage, { timeout: 15000 })
+}
+
+async function readHero() {
+  return page.evaluate(() => {
+    const section = document.querySelector('main section')
+    const heading = section?.querySelector('h1')
+    const image = section?.querySelector('img')
+    const wrapper = image?.parentElement
+    return {
+      sectionRect: section?.getBoundingClientRect().toJSON() ?? null,
+      headingRect: heading?.getBoundingClientRect().toJSON() ?? null,
+      imageCount: section?.querySelectorAll('img').length ?? 0,
+      imageNaturalWidth: image?.naturalWidth ?? 0,
+      imageSrc: image?.getAttribute('src') ?? null,
+      imageObjectFit: image ? getComputedStyle(image).objectFit : null,
+      wrapperPosition: wrapper ? getComputedStyle(wrapper).position : null,
+      wrapperZIndex: wrapper ? getComputedStyle(wrapper).zIndex : null,
+      sectionIsolation: section ? getComputedStyle(section).isolation : null,
+    }
+  })
+}
+
+function isBenignConsoleError(text) {
+  return /Failed to load resource|net::ERR|WebSocket|favicon|pusher/i.test(text)
+}
+
+async function runHeroRegression() {
+  console.log('\n=== C01/C02: menu hero with a real persisted image ===')
+  menuImage = '/fixtures/dish.svg'
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await gotoMenu()
+  await waitForHeroSettled(true)
+  const withImage = await readHero()
+
+  menuImage = null
+  await gotoMenu()
+  const withoutImage = await readHero()
+
+  check('real image rendered', withImage.imageCount === 1 && withImage.imageNaturalWidth > 0, `naturalWidth=${withImage.imageNaturalWidth}`)
+  check('hero media wrapper is absolutely positioned', withImage.wrapperPosition === 'absolute', `position=${withImage.wrapperPosition}`)
+  check('hero media sits behind content', Number(withImage.wrapperZIndex) < 0 && withImage.sectionIsolation === 'isolate', `z=${withImage.wrapperZIndex}, isolation=${withImage.sectionIsolation}`)
+  check('hero image keeps object-fit cover', withImage.imageObjectFit === 'cover', `object-fit=${withImage.imageObjectFit}`)
+
+  const heightDelta = Math.abs(withImage.sectionRect.height - withoutImage.sectionRect.height)
+  const headingDelta = Math.abs(withImage.headingRect.top - withoutImage.headingRect.top)
+  check('hero does not expand with an image', heightDelta <= 8, `with=${withImage.sectionRect.height.toFixed(1)}px without=${withoutImage.sectionRect.height.toFixed(1)}px delta=${heightDelta.toFixed(1)}px`)
+  check('heading is not pushed below the hero', headingDelta <= 8 && withImage.headingRect.top - withImage.sectionRect.top < 400, `delta=${headingDelta.toFixed(1)}px, offset=${(withImage.headingRect.top - withImage.sectionRect.top).toFixed(1)}px`)
+
+  results.hero = {
+    withImage: { height: withImage.sectionRect.height, headingTop: withImage.headingRect.top, naturalWidth: withImage.imageNaturalWidth },
+    withoutImage: { height: withoutImage.sectionRect.height, headingTop: withoutImage.headingRect.top },
+  }
+
+  console.log('\n=== C07: broken image fallback ===')
+  menuImage = '/fixtures/broken.svg'
+  await gotoMenu()
+  await page.waitForFunction(() => {
+    const section = document.querySelector('main section')
+    const row = document.querySelector('[id^="menu-product-"]')?.closest('li')
+    return Boolean(section && !section.querySelector('img') && row && row.querySelector('span[aria-hidden="true"] svg'))
+  }, null, { timeout: 15000 })
+  const broken = await readHero()
+  check('broken hero image leaves no oversized block', broken.sectionRect.height < 500, `height=${broken.sectionRect.height.toFixed(1)}px`)
+  const fallback = await page.evaluate(() => {
+    const row = document.querySelector('[id^="menu-product-"]')?.closest('li')
+    const mark = [...(row?.querySelectorAll('span[aria-hidden="true"]') ?? [])].find((element) => element.querySelector('svg') && element.textContent?.includes('Sofra'))
+    return { hasMark: Boolean(mark), hasImage: Boolean(row?.querySelector('img')) }
+  })
+  check('row falls back to the neutral plate mark', fallback.hasMark && !fallback.hasImage, JSON.stringify(fallback))
+}
+
+async function readOrderState() {
+  await page.waitForFunction(() => Boolean(document.querySelector('#status-heading')), null, { timeout: 15000 })
+  return page.evaluate(() => {
+    const statusSection = document.querySelector('section[aria-labelledby="status-heading"]')
+    const paymentSection = document.querySelector('section[aria-labelledby="preparation-heading"]')
+    const paymentLabel = [...(paymentSection?.querySelectorAll('dt') ?? [])].find((dt) => dt.textContent?.trim() === 'Payment')
+    return {
+      status: document.querySelector('#status-heading')?.textContent?.trim() ?? null,
+      statusText: statusSection?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      payment: paymentLabel?.nextElementSibling?.textContent?.trim() ?? null,
+    }
+  })
+}
+
+async function openOrder(fixture) {
+  currentOrder = fixture
+  await page.goto(`${FRONTEND}/orders/1`, { waitUntil: 'networkidle' })
+  return readOrderState()
+}
+
+async function runPaymentMatrix() {
+  console.log('\n=== C03: payment presentation matrix ===')
+  const now = nowIso()
+  const history = (statuses) => statuses.map((status, index) => ({
+    version: index + 1,
+    from_status: index === 0 ? null : statuses[index - 1],
+    to_status: status,
+    reason: null,
+    changed_at_utc: now,
+  }))
+
+  const cases = [
+    {
+      name: 'rejected/unpaid',
+      fixture: orderFixture({ status: 'rejected', payment: { status: 'unpaid' }, status_history: history(['pending', 'rejected']) }),
+      status: 'Rejected',
+      payment: 'No payment was collected.',
+      banner: 'No payment was collected.',
+    },
+    {
+      name: 'cancelled/unpaid',
+      fixture: orderFixture({ status: 'cancelled', payment: { status: 'unpaid' }, status_history: history(['pending', 'cancelled']) }),
+      status: 'Cancelled',
+      payment: 'No payment was collected.',
+      banner: 'No payment was collected.',
+    },
+    {
+      name: 'cancelled/paid',
+      fixture: orderFixture({ status: 'cancelled', payment: { status: 'paid' }, status_history: history(['pending', 'accepted', 'ready', 'cancelled']) }),
+      status: 'Cancelled',
+      payment: 'Payment was recorded before cancellation. Contact the branch about your payment.',
+      banner: 'Payment was recorded before cancellation. Contact the branch about your payment.',
+    },
+    {
+      name: 'pending/unpaid',
+      fixture: orderFixture({ status: 'pending', payment: { status: 'unpaid' } }),
+      status: 'Order placed',
+      payment: 'Pay at pickup.',
+      banner: null,
+    },
+    {
+      name: 'completed/paid',
+      fixture: orderFixture({ status: 'completed', payment: { status: 'paid' }, status_history: history(['pending', 'accepted', 'preparing', 'ready', 'completed']) }),
+      status: 'Collected',
+      payment: 'Paid.',
+      banner: null,
+    },
+  ]
+
+  for (const testCase of cases) {
+    const state = await openOrder(testCase.fixture)
+    check(`payment ${testCase.name}: status`, state.status === testCase.status, `expected ${testCase.status}, saw ${state.status}`)
+    check(`payment ${testCase.name}: detail row`, state.payment === testCase.payment, `saw ${state.payment}`)
+    if (testCase.banner) {
+      check(`payment ${testCase.name}: banner`, state.statusText.includes(testCase.banner), state.statusText.slice(0, 160))
+    }
+    const contradiction = state.statusText.includes('No payment was collected.') && (state.payment === 'Pay at pickup.' || state.payment === 'Paid.')
+    check(`payment ${testCase.name}: no contradiction`, !contradiction, `${state.statusText.slice(0, 120)} | ${state.payment}`)
+    results[`payment_${testCase.name}`] = state
+  }
+}
+
+async function runProgressAccessibility() {
+  console.log('\n=== C04: accessible order progress ===')
+  const fixture = orderFixture({
+    status: 'preparing',
+    payment: { status: 'unpaid' },
+    status_history: [
+      { version: 1, from_status: null, to_status: 'pending', reason: null, changed_at_utc: nowIso() },
+      { version: 2, from_status: 'pending', to_status: 'accepted', reason: null, changed_at_utc: nowIso() },
+      { version: 3, from_status: 'accepted', to_status: 'preparing', reason: null, changed_at_utc: nowIso() },
+    ],
+  })
+  await openOrder(fixture)
+  const stages = await page.$$eval('ol[aria-label="Order progress"] li', (nodes) => nodes.map((node) => ({
+    current: node.getAttribute('aria-current'),
+    text: node.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+  })))
+  results.progressStages = stages
+  const current = stages.filter((stage) => stage.current === 'step')
+  check('exactly one stage is aria-current=step', current.length === 1, JSON.stringify(stages))
+  check('current stage announces "Current step"', current[0]?.text.includes('Current step') === true, current[0]?.text ?? 'missing')
+  check('completed stages announce "Completed"', stages[0]?.text.includes('Completed') === true && stages[1]?.text.includes('Completed') === true, JSON.stringify(stages.slice(0, 2)))
+  check('upcoming stages announce "Upcoming"', stages[3]?.text.includes('Upcoming') === true && stages[4]?.text.includes('Upcoming') === true, JSON.stringify(stages.slice(3)))
+  check('visual "now" marker is hidden from assistive tech', !current[0]?.text.includes('· now'), current[0]?.text ?? 'missing')
+}
+
+async function runNotificationSecurity() {
+  console.log('\n=== C05: notification navigation security ===')
+  authMode = 'signed-in'
+  menuImage = '/fixtures/dish.svg'
+  notificationPath = '/\\evil.example'
+  await page.goto(`${FRONTEND}/menu`, { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: /Notifications/ }).first().click()
+  const anchor = page.locator('section[aria-label="Notifications"] a').first()
+  await anchor.waitFor({ state: 'visible', timeout: 10000 })
+  const href = await anchor.getAttribute('href')
+  const resolved = await anchor.evaluate((element) => element.href)
+  const origin = new URL(FRONTEND).origin
+  const resolvedUrl = new URL(resolved)
+  check('backslash notification is rejected', href === '/orders/1', `href=${href}`)
+  check('notification target stays same-origin', resolvedUrl.origin === origin, resolved)
+  check('notification target is not the attacker host', !resolved.includes('evil.example'), resolved)
+
+  notificationPath = '/orders/1?ref=notification'
+  await page.goto(`${FRONTEND}/menu`, { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: /Notifications/ }).first().click()
+  const validAnchor = page.locator('section[aria-label="Notifications"] a').first()
+  await validAnchor.waitFor({ state: 'visible', timeout: 10000 })
+  const validHref = await validAnchor.getAttribute('href')
+  check('valid internal notification path is preserved', validHref === '/orders/1?ref=notification', `href=${validHref}`)
+}
+
+async function runCustomerNavigation() {
+  console.log('\n=== C06: customer navigation ===')
+  menuImage = '/fixtures/dish.svg'
+  notificationPath = '/orders/1'
+
+  authMode = 'signed-out'
+  await page.goto(`${FRONTEND}/menu`, { waitUntil: 'networkidle' })
+  await page.waitForFunction(() => Boolean(document.querySelector('a[href="/login"]')), null, { timeout: 10000 })
+  const signedOut = await page.evaluate(() => ({
+    signIn: Boolean(document.querySelector('a[href="/login"]')),
+    register: Boolean(document.querySelector('a[href="/register"]')),
+    account: Boolean(document.querySelector('nav[aria-label="Main"] a[href="/account"]')),
+    signOut: [...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Sign out'),
+  }))
+  check('signed-out header shows sign-in and registration', signedOut.signIn && signedOut.register, JSON.stringify(signedOut))
+  check('signed-out header hides account and sign-out', !signedOut.account && !signedOut.signOut, JSON.stringify(signedOut))
+
+  authMode = 'signed-in'
+  await page.goto(`${FRONTEND}/menu`, { waitUntil: 'networkidle' })
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Sign out'), null, { timeout: 10000 })
+  const signedIn = await page.evaluate(() => ({
+    join: Boolean(document.querySelector('a[href="/register"]')),
+    account: Boolean(document.querySelector('nav[aria-label="Main"] a[href="/account"]')),
+    signOut: [...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Sign out'),
+    notifications: [...document.querySelectorAll('button')].some((button) => /Notifications/.test(button.textContent ?? '')),
+  }))
+  check('signed-in header shows account and sign-out', signedIn.account && signedIn.signOut, JSON.stringify(signedIn))
+  check('signed-in header hides registration prompts', !signedIn.join, JSON.stringify(signedIn))
+  check('signed-in header shows notifications', signedIn.notifications, JSON.stringify(signedIn))
+}
+
+async function runResponsiveAudit() {
+  console.log('\n=== C07: responsive customer audit ===')
+  const widths = []
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport)
+    menuImage = '/fixtures/dish.svg'
+    await gotoMenu()
+    await waitForHeroSettled(true)
+    const measurement = await readHero()
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    widths.push({
+      width: viewport.width,
+      overflow,
+      heroHeight: measurement.sectionRect.height,
+      headingOffset: measurement.headingRect.top - measurement.sectionRect.top,
+      position: measurement.wrapperPosition,
+    })
+    check(`${viewport.width}px: no horizontal overflow`, overflow <= 1, `overflow=${overflow}px`)
+    check(`${viewport.width}px: hero image stays absolute`, measurement.wrapperPosition === 'absolute', `position=${measurement.wrapperPosition}`)
+    check(`${viewport.width}px: hero content stays inside the hero`, measurement.headingRect.top - measurement.sectionRect.top < 400, `offset=${(measurement.headingRect.top - measurement.sectionRect.top).toFixed(1)}px`)
+  }
+  results.responsive = widths
+
+  console.log('\n=== C07: dialogs remain usable ===')
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    menuImage = '/fixtures/dish.svg'
+    await gotoMenu()
+    await waitForHeroSettled(true)
+    await page.locator('[id^="menu-product-"]').first().click()
+    const dialog = page.locator('dialog[open]')
+    await dialog.waitFor({ state: 'visible', timeout: 10000 })
+    const box = await dialog.boundingBox()
+    const addVisible = await dialog.getByRole('button', { name: /Add to cart/ }).isVisible()
+    check(`${width}px: dialog fits the viewport`, Boolean(box && box.width <= width + 1), box ? `width=${box.width}` : 'no box')
+    check(`${width}px: dialog add button usable`, addVisible)
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 10000 })
+  }
+
+  console.log('\n=== C07: terminal payment copy at mobile width ===')
+  await page.setViewportSize({ width: 320, height: 800 })
+  const mobileState = await openOrder(orderFixture({ status: 'rejected', payment: { status: 'unpaid' }, status_history: [
+    { version: 1, from_status: null, to_status: 'pending', reason: null, changed_at_utc: nowIso() },
+    { version: 2, from_status: 'pending', to_status: 'rejected', reason: 'Test', changed_at_utc: nowIso() },
+  ] }))
+  check('320px: rejected payment copy stays consistent', mobileState.payment === 'No payment was collected.' && mobileState.statusText.includes('No payment was collected.'), JSON.stringify(mobileState))
+}
+
+async function runHoursPresentation() {
+  console.log('\n=== C06: grouped opening-hours presentation ===')
+  await page.setViewportSize({ width: 1280, height: 900 })
+  menuImage = null
+  await gotoMenu()
+  const hours = await page.evaluate(() => {
+    const aside = document.querySelector('aside')
+    return aside?.textContent?.replace(/\s+/g, ' ').trim() ?? ''
+  })
+  check('grouped weekday hours render', hours.includes('Monday–Friday') && hours.includes('09:00–18:00'), hours.slice(0, 220))
+}
+
+try {
+  await runHeroRegression()
+  await runPaymentMatrix()
+  await runProgressAccessibility()
+  await runNotificationSecurity()
+  await runCustomerNavigation()
+  await runResponsiveAudit()
+  await runHoursPresentation()
+} catch (error) {
+  fail('harness error', error instanceof Error ? `${error.message}\n${error.stack ?? ''}` : String(error))
+} finally {
+  const remainingErrors = consoleErrors.filter((text) => !isBenignConsoleError(text))
+  check('no application-originated console errors', remainingErrors.length === 0, remainingErrors.slice(0, 3).join(' | '))
+  results.consoleErrors = consoleErrors
+  console.log('\n=== Result ===')
+  results.pass = problems.length === 0
+  results.problems = problems
+  console.log(JSON.stringify(results, null, 2))
+  await context.close().catch(() => {})
+  await browser.close().catch(() => {})
+  await server.close().catch(() => {})
+}
+
+process.exitCode = problems.length === 0 ? 0 : 1

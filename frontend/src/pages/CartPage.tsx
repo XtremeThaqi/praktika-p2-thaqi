@@ -70,7 +70,7 @@ function CartLineView({ line, quote, busy, onQuantity, onEdit, onRemove }: {
         </div>
         {choices.length > 0 && <p className="mt-2 text-sm leading-6 text-sofra-ivory/55">{choices.join(' · ')}</p>}
         {line.note && <p className="mt-1 text-sm leading-6 text-sofra-ivory/55">Note: {line.note}</p>}
-        <p className="mt-2 text-sm tabular-nums text-sofra-ivory/55">{valid ? `${euro(quote.unit_price_cents!)} each` : `${euro(line.snapshot.unitCents)} saved estimate`}</p>
+        <p className="mt-2 text-sm tabular-nums text-sofra-ivory/55">{valid ? `${euro(quote.unit_price_cents!)} each` : `${euro(line.snapshot.unitCents)} saved price estimate`}</p>
         {changed && <p className="mt-2 text-sm text-sofra-ivory" role="status">Price changed from {euro(line.snapshot.unitCents)} to {euro(quote.unit_price_cents!)} each. Review the updated subtotal below.</p>}
         {quote && !quote.valid && <p className="mt-2 text-sm text-sofra-error-on-dark" role="alert">{quote.reason}</p>}
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -313,8 +313,12 @@ export function CartPage() {
       </section>
       <aside aria-label="Cart summary"><div className="rounded-sofra border border-sofra-ivory/15 bg-white/[0.035] p-6 lg:sticky lg:top-8"><h2 className="font-display text-2xl text-sofra-ivory">Order summary</h2>
         <p className="mt-4 text-sm text-sofra-ivory/55">{cart.count} {cart.count === 1 ? 'item' : 'items'} · {branch.name}</p>
-        <div className="mt-6 flex items-baseline justify-between border-t border-sofra-ivory/15 pt-5"><span className="text-sofra-ivory/75">Subtotal</span><strong className="text-2xl tabular-nums text-sofra-ivory">{quote?.valid && quote.subtotal_cents !== null && !checking ? euro(quote.subtotal_cents) : '—'}</strong></div>
+        <div className="mt-6 flex items-baseline justify-between border-t border-sofra-ivory/15 pt-5"><span className="text-sofra-ivory/75">Subtotal</span><strong className="text-2xl tabular-nums text-sofra-ivory">{quote?.valid && quote.subtotal_cents !== null && !checking ? euro(quote.subtotal_cents) : checking ? 'Checking…' : '—'}</strong></div>
         <p className="mt-3 text-xs leading-5 text-sofra-ivory/55">Prices and availability are rechecked with the restaurant immediately before the order is placed.</p>
+        <dl className="mt-4 space-y-2 border-t border-sofra-ivory/10 pt-4 text-xs leading-5 text-sofra-ivory/55">
+          <div className="flex flex-wrap justify-between gap-2"><dt>Payment</dt><dd className="text-sofra-ivory/80">At pickup, at the branch</dd></div>
+          <div className="flex flex-wrap justify-between gap-2"><dt>Pickup</dt><dd className="text-right text-sofra-ivory/80">{pickupMode === 'asap' ? 'As soon as possible' : selectedSlot && timezone ? formatPickupSlot(selectedSlot.starts_at, selectedSlot.ends_at, timezone) : 'Choose a scheduled time'}</dd></div>
+        </dl>
         {quote && !quote.valid && <p className="mt-5 text-sm text-sofra-error-on-dark" role="alert">Some items need attention. Edit or remove the affected lines before placing the order.</p>}
         {changed.length > 0 && <div className="mt-5"><p className="text-sm text-sofra-ivory">Menu prices changed since these items were added.</p><button type="button" disabled={submitting} onClick={acknowledge} className="mt-3 w-full rounded-sofra bg-sofra-ivory px-4 py-3 font-semibold text-sofra-teal hover:bg-sofra-ivory-deep disabled:opacity-40">Acknowledge updated prices</button></div>}
 
@@ -328,9 +332,15 @@ export function CartPage() {
             </div>
           </div> : <fieldset className="mt-4" disabled={submitting}>
             <legend className="text-sm font-semibold text-sofra-ivory/85">Pickup time</legend>
-            <div className="mt-3 space-y-2 text-sm text-sofra-ivory/85">
-              <label className="flex items-center gap-3"><input type="radio" name="pickup-mode" value="asap" checked={pickupMode === 'asap'} onChange={() => setPickupMode('asap')} /> As soon as possible</label>
-              <label className="flex items-center gap-3"><input type="radio" name="pickup-mode" value="scheduled" checked={pickupMode === 'scheduled'} onChange={() => setPickupMode('scheduled')} /> Schedule a pickup time</label>
+            <div className="mt-3 grid gap-2 text-sm text-sofra-ivory/85">
+              <label className={`flex min-h-12 cursor-pointer items-start gap-3 rounded-sofra border px-3 py-3 transition-colors duration-200 ${pickupMode === 'asap' ? 'border-sofra-ivory/45 bg-white/[0.06]' : 'border-sofra-ivory/20 hover:border-sofra-ivory/35'}`}>
+                <input type="radio" name="pickup-mode" value="asap" checked={pickupMode === 'asap'} onChange={() => setPickupMode('asap')} className="mt-1" />
+                <span><span className="block font-semibold">As soon as possible</span><span className="mt-0.5 block text-xs leading-5 text-sofra-ivory/55">The branch confirms an estimated ready time after accepting.</span></span>
+              </label>
+              <label className={`flex min-h-12 cursor-pointer items-start gap-3 rounded-sofra border px-3 py-3 transition-colors duration-200 ${pickupMode === 'scheduled' ? 'border-sofra-ivory/45 bg-white/[0.06]' : 'border-sofra-ivory/20 hover:border-sofra-ivory/35'}`}>
+                <input type="radio" name="pickup-mode" value="scheduled" checked={pickupMode === 'scheduled'} onChange={() => setPickupMode('scheduled')} className="mt-1" />
+                <span><span className="block font-semibold">Schedule a pickup time</span><span className="mt-0.5 block text-xs leading-5 text-sofra-ivory/55">Choose an available slot for this branch.</span></span>
+              </label>
             </div>
 
             {pickupMode === 'scheduled' && <div className="mt-4 space-y-3">

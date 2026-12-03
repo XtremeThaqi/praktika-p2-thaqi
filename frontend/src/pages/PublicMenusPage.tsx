@@ -27,8 +27,9 @@ function MenuRow({ branch, index }: { branch: PublicBranchSummary; index: number
             <span className="tabular-nums md:hidden">{count} {count === 1 ? 'dish' : 'dishes'}</span>
           </span>
           {branch.restaurant.description && <span className="mt-2 line-clamp-1 block max-w-xl text-sm leading-6 text-sofra-ivory/45">{branch.restaurant.description}</span>}
+          <span className="mt-2 inline-flex items-center gap-1 text-[0.62rem] font-semibold uppercase tracking-[0.14em] text-sofra-ivory/45 md:hidden">View menu <span aria-hidden="true">→</span></span>
         </span>
-        <span className="truncate text-sm text-sofra-ivory/50">{branch.address_line_1}</span>
+        <span className="hidden truncate text-sm text-sofra-ivory/50 md:block">{branch.address_line_1}</span>
         <span className="hidden text-right text-sm tabular-nums text-sofra-ivory/65 md:block">
           {count}
           <span className="ml-1 text-xs text-sofra-ivory/35">{count === 1 ? 'dish' : 'dishes'}</span>
@@ -113,12 +114,12 @@ export function PublicMenusPage() {
       <section className="relative overflow-hidden border-b border-sofra-ivory/15">
         <div className="pointer-events-none absolute right-0 top-0 hidden h-full w-px bg-sofra-ivory/10 lg:block" aria-hidden="true" />
         <div className="sofra-container relative pb-14 pt-14 sm:pb-20 sm:pt-20">
-          <p className="sofra-rise sofra-eyebrow text-sofra-ivory/55">Sofra menus</p>
-          <h1 className="sofra-rise mt-6 max-w-3xl font-display text-5xl leading-[0.98] tracking-[-0.03em] text-sofra-ivory sm:text-7xl">
-            A good menu is<br /><span className="text-sofra-ivory/55">an invitation.</span>
+          <p className="sofra-rise sofra-eyebrow text-sofra-ivory/55">Order pickup</p>
+          <h1 className="sofra-rise mt-6 max-w-3xl font-display text-5xl leading-[0.98] tracking-[-0.03em] text-sofra-ivory sm:text-6xl">
+            Choose the kitchen.<br /><span className="text-sofra-ivory/55">Collect at the counter.</span>
           </h1>
           <p className="sofra-rise mt-7 max-w-xl text-base leading-7 text-sofra-ivory/60 sm:text-lg sm:leading-8">
-            Browse published menus from local restaurants. Discover the dishes, real prices and customization choices before you choose where to eat.
+            Browse published menus from local restaurants, compare real prices and build a pickup order. No account is needed to look around.
           </p>
           <div className="sofra-rise mt-9 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-sofra-ivory/55">
             <span className="inline-flex items-center gap-2"><span className="h-1.5 w-1.5 bg-sofra-ivory/60" aria-hidden="true" />No account needed</span>
@@ -132,9 +133,9 @@ export function PublicMenusPage() {
       <section className="sofra-container py-10 sm:py-14" aria-labelledby="published-menus">
         <div className="flex flex-col gap-6 border-b border-sofra-ivory/15 pb-8 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="sofra-eyebrow text-sofra-ivory/40">The index</p>
-            <h2 id="published-menus" className="mt-2 font-display text-3xl leading-tight text-sofra-ivory sm:text-4xl">Published menus</h2>
-            <p className="mt-2 text-sm text-sofra-ivory/55">Only branches with available dishes are shown.</p>
+            <p className="sofra-eyebrow text-sofra-ivory/40">Browse</p>
+            <h2 id="published-menus" className="mt-2 font-display text-3xl leading-tight text-sofra-ivory sm:text-4xl">Find a kitchen near you</h2>
+            <p className="mt-2 text-sm text-sofra-ivory/55">Only branches with dishes available to order are listed.</p>
           </div>
           <div className="w-full sm:max-w-sm" role="search">
             <label htmlFor="menu-search" className="sofra-eyebrow mb-2 block text-sofra-ivory/55">Search menus</label>

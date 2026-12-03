@@ -5,6 +5,7 @@ import { useCart } from '../../cart/context'
 import { NotificationCenter } from '../NotificationCenter'
 import { BrandMark } from './BrandMark'
 import { buttonStyles } from './buttonStyles'
+import { customerNavActions } from '../../lib/customer-navigation'
 
 type Props = {
   variant?: 'light' | 'dark'
@@ -19,6 +20,12 @@ export function SiteHeader({ variant = 'light', mainId }: Props) {
   const [signOutError, setSignOutError] = useState('')
   const navigate = useNavigate()
   const dark = variant === 'dark'
+  const nav = customerNavActions({
+    signedIn: Boolean(user),
+    isStaff: Boolean(user?.is_platform_admin || user?.memberships.length),
+    itemCount: count,
+  })
+  const authReady = !loading
 
   async function handleSignOut() {
     setSigningOut(true)
@@ -74,15 +81,15 @@ export function SiteHeader({ variant = 'light', mainId }: Props) {
           <div className="flex items-center gap-1.5 sm:gap-2">
             <Link to="/cart" className={cartClass} aria-label={`Cart, ${count} ${count === 1 ? 'item' : 'items'}`}>
               <span>Cart</span>
-              <span className={cartBadge} aria-hidden="true">{count}</span>
+              {nav.showCartCount && <span className={cartBadge} aria-hidden="true">{count}</span>}
             </Link>
 
             <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
               <NavLink to="/menu" className={navLinkClass}>Menus</NavLink>
               <Link to="/#how-it-works" className={navItem}>How it works</Link>
-              {!loading && (user ? (
+              {authReady && (nav.signedIn ? (
                 <>
-                  {(user.is_platform_admin || user.memberships.length > 0) && (
+                  {nav.showStaffBranches && (
                     <Link to="/account#branches" className={`${navItem} hidden lg:inline-flex`}>Branches</Link>
                   )}
                   <NavLink to="/account" className={navLinkClass}>Account</NavLink>
@@ -116,11 +123,11 @@ export function SiteHeader({ variant = 'light', mainId }: Props) {
             <nav aria-label="Mobile" className="sofra-container grid gap-1 py-4">
               <Link to="/menu" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>Menus</Link>
               <Link to="/#how-it-works" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>How it works</Link>
-              <Link to="/cart" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>Cart ({count})</Link>
-              {!loading && (user ? (
+              {authReady && (nav.signedIn ? (
                 <>
+                  <Link to="/account#orders" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>Orders</Link>
                   <Link to="/account" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>Account</Link>
-                  {(user.is_platform_admin || user.memberships.length > 0) && (
+                  {nav.showStaffBranches && (
                     <Link to="/account#branches" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>Branches</Link>
                   )}
                   <div className="border-t border-sofra-ivory/10 pt-2">

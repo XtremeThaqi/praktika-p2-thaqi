@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { ApiError, customerOrders, staffBranches, type CustomerOrderDetail, type StaffBranch } from '../lib/api'
-import { formatInZone, statusLabel } from '../lib/order-workflow'
+import { customerStatusLabel, formatCustomerDateTime, groupCustomerOrders, itemsSummary, pickupChoiceLabel } from '../lib/customer-display'
+import { orderStatusAccent } from '../lib/status-tone'
 import { euro } from '../lib/public-menu'
 
 export function AccountPage() {
@@ -20,6 +21,7 @@ export function AccountPage() {
   const [branchesAttempt, setBranchesAttempt] = useState(0)
   const [ordersAttempt, setOrdersAttempt] = useState(0)
   const staff = Boolean(user?.is_platform_admin || user?.memberships.length)
+  const orderGroups = groupCustomerOrders(orders)
 
 
   useEffect(() => {
@@ -87,20 +89,57 @@ export function AccountPage() {
         <div className="flex flex-wrap items-center gap-4"><button type="submit" disabled={savingProfile || name.trim() === user?.name} className="rounded-sofra bg-sofra-burgundy px-5 py-3 font-semibold text-sofra-ivory hover:bg-sofra-burgundy-deep disabled:cursor-not-allowed disabled:opacity-60">{savingProfile ? 'Saving…' : 'Save name'}</button>{profileSuccess && <p role="status" className="text-sm font-semibold text-sofra-teal">{profileSuccess}</p>}</div>
       </form>
     </section>
-    <section className="mt-10" aria-labelledby="orders-heading" aria-busy={ordersStatus === 'loading'}>
-      <h2 id="orders-heading" className="font-display text-2xl text-sofra-teal">Your orders</h2>
-      <p className="mt-2 text-sm text-sofra-muted">Open an order to follow its live status and confirmed pickup time.</p>
+    <section id="orders" className="mt-10 scroll-mt-24" aria-labelledby="orders-heading" aria-busy={ordersStatus === 'loading'}>
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-sofra-line pb-4">
+        <div>
+          <p className="sofra-eyebrow text-sofra-burgundy">Order history</p>
+          <h2 id="orders-heading" className="mt-2 font-display text-3xl text-sofra-teal">Your orders</h2>
+          <p className="mt-2 text-sm text-sofra-muted">Open an order to follow its live status and confirmed pickup time.</p>
+        </div>
+        {ordersStatus === 'ready' && orders.length > 0 && <span className="text-xs tabular-nums text-sofra-muted">{orders.length} {orders.length === 1 ? 'order' : 'orders'}</span>}
+      </div>
       {ordersStatus === 'loading' && <p role="status" className="mt-5 text-sofra-muted">Loading your orders…</p>}
       {ordersStatus === 'error' && <div role="alert" className="mt-5 rounded-sofra border border-sofra-error/25 bg-sofra-error/10 p-5 text-sofra-error"><p>{ordersError}</p><button type="button" onClick={retryOrders} className="mt-3 font-semibold underline underline-offset-4">Try again</button></div>}
-      {ordersStatus === 'ready' && orders.length === 0 && <p className="mt-5 rounded-sofra border border-dashed border-sofra-line bg-sofra-paper p-5 text-sofra-muted">No orders yet. Browse a menu when you’re ready to start.</p>}
-      {ordersStatus === 'ready' && orders.length > 0 && <ul className="mt-5 grid gap-4 sm:grid-cols-2">{orders.slice(0, 6).map((order) => <li key={order.id} className="rounded-sofra border border-sofra-line bg-sofra-paper p-5">
-        <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">Order #{order.id}</p><p className="mt-1 text-sm text-sofra-muted">{order.branch?.name ?? 'Sofra'} · {statusLabel(order.status)}</p></div><p className="text-sm tabular-nums text-sofra-ink/80">{euro(order.total_cents)}</p></div>
-        <dl className="mt-3 grid gap-1 text-sm">
-          <div className="flex flex-wrap justify-between gap-2"><dt className="text-sofra-muted">Requested pickup</dt><dd>{formatInZone(order.requested_pickup_at_utc, order.branch?.timezone)}</dd></div>
-          <div className="flex flex-wrap justify-between gap-2"><dt className="text-sofra-muted">Confirmed estimated ready</dt><dd>{formatInZone(order.estimated_ready_at_utc, order.branch?.timezone)}</dd></div>
-        </dl>
-        <Link className="mt-3 inline-block font-semibold text-sofra-burgundy underline" to={`/orders/${order.id}`}>Track order</Link>
-      </li>)}</ul>}
+      {ordersStatus === 'ready' && orders.length === 0 && <div className="mt-5 rounded-sofra border border-dashed border-sofra-line bg-sofra-paper p-6"><p className="text-sofra-muted">No orders yet. Browse a menu when you’re ready to start.</p><Link to="/menu" className="mt-3 inline-block font-semibold text-sofra-burgundy underline underline-offset-4">Browse menus</Link></div>}
+      {ordersStatus === 'ready' && orders.length > 0 && <div className="mt-6 space-y-8">
+        {orderGroups.map((group) => <section key={group.key} aria-labelledby={`orders-${group.key}`}>
+          <div className="flex items-baseline justify-between gap-3">
+            <h3 id={`orders-${group.key}`} className="sofra-eyebrow text-sofra-muted">{group.label}</h3>
+            <span className="text-xs tabular-nums text-sofra-muted">{group.orders.length}</span>
+          </div>
+          <ul className="mt-3 grid gap-4 sm:grid-cols-2">
+            {group.orders.map((order) => {
+              const summary = itemsSummary(order.items)
+              const badge = order.status === 'ready'
+                ? 'border-sofra-success/40 text-sofra-success'
+                : order.status === 'accepted' || order.status === 'preparing'
+                  ? 'border-sofra-teal/40 text-sofra-teal'
+                  : order.status === 'pending'
+                    ? 'border-sofra-warning/40 text-sofra-warning'
+                    : order.status === 'completed'
+                      ? 'border-sofra-line text-sofra-muted'
+                      : 'border-sofra-error/40 text-sofra-error'
+              const ready = formatCustomerDateTime(order.estimated_ready_at_utc, order.branch?.timezone)
+              return <li key={order.id} className={`border border-l-2 border-sofra-line bg-sofra-paper p-5 ${orderStatusAccent(order.status)}`}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-display text-xl leading-tight text-sofra-teal">Order #{order.id}</p>
+                    <p className="mt-1 text-sm text-sofra-muted">{order.branch?.name ?? 'Sofra pickup'}</p>
+                  </div>
+                  <span className={`shrink-0 border px-2 py-0.5 text-[0.6rem] font-semibold uppercase tracking-[0.12em] ${badge}`}>{customerStatusLabel(order.status)}</span>
+                </div>
+                {summary && <p className="mt-3 line-clamp-2 text-sm leading-6 text-sofra-ink/80">{summary}</p>}
+                <dl className="mt-3 space-y-1 text-sm">
+                  <div className="flex flex-wrap justify-between gap-2"><dt className="text-sofra-muted">Pickup</dt><dd className="text-right">{pickupChoiceLabel(order.pickup_mode, order.requested_pickup_at_utc, order.branch?.timezone)}</dd></div>
+                  {ready && <div className="flex flex-wrap justify-between gap-2"><dt className="text-sofra-muted">Estimated ready</dt><dd className="text-right">{ready}</dd></div>}
+                  <div className="flex flex-wrap justify-between gap-2 border-t border-sofra-line pt-2"><dt className="text-sofra-muted">Total</dt><dd className="tabular-nums">{euro(order.total_cents)}</dd></div>
+                </dl>
+                <Link className="mt-4 inline-block font-semibold text-sofra-burgundy underline underline-offset-4" to={`/orders/${order.id}`}>{group.key === 'active' ? 'Track order' : 'View order'}</Link>
+              </li>
+            })}
+          </ul>
+        </section>)}
+      </div>}
     </section>
     <div className="mt-7 flex flex-wrap gap-3">
       {user?.is_platform_admin && <Link className="inline-block rounded-sofra bg-sofra-burgundy px-5 py-3 font-semibold text-sofra-ivory hover:bg-sofra-burgundy-deep" to="/admin/restaurants">Manage restaurants</Link>}

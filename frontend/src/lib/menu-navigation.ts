@@ -46,3 +46,18 @@ export function categoryIdFromHash(hash: string, categories: PublicCategory[]): 
 export function centeredScrollLeft(chipOffset: number, chipWidth: number, containerWidth: number): number {
   return Math.max(0, chipOffset - (containerWidth - chipWidth) / 2)
 }
+
+/** Extract the product id from a `#menu-product-<id>` deep link, if present. */
+export function productIdFromHash(hash: string): number | null {
+  if (!hash) return null
+  let target: string
+  try {
+    target = decodeURIComponent(hash.slice(1))
+  } catch {
+    return null
+  }
+  const match = /^menu-product-(\d+)$/.exec(target)
+  if (!match) return null
+  const id = Number(match[1])
+  return Number.isSafeInteger(id) && id > 0 ? id : null
+}

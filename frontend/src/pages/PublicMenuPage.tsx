@@ -338,7 +338,7 @@ function MenuContent({ branchId }: { branchId: number }) {
     <main id="public-main" tabIndex={-1} className="flex-1 outline-none">
       {cartNotice && <div className="sofra-container flex items-center justify-between gap-3 py-3 text-sm text-sofra-ivory" role="status" aria-live="polite"><span>{cartNotice}</span><Link to="/cart" className="shrink-0 font-semibold underline underline-offset-4">Review cart</Link></div>}
       <section className="relative isolate overflow-hidden border-b border-sofra-ivory/15">
-        {heroImage && <ProductMedia imageUrl={heroImage} name={menu.restaurant.name} decorative eager fallback={false} className="absolute inset-0 -z-20 h-full w-full object-cover opacity-20" />}
+        {heroImage && <ProductMedia imageUrl={heroImage} name={menu.restaurant.name} decorative eager fallback={false} fill className="-z-20 h-full w-full opacity-20" />}
         <div className="absolute inset-0 -z-10 bg-sofra-teal-deep/85" />
         <div className="sofra-container pb-12 pt-8 sm:pb-16 sm:pt-12">
           <nav aria-label="Breadcrumb" className="sofra-rise flex items-center gap-2 text-xs text-sofra-ivory/50">
