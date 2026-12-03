@@ -139,7 +139,7 @@ export function ProductDetailDialog({ product, categoryName, restaurantName, bra
         <label className="mt-7 block border-t border-sofra-ivory/15 pt-6 text-sm font-semibold text-sofra-ivory/85">Note for the kitchen <span className="font-normal text-sofra-ivory/45">(optional, up to 500 characters)</span>
           <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} rows={2} className="mt-2 block w-full rounded-sofra border border-sofra-ivory/20 bg-white/[0.04] px-3 py-3 text-sofra-ivory outline-none focus:border-sofra-ivory" />
         </label>
-        <p className="mt-2 text-xs leading-5 text-sofra-ivory/45">Notes are requests; the branch confirms them when ordering becomes available.</p>
+        <p className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs leading-5 text-sofra-ivory/45"><span>Notes are requests; the branch confirms them when ordering becomes available.</span><span className="tabular-nums">{note.length}/500</span></p>
       </div>
     </div>
     <div className="shrink-0 border-t border-sofra-ivory/15 bg-sofra-teal-deep px-5 py-4 sm:px-8">
@@ -159,6 +159,7 @@ export function ProductDetailDialog({ product, categoryName, restaurantName, bra
           <div className="sm:text-right">
             {extras !== 0 && <p className="text-xs tabular-nums text-sofra-ivory/50">Base {euro(product.price_cents)} + options {euro(extras)}</p>}
             <button ref={addRef} type="button" aria-disabled={Boolean(selectionError)} onClick={save} className="mt-2 min-h-12 w-full rounded-sofra bg-sofra-ivory px-6 py-3 text-sm font-semibold tabular-nums text-sofra-teal transition-colors duration-200 hover:bg-sofra-ivory-deep aria-disabled:cursor-not-allowed aria-disabled:opacity-70 sm:w-auto">{initialLine ? 'Update cart' : 'Add to cart'} · {euro(Math.max(0, unit * quantity))}</button>
+            <p className="mt-2 text-xs text-sofra-ivory/45">You pay at pickup. No card details are taken now.</p>
           </div>
         </div>}
     </div>

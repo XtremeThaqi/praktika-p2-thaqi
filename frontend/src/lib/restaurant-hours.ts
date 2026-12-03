@@ -1,0 +1,149 @@
+import type { PublicOpeningHour } from './public-menu'
+
+type OpeningHour = Pick<PublicOpeningHour, 'weekday' | 'opens_at' | 'closes_at' | 'closes_next_day'>
+
+const weekdayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+
+export type HoursGroup = {
+  weekdays: number[]
+  label: string
+  ranges: string
+}
+
+export type OpeningState = {
+  state: 'open' | 'closed' | 'unknown'
+  label: string
+  closesAt: string | null
+}
+
+export function weekdayLabel(weekday: number): string {
+  return weekdayNames[weekday - 1] ?? `Day ${weekday}`
+}
+
+export function hourRangeLabel(hour: OpeningHour): string {
+  return `${hour.opens_at}–${hour.closes_at}${hour.closes_next_day ? ' next day' : ''}`
+}
+
+function sortedHours(hours: OpeningHour[]): OpeningHour[] {
+  return [...hours].sort((left, right) => left.opens_at.localeCompare(right.opens_at))
+}
+
+function hoursSignature(hours: OpeningHour[]): string {
+  return sortedHours(hours).map(hourRangeLabel).join('|')
+}
+
+function dayRunLabel(days: number[]): string {
+  if (days.length === 7) return 'Every day'
+  if (days.length === 1) return weekdayLabel(days[0])
+  if (days.length === 2) return `${weekdayLabel(days[0])} and ${weekdayLabel(days[1])}`
+  return `${weekdayLabel(days[0])}–${weekdayLabel(days[days.length - 1])}`
+}
+
+/**
+ * Collapse adjacent days that share exactly the same opening records.
+ * Only identical records are grouped; differing shifts stay separate.
+ */
+export function groupOpeningHours(hours: OpeningHour[]): HoursGroup[] {
+  const byDay = new Map<number, OpeningHour[]>()
+  for (const hour of hours) {
+    const list = byDay.get(hour.weekday) ?? []
+    list.push(hour)
+    byDay.set(hour.weekday, list)
+  }
+
+  const days: Array<{ weekday: number; signature: string; ranges: string } | null> = []
+  for (let weekday = 1; weekday <= 7; weekday += 1) {
+    const entries = byDay.get(weekday)
+    days.push(entries?.length
+      ? { weekday, signature: hoursSignature(entries), ranges: sortedHours(entries).map(hourRangeLabel).join(', ') }
+      : null)
+  }
+
+  const groups: HoursGroup[] = []
+  let index = 0
+  while (index < days.length) {
+    const current = days[index]
+    if (!current) { index += 1; continue }
+    const weekdays = [current.weekday]
+    let end = index + 1
+    while (end < days.length && days[end] && days[end]!.signature === current.signature) {
+      weekdays.push(days[end]!.weekday)
+      end += 1
+    }
+    groups.push({ weekdays, label: dayRunLabel(weekdays), ranges: current.ranges })
+    index = end
+  }
+  return groups
+}
+
+function zonedParts(now: Date, timeZone: string): { weekday: number; minutes: number } | null {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      weekday: 'long',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(now)
+    const find = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
+    const weekday = weekdayNames.indexOf(find('weekday')) + 1
+    const hour = Number(find('hour'))
+    const minute = Number(find('minute'))
+    if (weekday < 1 || !Number.isInteger(hour) || !Number.isInteger(minute)) return null
+    return { weekday, minutes: hour * 60 + minute }
+  } catch {
+    return null
+  }
+}
+
+function toMinutes(value: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value)
+  if (!match) return null
+  const hour = Number(match[1])
+  const minute = Number(match[2])
+  if (hour > 23 || minute > 59) return null
+  return hour * 60 + minute
+}
+
+/**
+ * Work out whether a branch is open from its saved records and timezone.
+ * The result stays "unknown" rather than guessing when records are absent or
+ * the timezone cannot be interpreted.
+ */
+export function openingState(hours: OpeningHour[], timeZone: string, now: Date = new Date()): OpeningState {
+  if (hours.length === 0 || !timeZone) return { state: 'unknown', label: 'Hours not listed', closesAt: null }
+  const local = zonedParts(now, timeZone)
+  if (!local) return { state: 'unknown', label: 'Hours not listed', closesAt: null }
+
+  // Malformed records cannot prove the branch is closed, so only interpret a
+  // schedule once at least one record has a real weekday and time range.
+  const parsed = hours
+    .filter((hour) => Number.isInteger(hour.weekday) && hour.weekday >= 1 && hour.weekday <= 7)
+    .map((hour) => ({ hour, opens: toMinutes(hour.opens_at), closes: toMinutes(hour.closes_at) }))
+    .filter((entry): entry is { hour: OpeningHour; opens: number; closes: number } => entry.opens !== null && entry.closes !== null)
+  if (parsed.length === 0) return { state: 'unknown', label: 'Hours not listed', closesAt: null }
+
+  const todaysHours = parsed
+    .filter((entry) => entry.hour.weekday === local.weekday)
+    .sort((left, right) => left.opens - right.opens)
+  for (const { hour, opens, closes } of todaysHours) {
+    const close = hour.closes_next_day ? closes + 24 * 60 : closes
+    if (local.minutes >= opens && local.minutes < close) {
+      return { state: 'open', label: `Open now · until ${hour.closes_at}`, closesAt: hour.closes_at }
+    }
+  }
+
+  // Yesterday's overnight shift can still cover the early hours of today.
+  const previousWeekday = local.weekday === 1 ? 7 : local.weekday - 1
+  const overnight = parsed
+    .filter((entry) => entry.hour.weekday === previousWeekday && entry.hour.closes_next_day)
+    .sort((left, right) => left.opens - right.opens)
+  for (const { hour, opens, closes } of overnight) {
+    const laterMinutes = local.minutes + 24 * 60
+    if (laterMinutes >= opens && laterMinutes < closes + 24 * 60) {
+      return { state: 'open', label: `Open now · until ${hour.closes_at}`, closesAt: hour.closes_at }
+    }
+  }
+
+  return { state: 'closed', label: 'Closed now', closesAt: null }
+}

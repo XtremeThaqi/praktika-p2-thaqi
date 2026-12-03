@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { customerNotifications, markNotificationRead, notificationUnreadCount, type CustomerNotification } from '../lib/api'
+import { formatNotificationTime, notificationHref } from '../lib/customer-display'
 
 export function NotificationCenter({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
   const [open, setOpen] = useState(false)
@@ -86,7 +87,7 @@ export function NotificationCenter({ tone = 'light' }: { tone?: 'light' | 'dark'
       {state === 'ready' && items.length > 0 && <ul className="mt-2 max-h-[min(24rem,60vh)] space-y-1 overflow-y-auto">
         {items.map((item) => <li key={item.id}>
           <Link
-            to={item.tracking_path ?? '/account'}
+            to={notificationHref(item)}
             onClick={() => { setOpen(false); void read(item) }}
             className={`block rounded-sofra p-3 text-left transition-colors duration-200 ${item.read_at ? 'hover:bg-sofra-ivory' : 'bg-sofra-sand/45 hover:bg-sofra-sand/70'}`}
           >
@@ -95,7 +96,7 @@ export function NotificationCenter({ tone = 'light' }: { tone?: 'light' | 'dark'
               {!item.read_at && <span className="mt-0.5 shrink-0 rounded-sofra bg-sofra-burgundy px-2 py-0.5 text-[0.6rem] font-semibold uppercase tracking-[0.12em] text-sofra-ivory">Unread</span>}
             </div>
             <p className="mt-1 text-sm leading-5 text-sofra-muted">{item.message}</p>
-            <time className="mt-2 block text-xs text-sofra-muted">{new Date(item.created_at).toLocaleString()}</time>
+            <time className="mt-2 block text-xs text-sofra-muted">{formatNotificationTime(item.created_at)}</time>
           </Link>
         </li>)}
       </ul>}

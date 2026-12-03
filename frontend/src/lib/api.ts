@@ -121,6 +121,7 @@ export type CustomerOrderDetail = {
   total_cents: number
   server_time_utc: string
   created_at: string
+  payment: { status: string } | null
   items: CustomerOrderItem[]
   status_history: CustomerOrderStatusHistory[]
   ready_time_history: CustomerOrderReadyTimeHistory[]

@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../auth/context'
 import { BrandMark } from './BrandMark'
 
 export function SiteFooter() {
+  const { user } = useAuth()
   return (
     <footer className="sofra-on-dark mt-auto border-t border-sofra-ivory/15 bg-sofra-teal-deep text-sofra-ivory">
       <div className="sofra-container grid gap-10 py-12 sm:py-16 lg:grid-cols-[1.4fr_1fr_1fr] lg:gap-16">
@@ -27,9 +29,14 @@ export function SiteFooter() {
         <div>
           <h2 className="sofra-eyebrow text-sofra-ivory/45">Account</h2>
           <ul className="mt-5 space-y-3 text-sm">
-            <li><Link to="/login" className="text-sofra-ivory/80 transition-colors duration-200 hover:text-sofra-ivory">Sign in</Link></li>
-            <li><Link to="/register" className="text-sofra-ivory/80 transition-colors duration-200 hover:text-sofra-ivory">Create an account</Link></li>
-            <li><Link to="/account" className="text-sofra-ivory/80 transition-colors duration-200 hover:text-sofra-ivory">Orders and account</Link></li>
+            {user ? <>
+              <li><Link to="/account#orders" className="text-sofra-ivory/80 transition-colors duration-200 hover:text-sofra-ivory">Your orders</Link></li>
+              <li><Link to="/account" className="text-sofra-ivory/80 transition-colors duration-200 hover:text-sofra-ivory">Account details</Link></li>
+            </> : <>
+              <li><Link to="/login" className="text-sofra-ivory/80 transition-colors duration-200 hover:text-sofra-ivory">Sign in</Link></li>
+              <li><Link to="/register" className="text-sofra-ivory/80 transition-colors duration-200 hover:text-sofra-ivory">Create an account</Link></li>
+              <li><Link to="/account" className="text-sofra-ivory/80 transition-colors duration-200 hover:text-sofra-ivory">Orders and account</Link></li>
+            </>}
           </ul>
           <p className="mt-8 text-xs leading-6 text-sofra-ivory/45">
             Lipjan · Built for Shkolla Digjitale Lipjan
