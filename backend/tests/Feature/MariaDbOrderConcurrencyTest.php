@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\{Branch, MenuCategory, Order, OrderItem, Payment, PickupSlot, Product, Restaurant, User};
+use App\Models\{Branch, IdempotencyKey, MenuCategory, OpeningHour, Order, OrderItem, Payment, PickupSlot, PickupToken, Product, Restaurant, User};
 use App\Support\PickupTokenService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -225,6 +225,87 @@ class MariaDbOrderConcurrencyTest extends TestCase
         }
     }
 
+    public function test_two_simultaneous_requests_with_the_same_idempotency_key_create_one_order(): void
+    {
+        if (config('database.default') !== 'mysql' || ! extension_loaded('pdo_mysql') || ! function_exists('proc_open')) {
+            $this->markTestSkipped('Requires the isolated MariaDB phpunit configuration, pdo_mysql, and proc_open.');
+        }
+
+        $restaurant = Restaurant::factory()->create(['status' => Restaurant::STATUS_APPROVED, 'approved_at' => now()]);
+        $branch = Branch::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'status' => Branch::STATUS_ACTIVE,
+            'timezone' => 'UTC',
+            'pickup_enabled' => true,
+            'slot_interval_minutes' => 30,
+            'advance_booking_days' => 2,
+            'max_pickup_orders_per_slot' => 8,
+        ]);
+        foreach (range(1, 7) as $weekday) {
+            OpeningHour::create(['branch_id' => $branch->id, 'weekday' => $weekday, 'opens_at' => '00:00', 'closes_at' => '23:59']);
+        }
+        $category = MenuCategory::factory()->create(['branch_id' => $branch->id]);
+        $product = Product::factory()->create([
+            'branch_id' => $branch->id,
+            'menu_category_id' => $category->id,
+            'price_cents' => 800,
+            'is_available' => true,
+        ]);
+        $customer = User::factory()->create();
+        $key = 'concurrent-idempotency-'.bin2hex(random_bytes(6));
+
+        $directory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'sofra-order-idempotency-'.bin2hex(random_bytes(6));
+        mkdir($directory, 0700, false);
+        $first = null;
+        $second = null;
+
+        try {
+            $workerPath = realpath(__DIR__.'/../Support/MariaDbOrderPlacementWorker.php');
+            $first = $this->startOrderPlacementWorker($workerPath, $customer->id, $branch->id, $product->id, $key, $directory, 'first');
+            $second = $this->startOrderPlacementWorker($workerPath, $customer->id, $branch->id, $product->id, $key, $directory, 'second');
+
+            $deadline = microtime(true) + 10;
+            while ((! file_exists($directory.DIRECTORY_SEPARATOR.'first-ready') || ! file_exists($directory.DIRECTORY_SEPARATOR.'second-ready')) && microtime(true) < $deadline) {
+                usleep(20_000);
+            }
+            $this->assertFileExists($directory.DIRECTORY_SEPARATOR.'first-ready');
+            $this->assertFileExists($directory.DIRECTORY_SEPARATOR.'second-ready');
+            file_put_contents($directory.DIRECTORY_SEPARATOR.'go', 'go');
+
+            $firstExit = $this->finishHandoverWorker($first);
+            $first = null;
+            $secondExit = $this->finishHandoverWorker($second);
+            $second = null;
+
+            $results = [
+                json_decode((string) file_get_contents($directory.DIRECTORY_SEPARATOR.'first-result'), true),
+                json_decode((string) file_get_contents($directory.DIRECTORY_SEPARATOR.'second-result'), true),
+            ];
+            $statuses = array_column($results, 'status');
+            sort($statuses);
+
+            $this->assertSame(0, $firstExit, 'The first worker crashed: '.json_encode($results[0]));
+            $this->assertSame(0, $secondExit, 'The second worker crashed: '.json_encode($results[1]));
+            $this->assertSame([200, 201], $statuses, 'A simultaneous retry must return the original order instead of failing: '.json_encode($results));
+
+            $this->assertSame(1, Order::count());
+            $this->assertSame(1, IdempotencyKey::where('user_id', $customer->id)->where('key', $key)->count());
+            $this->assertSame(1, PickupToken::count());
+            $this->assertSame($results[0]['order_id'], $results[1]['order_id']);
+        } finally {
+            if ($first !== null) {
+                $this->finishHandoverWorker($first);
+            }
+            if ($second !== null) {
+                $this->finishHandoverWorker($second);
+            }
+            foreach (glob($directory.DIRECTORY_SEPARATOR.'*') ?: [] as $file) {
+                @unlink($file);
+            }
+            @rmdir($directory);
+        }
+    }
+
     /** @return array{process: resource, pipes: array<int, resource>} */
     private function startWorker(string $workerPath, int $slotId, string $directory, string $marker, int $holdSeconds): array
     {
@@ -247,6 +328,15 @@ class MariaDbOrderConcurrencyTest extends TestCase
     private function startHandoverWorker(string $workerPath, int $orderId, int $actorId, string $code, string $directory, string $marker, int $holdSeconds): array
     {
         $command = implode(' ', array_map('escapeshellarg', [PHP_BINARY, $workerPath, (string) $orderId, (string) $actorId, $code, $directory, $marker, (string) $holdSeconds]));
+        $pipes = []; $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $this->assertIsResource($process);
+        return ['process' => $process, 'pipes' => $pipes];
+    }
+
+    /** @return array{process: resource, pipes: array<int, resource>} */
+    private function startOrderPlacementWorker(string $workerPath, int $userId, int $branchId, int $productId, string $key, string $directory, string $marker): array
+    {
+        $command = implode(' ', array_map('escapeshellarg', [PHP_BINARY, $workerPath, (string) $userId, (string) $branchId, (string) $productId, $key, $directory, $marker]));
         $pipes = []; $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         $this->assertIsResource($process);
         return ['process' => $process, 'pipes' => $pipes];
