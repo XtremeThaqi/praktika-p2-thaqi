@@ -335,7 +335,7 @@ function MenuContent({ branchId }: { branchId: number }) {
           <aside className="hidden lg:block">
             <div className="no-scrollbar sticky top-[5.5rem] max-h-[calc(100dvh-7rem)] space-y-6 overflow-y-auto pb-6 pr-1">
               <CategoryNav categories={menu.categories} activeCategory={activeCategory} onSelect={scrollToCategory} />
-              <BranchPickupCard menu={menu} idPrefix="aside" />
+              <BranchPickupCard branch={menu.branch} idPrefix="aside" />
             </div>
           </aside>
 
@@ -373,7 +373,7 @@ function MenuContent({ branchId }: { branchId: number }) {
               </p>
             </>}
             <div className="mt-8 lg:hidden">
-              <BranchPickupCard menu={menu} idPrefix="footer" />
+              <BranchPickupCard branch={menu.branch} idPrefix="footer" />
             </div>
           </div>
         </div>

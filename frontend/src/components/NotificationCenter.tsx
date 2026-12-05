@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { customerNotifications, markNotificationRead, notificationUnreadCount, type CustomerNotification } from '../lib/api'
+import { onAnyOrderEvent } from '../lib/realtime'
+
+const NOTIFICATION_POLL_MS = 60_000
 import { formatNotificationTime, notificationHref } from '../lib/customer-display'
 import { buttonStyles } from './ui/buttonStyles'
 
@@ -24,7 +27,32 @@ export function NotificationCenter() {
   const panelId = useId()
 
   useEffect(() => {
-    notificationUnreadCount().then(setUnreadCount).catch(() => undefined)
+    let active = true
+    const check = () => {
+      notificationUnreadCount().then((count) => { if (active) setUnreadCount(count) }).catch(() => undefined)
+      // An open panel shows the new items too.
+      setState((current) => (current === 'ready' ? 'idle' : current))
+    }
+    check()
+    // Notifications are saved, not pushed: re-check when an order this page
+    // follows changes, when the tab comes back, and gently in the background.
+    // The event and the saved notification come from the same request; a
+    // short pause lets the notification land before the count is read.
+    let pending: number | undefined
+    const stopEvents = onAnyOrderEvent(() => {
+      window.clearTimeout(pending)
+      pending = window.setTimeout(check, 1_000)
+    })
+    const onVisible = () => { if (document.visibilityState === 'visible') check() }
+    document.addEventListener('visibilitychange', onVisible)
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') check() }, NOTIFICATION_POLL_MS)
+    return () => {
+      active = false
+      stopEvents()
+      window.clearTimeout(pending)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.clearInterval(timer)
+    }
   }, [])
 
   useEffect(() => {

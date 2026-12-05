@@ -162,9 +162,10 @@ test('order progress maps real statuses to customer stages', () => {
 })
 
 test('customer-facing status labels and item summaries are readable', () => {
-  assert.equal(customerStatusLabel('pending'), 'Order placed')
+  assert.equal(customerStatusLabel('pending'), 'Placed')
   assert.equal(customerStatusLabel('completed'), 'Collected')
-  assert.equal(customerStatusLabel('preparing'), 'Being prepared')
+  assert.equal(customerStatusLabel('preparing'), 'Preparing')
+  assert.equal(customerStatusLabel('ready'), 'Ready')
   assert.equal(itemsSummary([]), null)
   assert.equal(itemsSummary([{ quantity: 2, product_name_snapshot: 'Margherita' }]), '2× Margherita')
   assert.equal(itemsSummary([
