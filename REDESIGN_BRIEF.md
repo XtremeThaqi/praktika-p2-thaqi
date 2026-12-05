@@ -19,6 +19,16 @@ Customer-facing areas: home, public menus directory, individual restaurant menu,
 
 ---
 
+## 1b. Design ambition
+
+You have full freedom over layout, structure and position on customer pages. Move, merge, remove or reorder anything if it makes the experience better. Only business logic and data rules are fixed.
+
+"It works and looks tidy" is not the goal. The goal is a product that feels designed: a clear focal point on every screen, confident hierarchy, purposeful space, and care in the details (micro-copy, empty states, transitions, how prices are set).
+
+For each page: decide what the customer is trying to do and make that the most obvious thing; remove what doesn't help; design mobile first. After building, review your own screenshots and do at least one improvement pass: Where does the eye go first? Could this page belong to any other app? Is anything repeated, crowded or floating? Does it work with a thumb at 390px? Report your design reasoning briefly.
+
+---
+
 ## 2. Working agreement
 
 1. Work on **one phase at a time**. Do only what the phase prompt asks. Do not start the next phase.
