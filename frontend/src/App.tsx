@@ -37,9 +37,9 @@ function Page({ dark = false, children }: { dark?: boolean; children: ReactNode 
 const router = createBrowserRouter(createRoutesFromElements(
   <Route errorElement={<RouteError />}>
     <Route element={<PublicMenuLayout />}>
-      <Route path="/menu" element={<Page dark><PublicMenusPage /></Page>} />
-      <Route path="/menu/:branchId" element={<Page dark><PublicMenuPage /></Page>} />
-      <Route path="/cart" element={<Page dark><CartPage /></Page>} />
+      <Route path="/menu" element={<Page><PublicMenusPage /></Page>} />
+      <Route path="/menu/:branchId" element={<Page><PublicMenuPage /></Page>} />
+      <Route path="/cart" element={<Page><CartPage /></Page>} />
     </Route>
     <Route element={<SiteLayout />}>
       <Route path="/" element={<HomePage />} />

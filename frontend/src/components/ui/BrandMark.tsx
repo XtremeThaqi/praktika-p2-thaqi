@@ -17,7 +17,7 @@ export function BrandMark({ surface = 'light', linkToHome = true, className = ''
     <>
       <span
         aria-hidden="true"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sofra bg-sofra-burgundy font-display text-lg leading-none text-sofra-ivory"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sofra bg-sofra-paprika font-display text-lg leading-none text-sofra-on-paprika"
       >
         S
       </span>
@@ -25,7 +25,7 @@ export function BrandMark({ surface = 'light', linkToHome = true, className = ''
         <span className={`font-display text-xl leading-none tracking-[0.18em] ${dark ? 'text-sofra-ivory' : 'text-sofra-teal'}`}>
           SOFRA
         </span>
-        <span className={`mt-1 hidden text-[0.55rem] font-semibold uppercase leading-none tracking-[0.28em] sm:block ${dark ? 'text-sofra-ivory/55' : 'text-sofra-muted'}`}>
+        <span className={`mt-1 hidden text-[0.55rem] font-semibold uppercase leading-none tracking-[0.28em] sm:block ${dark ? 'text-sofra-on-teal-muted' : 'text-sofra-muted'}`}>
           Restaurant pickup
         </span>
       </span>

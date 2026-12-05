@@ -1,3 +1,5 @@
+@import "@fontsource-variable/fraunces/index.css";
+@import "@fontsource-variable/dm-sans/index.css";
 @import "tailwindcss";
 
 @theme {
@@ -9,15 +11,26 @@
   --color-sofra-ivory-deep: #ded6cb;
   --color-sofra-paper: #f7f3ed;
   --color-sofra-sand: #e3dad0;
-  --color-sofra-burgundy: #7f0508;
-  --color-sofra-burgundy-deep: #5e0306;
+  --color-sofra-paprika: #c8402a;
+  --color-sofra-paprika-deep: #a83321;
+  --color-sofra-paprika-text: #ad3220;
+  --color-sofra-saffron: #e9a93a;
+  --color-sofra-saffron-deep: #d99a2b;
   --color-sofra-ink: #17201f;
   --color-sofra-muted: #56615f;
   --color-sofra-line: #d4ccc1;
   --color-sofra-line-strong: #b8aea1;
   --color-sofra-field: #fffdfa;
-  --color-sofra-placeholder: #7b827f;
+  --color-sofra-placeholder: #6f7774;
+
+  /* Text on dark brand surfaces */
+  --color-sofra-on-teal: #f2ede6;
+  --color-sofra-on-teal-muted: #c9d6d3;
+  --color-sofra-on-paprika: #ffffff;
+
+  /* Semantic colors stay separate from decorative brand colors */
   --color-sofra-error: #8f1d1d;
+  --color-sofra-error-deep: #741717;
   --color-sofra-error-soft: #f4e2e0;
   --color-sofra-error-on-dark: #f0c6c4;
   --color-sofra-success: #1f6a4d;
@@ -25,14 +38,22 @@
   --color-sofra-warning: #7a4a12;
   --color-sofra-warning-soft: #f6ead9;
 
-  /* Typography */
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, ui-serif, serif;
+  /* Deprecated aliases: existing burgundy classes now resolve to paprika. */
+  --color-sofra-burgundy: #ad3220;
+  --color-sofra-burgundy-deep: #a83321;
 
-  /* Shape and elevation */
-  --radius-sofra: 2px;
-  --radius-sofra-lg: 4px;
-  --shadow-sofra: 0 22px 60px -42px rgba(15, 63, 73, 0.55);
+  /* Typography */
+  --font-sans: "DM Sans Variable", "DM Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Fraunces Variable", "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
+
+  /* Shape, spacing and elevation */
+  --spacing: 0.25rem;
+  --radius-sofra-sm: 0.5rem;
+  --radius-sofra: 0.75rem;
+  --radius-sofra-lg: 1rem;
+  --shadow-sofra-sm: 0 1px 2px rgba(9, 43, 51, 0.05), 0 1px 3px rgba(9, 43, 51, 0.08);
+  --shadow-sofra: 0 12px 32px -20px rgba(9, 43, 51, 0.28);
+  --shadow-sofra-lg: 0 28px 70px -40px rgba(9, 43, 51, 0.32);
 }
 
 @layer base {
@@ -51,21 +72,26 @@
   }
 
   ::selection {
-    background-color: var(--color-sofra-burgundy);
-    color: var(--color-sofra-ivory);
+    background-color: var(--color-sofra-paprika);
+    color: var(--color-sofra-on-paprika);
   }
 
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 2px solid var(--color-sofra-burgundy);
+    outline: 2px solid var(--color-sofra-paprika);
     outline-offset: 3px;
   }
 
   .sofra-on-dark :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline-color: var(--color-sofra-ivory);
+    outline-color: var(--color-sofra-on-teal);
   }
 
   .sofra-on-light :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline-color: var(--color-sofra-burgundy);
+    outline-color: var(--color-sofra-paprika);
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--color-sofra-paprika);
   }
 }
 
@@ -100,6 +126,7 @@
   .sofra-field {
     display: block;
     width: 100%;
+    min-height: 2.75rem;
     border: 1px solid var(--color-sofra-line);
     border-radius: var(--radius-sofra);
     background-color: var(--color-sofra-field);
@@ -119,9 +146,13 @@
   }
 
   .sofra-field:focus {
-    border-color: var(--color-sofra-teal);
-    outline: 2px solid var(--color-sofra-teal);
+    border-color: var(--color-sofra-paprika);
+    outline: 2px solid var(--color-sofra-paprika);
     outline-offset: 1px;
+  }
+
+  .sofra-field[aria-invalid="true"] {
+    border-color: var(--color-sofra-error);
   }
 
   .sofra-field:disabled {
@@ -146,11 +177,25 @@
   }
 
   .sofra-link:hover {
-    color: var(--color-sofra-burgundy);
+    color: var(--color-sofra-paprika-text);
   }
 
   .sofra-rule {
     border-color: var(--color-sofra-line);
+  }
+
+  .sofra-card {
+    border: 1px solid var(--color-sofra-line);
+    border-radius: var(--radius-sofra);
+    background-color: var(--color-sofra-paper);
+    box-shadow: var(--shadow-sofra-sm);
+  }
+
+  .sofra-card-feature {
+    border: 1px solid var(--color-sofra-line);
+    border-radius: var(--radius-sofra-lg);
+    background-color: var(--color-sofra-ivory);
+    box-shadow: var(--shadow-sofra);
   }
 }
 

@@ -5,6 +5,7 @@ import { ApiError, customerOrders, staffBranches, type CustomerOrderDetail, type
 import { customerStatusLabel, formatCustomerDateTime, groupCustomerOrders, itemsSummary, pickupChoiceLabel } from '../lib/customer-display'
 import { orderStatusAccent } from '../lib/status-tone'
 import { euro } from '../lib/public-menu'
+import { buttonStyles } from '../components/ui/buttonStyles'
 
 export function AccountPage() {
   const { user, sessionExpired, updateProfile } = useAuth()
@@ -84,9 +85,9 @@ export function AccountPage() {
       <h2 id="profile-heading" className="font-display text-2xl text-sofra-teal">Profile details</h2>
       <p className="mt-2 text-sm text-sofra-muted">Your name appears in your account and navigation. Email changes require a separate verification flow.</p>
       <form className="mt-6 grid gap-5" noValidate onSubmit={(event) => void saveName(event)}>
-        <div><label htmlFor="profile-name" className="block text-sm font-semibold text-sofra-ink">Display name</label><input id="profile-name" value={name} onChange={(event) => { setName(event.target.value); setProfileError(''); setProfileSuccess('') }} minLength={2} maxLength={160} required className="mt-2 w-full rounded-sofra border border-sofra-line bg-sofra-paper px-4 py-3 text-sofra-ink outline-none transition focus:border-sofra-teal focus:ring-2 focus:ring-sofra-teal/20 disabled:bg-sofra-sand/50" aria-invalid={Boolean(profileError)} aria-describedby={profileError ? 'profile-name-error' : undefined} disabled={savingProfile} />{profileError && <p id="profile-name-error" role="alert" className="mt-2 text-sm text-sofra-error">{profileError}</p>}</div>
-        <div><label htmlFor="profile-email" className="block text-sm font-semibold text-sofra-ink">Email address</label><input id="profile-email" value={user?.email ?? ''} readOnly aria-describedby="profile-email-help" className="mt-2 w-full rounded-sofra border border-sofra-line bg-sofra-paper px-4 py-3 text-sofra-muted" /><p id="profile-email-help" className="mt-2 text-xs text-sofra-muted">Read-only until email verification is available.</p></div>
-        <div className="flex flex-wrap items-center gap-4"><button type="submit" disabled={savingProfile || name.trim() === user?.name} className="rounded-sofra bg-sofra-burgundy px-5 py-3 font-semibold text-sofra-ivory hover:bg-sofra-burgundy-deep disabled:cursor-not-allowed disabled:opacity-60">{savingProfile ? 'Saving…' : 'Save name'}</button>{profileSuccess && <p role="status" className="text-sm font-semibold text-sofra-teal">{profileSuccess}</p>}</div>
+        <div><label htmlFor="profile-name" className="block text-sm font-semibold text-sofra-ink">Display name</label><input id="profile-name" value={name} onChange={(event) => { setName(event.target.value); setProfileError(''); setProfileSuccess('') }} minLength={2} maxLength={160} required className="sofra-field mt-2 disabled:bg-sofra-sand/50" aria-invalid={Boolean(profileError)} aria-describedby={profileError ? 'profile-name-error' : undefined} disabled={savingProfile} />{profileError && <p id="profile-name-error" role="alert" className="mt-2 text-sm text-sofra-error">{profileError}</p>}</div>
+        <div><label htmlFor="profile-email" className="block text-sm font-semibold text-sofra-ink">Email address</label><input id="profile-email" value={user?.email ?? ''} readOnly aria-describedby="profile-email-help" className="sofra-field mt-2 text-sofra-muted" /><p id="profile-email-help" className="mt-2 text-xs text-sofra-muted">Read-only until email verification is available.</p></div>
+        <div className="flex flex-wrap items-center gap-4"><button type="submit" disabled={savingProfile || name.trim() === user?.name} className={buttonStyles({ variant: 'primary' })}>{savingProfile ? 'Saving…' : 'Save name'}</button>{profileSuccess && <p role="status" className="text-sm font-semibold text-sofra-teal">{profileSuccess}</p>}</div>
       </form>
     </section>
     <section id="orders" className="mt-10 scroll-mt-24" aria-labelledby="orders-heading" aria-busy={ordersStatus === 'loading'}>
