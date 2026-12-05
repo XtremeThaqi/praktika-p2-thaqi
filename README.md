@@ -87,7 +87,7 @@ php artisan sofra:demo-passwords
 The demo dataset contains only fictional records marked in the database:
 
 - Six business categories and five approved restaurants: Demo Pizzeria Ardhi (two branches), Demo Kuzhina Lisi, Demo Furra Drita, Demo Laboratori i Shpejtë and Demo Kafe Panorama.
-- Seven branches, including one intentionally suspended branch for the closed-branch edge case.
+- Seven branches, including one intentionally suspended branch for the closed-branch edge case. Six are in Lipjan; Demo Pizzeria Ardhi's Stacion branch is in Prishtinë, so the directory's city filter has a choice to show.
 - Full-day opening hours and pickup settings for the active demo branches.
 - 36 persisted products, 12 option groups and required/optional choices. Six products are deliberately unavailable/sold out.
 - Five fictional `.invalid` accounts, 14 staff memberships across the restaurants, and 18 persisted demonstration orders covering pending, accepted, preparing, ready, completed, cancelled, rejected, immediate, scheduled and overdue preparation.

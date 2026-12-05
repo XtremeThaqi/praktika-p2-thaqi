@@ -83,6 +83,24 @@ class DemoDataSeederTest extends TestCase
         $this->assertTrue(OptionChoice::where('price_delta_cents', '<', 0)->exists());
     }
 
+    public function test_discovery_offers_two_cities_with_a_restaurant_in_each(): void
+    {
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+
+        $cities = $this->getJson('/api/public/branches')->assertOk()->json('meta.filters.cities');
+        $this->assertSame(['Lipjan', 'Prishtinë'], array_column($cities, 'name'));
+        foreach (['Lipjan', 'Prishtinë'] as $city) {
+            $this->assertGreaterThanOrEqual(1, count($this->getJson('/api/public/branches?city='.rawurlencode($city))->assertOk()->json('data')), "{$city} has no restaurant to show.");
+        }
+        $this->assertSame('Prishtinë', Branch::where('slug', 'stacion')->firstOrFail()->city);
+        $this->assertSame(6, Branch::where('city', 'Lipjan')->count());
+
+        // A database seeded before the second city existed moves the branch on the next run.
+        Branch::where('slug', 'stacion')->update(['city' => 'Lipjan']);
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+        $this->assertSame('Prishtinë', Branch::where('slug', 'stacion')->firstOrFail()->city);
+    }
+
     public function test_demo_orders_cover_all_required_states_pickup_modes_and_validity_rules(): void
     {
         $this->artisan('sofra:demo-seed')->assertSuccessful();
