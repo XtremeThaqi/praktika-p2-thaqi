@@ -69,7 +69,8 @@ class FoundationDemoSeeder extends Seeder
 
         $branches = [
             ['restaurant' => 'demo-pizzeria-ardhi', 'slug' => 'qender', 'name' => 'Qendër', 'address' => 'Rruga Demo 1'],
-            ['restaurant' => 'demo-pizzeria-ardhi', 'slug' => 'stacion', 'name' => 'Stacion', 'address' => 'Rruga Demo 2'],
+            // One branch sits in a second fictional-data city so the directory's city filter has a choice to offer.
+            ['restaurant' => 'demo-pizzeria-ardhi', 'slug' => 'stacion', 'name' => 'Stacion', 'address' => 'Rruga Demo 2', 'city' => 'Prishtinë'],
             ['restaurant' => 'demo-kuzhina-lisi', 'slug' => 'qender', 'name' => 'Qendër', 'address' => 'Rruga Demo 3'],
             ['restaurant' => 'demo-furra-drita', 'slug' => 'qender', 'name' => 'Qendër', 'address' => 'Rruga Demo 4'],
             ['restaurant' => 'demo-laboratori-i-shpejte', 'slug' => 'qender', 'name' => 'Qendër', 'address' => 'Rruga Demo 5'],
@@ -84,7 +85,7 @@ class FoundationDemoSeeder extends Seeder
                 [
                     'name' => $data['name'],
                     'address_line_1' => $data['address'],
-                    'city' => 'Lipjan',
+                    'city' => $data['city'] ?? 'Lipjan',
                     'contact_email' => $data['restaurant'].'-'.$data['slug'].'@demo.sofra.invalid',
                     'pickup_instructions' => 'Fictional demo pickup point. Present your pickup code at the counter.',
                 ],
@@ -103,6 +104,11 @@ class FoundationDemoSeeder extends Seeder
             }
 
             if ($this->isDemoBranch($branch)) {
+                // Databases seeded before the second city was added move the branch on the next run.
+                $city = $data['city'] ?? 'Lipjan';
+                if ($branch->city !== $city) {
+                    $branch->forceFill(['city' => $city])->save();
+                }
                 // Some local PHP builds do not ship the Europe/Pristina alias.
                 // Europe/Belgrade has the same offset and DST rules.
                 if (! in_array($branch->timezone, timezone_identifiers_list(), true)) {

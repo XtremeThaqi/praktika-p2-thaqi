@@ -144,7 +144,7 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 
 | Requirement | Status | Where |
 | --- | --- | --- |
-| 5 business types; one restaurant with 2 branches | Done | 5 types, 2 restaurants with 2 branches (`FoundationDemoSeeder`) |
+| 5 business types; one restaurant with 2 branches | Done | 5 types, 2 restaurants with 2 branches, branches in two cities, Lipjan and Prishtinë (`FoundationDemoSeeder`) |
 | 30 products, 6 option groups, required and optional choices | Done | 36 products, 12 groups (`MenuDemoSeeder`) |
 | Administrator, 2 customers, staff with different roles in 2 restaurants | Partly | Customers and staff are seeded; the administrator is created with `php artisan sofra:admin-create` so no credentials are stored in the repo |
 | 15 orders across statuses: now, scheduled, late, cancelled | Done | `OrderDemoSeeder` |
