@@ -4,12 +4,14 @@ import { ApiError } from '../lib/api'
 import {
   dishCount,
   euro,
+  phoneHref,
   publicMenu,
   type PublicCategory,
   type PublicMenu,
   type PublicProduct,
 } from '../lib/public-menu'
-import { groupOpeningHours, openingState } from '../lib/restaurant-hours'
+import { openingState } from '../lib/restaurant-hours'
+import { BranchPickupCard } from '../components/BranchPickupCard'
 import { ProductDetailDialog } from '../components/ProductDetailDialog'
 import { ProductMedia } from '../components/ProductMedia'
 import { EmptyState } from '../components/ui/EmptyState'
@@ -134,38 +136,6 @@ function MobileCategoryNav({ categories, activeCategory, onSelect }: {
         })}
       </div>
     </nav>
-  )
-}
-
-function phoneHref(phone: string): string {
-  return phone.replace(/[^\d+]/g, '')
-}
-
-function BranchInfo({ menu, idPrefix }: { menu: PublicMenu; idPrefix: string }) {
-  const groups = groupOpeningHours(menu.branch.opening_hours)
-  const phone = menu.branch.contact_phone
-
-  return (
-    <section className="rounded-sofra border border-sofra-line bg-sofra-field p-5" aria-labelledby={`${idPrefix}-branch-details`}>
-      <h2 id={`${idPrefix}-branch-details`} className="font-display text-lg text-sofra-teal">Pickup at {menu.branch.name}</h2>
-      <address className="mt-3 text-sm not-italic leading-6 text-sofra-ink">
-        {menu.branch.address_line_1}
-        {menu.branch.address_line_2 && <><br />{menu.branch.address_line_2}</>}
-        <br />{menu.branch.postal_code ? `${menu.branch.postal_code} ` : ''}{menu.branch.city}
-      </address>
-      {phone && <a href={`tel:${phoneHref(phone)}`} className="sofra-link mt-2 inline-block text-sm">{phone}</a>}
-
-      <h3 className="mt-5 text-sm font-semibold text-sofra-ink">Opening hours</h3>
-      {groups.length > 0 ? <>
-        <dl className="mt-2 space-y-1.5 text-sm leading-5">
-          {groups.map((group) => <div key={group.label} className="flex flex-wrap justify-between gap-x-3">
-            <dt className="whitespace-nowrap text-sofra-muted">{group.label}</dt>
-            <dd className="ml-auto text-right tabular-nums text-sofra-ink">{group.ranges}</dd>
-          </div>)}
-        </dl>
-        <p className="mt-3 text-xs leading-5 text-sofra-muted">Local time ({menu.branch.timezone}). Days not listed are closed.</p>
-      </> : <p className="mt-2 text-sm leading-5 text-sofra-muted">This restaurant has not listed its opening hours.</p>}
-    </section>
   )
 }
 
@@ -365,7 +335,7 @@ function MenuContent({ branchId }: { branchId: number }) {
           <aside className="hidden lg:block">
             <div className="no-scrollbar sticky top-[5.5rem] max-h-[calc(100dvh-7rem)] space-y-6 overflow-y-auto pb-6 pr-1">
               <CategoryNav categories={menu.categories} activeCategory={activeCategory} onSelect={scrollToCategory} />
-              <BranchInfo menu={menu} idPrefix="aside" />
+              <BranchPickupCard menu={menu} idPrefix="aside" />
             </div>
           </aside>
 
@@ -403,7 +373,7 @@ function MenuContent({ branchId }: { branchId: number }) {
               </p>
             </>}
             <div className="mt-8 lg:hidden">
-              <BranchInfo menu={menu} idPrefix="footer" />
+              <BranchPickupCard menu={menu} idPrefix="footer" />
             </div>
           </div>
         </div>

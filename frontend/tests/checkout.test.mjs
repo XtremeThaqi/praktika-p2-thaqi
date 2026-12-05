@@ -256,6 +256,19 @@ test('checkout failures map to user guidance and recovery actions', () => {
   }
 })
 
+test('server errors get friendly copy and keep the retry behavior', () => {
+  for (const status of [500, 502, 503]) {
+    const guidance = checkoutErrorGuidance({ status, code: null, message: 'Server Error', fields: {} })
+    assert.deepEqual(guidance, {
+      message: 'Something went wrong on our side. Your cart is saved, so you can try again in a moment.',
+      recovery: 'retry',
+      regenerateKey: false,
+    })
+  }
+  // Other statuses still pass the server's message through unchanged.
+  assert.equal(checkoutErrorGuidance({ status: 403, code: null, message: 'This branch is not taking orders.', fields: {} }).message, 'This branch is not taking orders.')
+})
+
 test('422 failures surface the first field message and keep the key', () => {
   const guidance = checkoutErrorGuidance({
     status: 422,

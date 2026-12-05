@@ -110,6 +110,20 @@ export function removeLine(state: CartState, id: string): CartState {
   return { ...state, branch: lines.length ? state.branch : null, lines }
 }
 
+/**
+ * Put back a line the customer just removed (undo). It returns to its old position;
+ * if the same dish with the same options was added again meanwhile, the quantities
+ * merge, exactly as adding it would.
+ */
+export function restoreLine(state: CartState, branch: CartBranch, line: CartLine, index: number): CartState {
+  const restored = addLine(state, branch, line)
+  const at = restored.lines.findIndex((existing) => existing.id === line.id)
+  if (at < 0 || restored.lines.length === state.lines.length) return restored
+  const lines = restored.lines.filter((existing) => existing.id !== line.id)
+  lines.splice(Math.max(0, Math.min(index, lines.length)), 0, line)
+  return { ...restored, lines }
+}
+
 export function itemCount(state: CartState): number { return state.lines.reduce((total, line) => total + line.quantity, 0) }
 export function estimatedSubtotal(state: CartState): number { return state.lines.reduce((total, line) => total + line.snapshot.unitCents * line.quantity, 0) }
 

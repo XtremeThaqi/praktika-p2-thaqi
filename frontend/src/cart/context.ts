@@ -9,6 +9,8 @@ export type CartApi = {
   edit: (id: string, line: CartLine) => void
   setQuantity: (id: string, quantity: number) => void
   remove: (id: string) => void
+  /** Undo a removal. Returns false when the line can no longer be put back. */
+  restore: (branch: CartBranch, line: CartLine, index: number) => boolean
   clear: () => void
   acknowledgePrices: (prices: Record<string, number>) => void
 }
