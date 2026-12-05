@@ -21,6 +21,8 @@
   --color-sofra-line: #d4ccc1;
   --color-sofra-line-strong: #b8aea1;
   --color-sofra-field: #fffdfa;
+  /* Form field outline: at least 3:1 against field, paper, ivory and sand (WCAG 1.4.11) */
+  --color-sofra-field-border: #7d7468;
   --color-sofra-placeholder: #6f7774;
 
   /* Text on dark brand surfaces */
@@ -127,7 +129,7 @@
     display: block;
     width: 100%;
     min-height: 2.75rem;
-    border: 1px solid var(--color-sofra-line);
+    border: 1px solid var(--color-sofra-field-border);
     border-radius: var(--radius-sofra);
     background-color: var(--color-sofra-field);
     color: var(--color-sofra-ink);
@@ -142,7 +144,7 @@
   }
 
   .sofra-field:hover {
-    border-color: var(--color-sofra-line-strong);
+    border-color: var(--color-sofra-teal);
   }
 
   .sofra-field:focus {

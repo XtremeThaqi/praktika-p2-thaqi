@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '../components/ui/Button'
 import { buttonStyles } from '../components/ui/buttonStyles'
-import { ProductMedia } from '../components/ProductMedia'
+import { PlateIllustration, ProductMedia } from '../components/ProductMedia'
+import { RestaurantCard, RestaurantCardSkeleton } from '../components/RestaurantCard'
 import {
   euro,
   publicMenu,
@@ -28,70 +29,81 @@ type Discovery = {
 
 const emptyDiscovery: Discovery = { branches: [], total: 0, menus: [] }
 
+/** One dish per branch, preferring a dish that has a real photo. */
 function featuredFromMenus(menus: Discovery['menus']): FeaturedDish[] {
-  const seen = new Set<string>()
   const picks: FeaturedDish[] = []
   for (const { branch, menu } of menus) {
-    for (const category of menu.categories) {
-      const product = category.products.find((item) => !seen.has(`${branch.restaurant.id}:${item.name.toLocaleLowerCase()}`))
-      if (!product) continue
-      seen.add(`${branch.restaurant.id}:${product.name.toLocaleLowerCase()}`)
-      picks.push({ branch, category, product })
-      break
-    }
+    const entries = menu.categories.flatMap((category) => category.products.map((product) => ({ branch, category, product })))
+    const pick = entries.find((entry) => entry.product.image_url) ?? entries[0]
+    if (pick) picks.push(pick)
     if (picks.length === 4) break
   }
   return picks
 }
 
-function MenuIndexSkeleton() {
-  return <div aria-hidden="true" className="border-t border-sofra-line">
-    {Array.from({ length: 4 }, (_, index) => (
-      <div key={index} className="grid grid-cols-[2rem_1fr_auto] items-baseline gap-4 border-b border-sofra-line py-6 motion-reduce:animate-none animate-pulse">
-        <span className="h-3 w-5 rounded-sofra bg-sofra-sand" />
-        <span>
-          <span className="block h-7 w-2/3 rounded-sofra bg-sofra-sand" />
-          <span className="mt-2 block h-3 w-1/3 rounded-sofra bg-sofra-sand/70" />
+function DishCard({ dish }: { dish: FeaturedDish }) {
+  return (
+    <Link
+      to={`/menu/${dish.branch.id}#menu-product-${dish.product.id}`}
+      className="group flex h-full flex-col overflow-hidden rounded-sofra border border-sofra-line bg-sofra-field shadow-sofra-sm transition-colors duration-200 hover:border-sofra-teal"
+    >
+      <ProductMedia imageUrl={dish.product.image_url} name={dish.product.name} className="aspect-[16/10] w-full sm:aspect-[4/3]" />
+      <span className="flex flex-1 flex-col p-4 sm:p-5">
+        <span className="text-sm text-sofra-muted">{dish.category.name}</span>
+        <span className="mt-1 block font-display text-xl leading-snug text-sofra-teal transition-colors duration-200 group-hover:text-sofra-paprika-text">{dish.product.name}</span>
+        <span className="mt-1 block text-sm text-sofra-ink">{dish.branch.restaurant.name} · {dish.branch.name}</span>
+        <span aria-hidden="true" className="block min-h-4 flex-1" />
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="text-base font-semibold tabular-nums text-sofra-ink">{euro(dish.product.price_cents)}</span>
+          <span className="text-sm font-semibold text-sofra-paprika-text">View dish <span aria-hidden="true">→</span></span>
         </span>
-        <span className="h-3 w-16 rounded-sofra bg-sofra-sand/70" />
-      </div>
-    ))}
-  </div>
+      </span>
+    </Link>
+  )
 }
 
-function FeaturedSkeleton() {
-  return <div aria-hidden="true" className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-    <div className="h-80 border border-sofra-line bg-sofra-paper p-7 motion-reduce:animate-none animate-pulse sm:p-9">
-      <span className="block h-3 w-24 rounded-sofra bg-sofra-sand" />
-      <span className="mt-12 block h-12 w-3/4 rounded-sofra bg-sofra-sand" />
-      <span className="mt-4 block h-4 w-1/2 rounded-sofra bg-sofra-sand/70" />
-      <span className="mt-16 block h-3 w-full rounded-sofra bg-sofra-sand/60" />
+function DishCardSkeleton() {
+  return (
+    <div aria-hidden="true" className="overflow-hidden rounded-sofra border border-sofra-line bg-sofra-field motion-reduce:animate-none animate-pulse">
+      <span className="block aspect-[16/10] w-full bg-sofra-sand sm:aspect-[4/3]" />
+      <span className="block p-5">
+        <span className="block h-3 w-1/3 rounded-sofra-sm bg-sofra-sand" />
+        <span className="mt-3 block h-6 w-3/4 rounded-sofra-sm bg-sofra-sand" />
+        <span className="mt-2 block h-4 w-1/2 rounded-sofra-sm bg-sofra-sand/70" />
+        <span className="mt-6 block h-4 w-1/4 rounded-sofra-sm bg-sofra-sand" />
+      </span>
     </div>
-    <div className="grid gap-6">
-      {Array.from({ length: 2 }, (_, index) => <div key={index} className="h-36 border border-sofra-line bg-sofra-paper p-6 motion-reduce:animate-none animate-pulse">
-        <span className="block h-3 w-20 rounded-sofra bg-sofra-sand" />
-        <span className="mt-6 block h-6 w-2/3 rounded-sofra bg-sofra-sand" />
-      </div>)}
-    </div>
-  </div>
+  )
 }
 
-const howItWorks = [
+function StepIcon({ step }: { step: 'browse' | 'order' | 'collect' }) {
+  const paths = {
+    browse: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></>,
+    order: <><path d="M5 7h14l-1.4 11.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8Z" /><path d="M9 7a3 3 0 0 1 6 0" /></>,
+    collect: <><circle cx="12" cy="12" r="8" /><path d="M12 8v4l2.5 2.5" /></>,
+  }
+  return (
+    <span aria-hidden="true" className="inline-flex h-11 w-11 items-center justify-center rounded-sofra bg-sofra-saffron text-sofra-ink">
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[step]}</svg>
+    </span>
+  )
+}
+
+const steps = [
   {
-    title: 'Browse the menus',
-    body: 'Published menus are open to everyone. Compare restaurants and branches without creating an account.',
+    icon: 'browse' as const,
+    title: 'Choose a restaurant',
+    body: 'Look through the menus and prices. You don’t need an account to browse.',
   },
   {
-    title: 'Build one branch’s order',
-    body: 'Choose dishes, options and notes. A pickup cart holds dishes from a single branch at a time.',
+    icon: 'order' as const,
+    title: 'Order ahead',
+    body: 'Add dishes from one restaurant, then pick “as soon as possible” or a pickup time that suits you.',
   },
   {
-    title: 'Sign in and pick a time',
-    body: 'Review live prices, then choose ASAP or a scheduled pickup slot. Totals are checked again before you order.',
-  },
-  {
-    title: 'Collect at the counter',
-    body: 'Show your pickup code at the branch. Staff verify it, record payment and hand over your order.',
+    icon: 'collect' as const,
+    title: 'Collect and pay at the counter',
+    body: 'Follow your order as it’s prepared. Show your pickup code at the counter and pay when you collect.',
   },
 ]
 
@@ -100,12 +112,14 @@ export function HomePage() {
   const [state, setState] = useState<LoadState>('loading')
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const [search, setSearch] = useState('')
   const { hash } = useLocation()
+  const navigate = useNavigate()
 
   const retry = useCallback(() => setAttempt((value) => value + 1), [])
 
   useEffect(() => {
-    document.title = 'Sofra · Restaurant pickup ordering'
+    document.title = 'Sofra · Order ahead, pick up in Lipjan'
   }, [])
 
   useEffect(() => {
@@ -144,335 +158,177 @@ export function HomePage() {
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return
         setState('error')
-        setError(cause instanceof Error ? cause.message : 'The menus could not be loaded.')
+        setError(cause instanceof Error ? cause.message : 'The restaurants could not be loaded.')
       })
 
     return () => controller.abort()
   }, [attempt])
 
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const term = search.trim().slice(0, 100)
+    navigate(term ? `/menu?${new URLSearchParams({ search: term }).toString()}` : '/menu')
+  }
+
   const featured = featuredFromMenus(discovery.menus)
   const spotlight = featured[0] ?? null
-  const supporting = featured.slice(1, 3)
-  const totalMenus = discovery.total
+  const moreDishes = featured.slice(1)
+  const total = discovery.total
 
   return (
     <main id="site-main" tabIndex={-1} className="flex-1 outline-none">
-      <section className="relative overflow-hidden border-b border-sofra-line bg-sofra-ivory">
-        <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-1/3 border-l border-sofra-line/70 lg:block" aria-hidden="true" />
-        <div className="sofra-container relative grid items-stretch gap-10 py-14 sm:py-18 lg:grid-cols-[1.08fr_0.92fr] lg:gap-14 lg:py-24">
-          <div className="sofra-rise flex max-w-2xl flex-col justify-center">
-            <p className="sofra-eyebrow flex items-center gap-3 text-sofra-burgundy">
-              <span className="h-px w-8 bg-sofra-burgundy" aria-hidden="true" />
-              Sofra · restaurant pickup
-            </p>
-            <h1 className="mt-6 font-display text-[3.15rem] leading-[0.94] tracking-[-0.035em] text-sofra-teal sm:text-7xl xl:text-[5.6rem]">
-              The table is set.<br />
-              <span className="text-sofra-burgundy">Dinner is yours.</span>
+      <section className="border-b border-sofra-line bg-sofra-ivory" aria-labelledby="home-heading">
+        <div className="sofra-container grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-16 lg:py-20">
+          <div className="sofra-rise max-w-2xl">
+            <h1 id="home-heading" className="font-display text-[2.6rem] leading-[1] tracking-[-0.03em] text-sofra-teal sm:text-6xl xl:text-7xl">
+              Lipjan’s kitchens, <span className="text-sofra-paprika-text">one table.</span>
             </h1>
-            <p className="mt-7 max-w-xl text-base leading-8 text-sofra-muted sm:text-lg">
-              Browse published menus from local kitchens, choose your dishes and collect them at the counter — with prices checked live before you order.
+            <p className="mt-5 max-w-xl text-base leading-7 text-sofra-muted sm:text-lg sm:leading-8">
+              Order ahead from local restaurants and collect your meal at the counter, hot and ready. Pay when you pick it up.
             </p>
-            <div className="mt-9 flex flex-wrap items-center gap-3">
-              <Link to="/menu" className={buttonStyles({ size: 'lg' })}>
-                Explore menus <span aria-hidden="true">→</span>
-              </Link>
-              <a href="#how-it-works" className={buttonStyles({ variant: 'secondary', size: 'lg' })}>
-                How pickup works
-              </a>
-            </div>
-            <dl className="mt-12 grid max-w-xl grid-cols-1 gap-4 border-t border-sofra-line pt-6 text-sm sm:grid-cols-3">
-              <div>
-                <dt className="sofra-eyebrow text-sofra-muted">Browse</dt>
-                <dd className="mt-2 font-medium text-sofra-ink">No account needed</dd>
-              </div>
-              <div>
-                <dt className="sofra-eyebrow text-sofra-muted">Order</dt>
-                <dd className="mt-2 font-medium text-sofra-ink">One branch per cart</dd>
-              </div>
-              <div>
-                <dt className="sofra-eyebrow text-sofra-muted">Collect</dt>
-                <dd className="mt-2 font-medium text-sofra-ink">ASAP or scheduled</dd>
-              </div>
-            </dl>
-          </div>
-
-          <div className="sofra-rise relative flex">
-            <div className="pointer-events-none absolute -left-5 top-10 hidden h-28 w-px bg-sofra-burgundy lg:block" aria-hidden="true" />
-            <div className="relative flex w-full flex-col border border-sofra-teal/15 bg-sofra-teal p-6 text-sofra-ivory shadow-sofra sm:p-8 lg:ml-5">
-              <div className="flex items-center justify-between gap-4 border-b border-sofra-ivory/15 pb-4">
-                <span className="sofra-eyebrow text-sofra-ivory/60">From the pass</span>
-                <span className="text-xs tabular-nums text-sofra-ivory/40">01</span>
-              </div>
-
-              {state === 'loading' && <div aria-hidden="true" className="mt-8 flex flex-1 flex-col motion-reduce:animate-none animate-pulse">
-                <span className="block h-3 w-24 rounded-sofra bg-sofra-ivory/15" />
-                <span className="mt-8 block h-10 w-4/5 rounded-sofra bg-sofra-ivory/15" />
-                <span className="mt-3 block h-10 w-2/3 rounded-sofra bg-sofra-ivory/10" />
-                <span className="mt-6 block h-3 w-1/2 rounded-sofra bg-sofra-ivory/10" />
-                <span className="mt-auto block h-px w-full bg-sofra-ivory/15" />
-              </div>}
-
-              {state === 'error' && <div className="mt-8 flex flex-1 flex-col">
-                <p className="sofra-eyebrow text-sofra-ivory/50">Live menu preview</p>
-                <h2 className="mt-4 font-display text-3xl leading-tight text-sofra-ivory">The kitchen preview is unavailable.</h2>
-                <p className="mt-3 text-sm leading-6 text-sofra-ivory/65">{error}</p>
-                <div className="mt-auto flex flex-wrap gap-2 border-t border-sofra-ivory/15 pt-5">
-                  <Button variant="inverse" size="sm" onClick={retry}>Try again</Button>
-                  <Link to="/menu" className={buttonStyles({ variant: 'outlineInverse', size: 'sm' })}>Browse menus</Link>
+            <form role="search" onSubmit={submitSearch} className="mt-8 max-w-xl">
+              <label htmlFor="home-search" className="sofra-label">Find a restaurant</label>
+              <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                <div className="relative flex-1">
+                  <svg viewBox="0 0 20 20" aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-sofra-muted" fill="none" stroke="currentColor" strokeWidth="1.8">
+                    <circle cx="9" cy="9" r="5.5" />
+                    <path d="m13.5 13.5 3.5 3.5" strokeLinecap="round" />
+                  </svg>
+                  <input
+                    id="home-search"
+                    type="search"
+                    maxLength={100}
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Restaurant, branch or city"
+                    className="sofra-field min-h-12 pl-10"
+                  />
                 </div>
-              </div>}
-
-              {state === 'ready' && spotlight && (
-                <Link
-                  to={`/menu/${spotlight.branch.id}#menu-product-${spotlight.product.id}`}
-                  className="group mt-6 flex flex-1 flex-col text-sofra-ivory"
-                >
-                  {spotlight.product.image_url && <div className="overflow-hidden border border-sofra-ivory/10">
-                    <ProductMedia
-                      imageUrl={spotlight.product.image_url}
-                      name={spotlight.product.name}
-                      className="aspect-[16/10] w-full object-cover"
-                    />
-                  </div>}
-                  <div className="relative mt-6 flex flex-1 flex-col">
-                    <div className="relative flex items-start justify-between gap-6">
-                      <h2 className="max-w-xs font-display text-3xl leading-[1.05] text-sofra-ivory sm:text-4xl">{spotlight.product.name}</h2>
-                      <span className="shrink-0 font-display text-2xl tabular-nums text-sofra-ivory">{euro(spotlight.product.price_cents)}</span>
-                    </div>
-                    <p className="mt-3 text-sm text-sofra-ivory/70">{spotlight.branch.restaurant.name} · {spotlight.branch.name}</p>
-                    <p className="mt-1 text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-sofra-ivory/45">{spotlight.category.name}</p>
-                    <div className="mt-auto flex items-end justify-between gap-4 border-t border-sofra-ivory/15 pt-5">
-                      <span className="text-xs text-sofra-ivory/55">
-                        {spotlight.product.prep_minutes > 0 ? `About ${spotlight.product.prep_minutes} min to prepare` : 'Published by the branch'}
-                      </span>
-                      <span className="text-sm font-semibold text-sofra-ivory transition-colors duration-200 group-hover:text-sofra-ivory-deep">
-                        View on menu <span aria-hidden="true">→</span>
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              )}
-
-              {state === 'ready' && !spotlight && (
-                <div className="mt-8 flex flex-1 flex-col">
-                  <p className="sofra-eyebrow text-sofra-ivory/50">Live menu preview</p>
-                  <h2 className="mt-4 font-display text-3xl leading-tight text-sofra-ivory">The menus are being prepared.</h2>
-                  <p className="mt-3 text-sm leading-6 text-sofra-ivory/65">No dishes are published for preview right now. Browse the menus again shortly.</p>
-                  <div className="mt-auto border-t border-sofra-ivory/15 pt-5">
-                    <Link to="/menu" className={buttonStyles({ variant: 'inverse', size: 'sm' })}>Browse menus</Link>
-                  </div>
-                </div>
-              )}
-
-              <p className="mt-6 border-t border-sofra-ivory/15 pt-4 text-[0.68rem] leading-5 text-sofra-ivory/45">
-                Prices are shown exactly as published by each branch.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div className="border-b border-sofra-line bg-sofra-paper">
-        <div className="sofra-container grid gap-3 py-4 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-sofra-muted sm:grid-cols-3">
-          <span>01 — Browse without an account</span>
-          <span>02 — One branch per pickup cart</span>
-          <span>03 — Prices rechecked before ordering</span>
-        </div>
-      </div>
-
-      <section className="sofra-container py-16 sm:py-24" aria-labelledby="discover-heading">
-        <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
-          <div className="lg:sticky lg:top-28 lg:self-start">
-            <p className="sofra-eyebrow text-sofra-burgundy">Discover</p>
-            <h2 id="discover-heading" className="mt-4 font-display text-4xl leading-[1.02] tracking-[-0.02em] text-sofra-teal sm:text-5xl">
-              Find your kitchen.
-            </h2>
-            <p className="mt-5 max-w-md text-sm leading-7 text-sofra-muted sm:text-base">
-              Choose a restaurant, compare its branches and open the menu. Only branches with dishes available to order are published here.
-            </p>
-            <Link to="/menu" className={buttonStyles({ variant: 'secondary', className: 'mt-7' })}>
-              {totalMenus > 0 ? `All ${totalMenus} published ${totalMenus === 1 ? 'menu' : 'menus'}` : 'All published menus'}
+                <button type="submit" className={buttonStyles({ size: 'lg' })}>Search</button>
+              </div>
+            </form>
+            <Link to="/menu" className={buttonStyles({ variant: 'text', className: 'mt-3 -ml-1 px-1' })}>
+              {state === 'ready' && total > 0 ? `Or see all ${total} ${total === 1 ? 'restaurant' : 'restaurants'}` : 'Or see all restaurants'}
             </Link>
           </div>
 
-          <div>
-            {state === 'loading' && <>
-              <p className="sr-only" role="status">Loading published menus…</p>
-              <MenuIndexSkeleton />
-            </>}
-
-            {state === 'error' && <div role="alert" className="border border-sofra-line bg-sofra-ivory p-6 sm:p-8">
-              <p className="sofra-eyebrow text-sofra-burgundy">Connection problem</p>
-              <h3 className="mt-3 font-display text-2xl text-sofra-teal">We couldn’t load the menus.</h3>
-              <p className="mt-2 max-w-lg text-sm leading-6 text-sofra-muted">{error}</p>
-              <Button className="mt-5" size="sm" onClick={retry}>Try again</Button>
+          <div className="sofra-rise">
+            {state === 'loading' && <div aria-hidden="true" className="overflow-hidden rounded-sofra-lg bg-sofra-teal shadow-sofra-lg motion-reduce:animate-none animate-pulse">
+              <span className="block aspect-[4/3] w-full bg-sofra-on-teal/10" />
+              <span className="block p-6">
+                <span className="block h-7 w-2/3 rounded-sofra-sm bg-sofra-on-teal/15" />
+                <span className="mt-3 block h-4 w-1/2 rounded-sofra-sm bg-sofra-on-teal/10" />
+              </span>
             </div>}
 
-            {state === 'ready' && discovery.branches.length === 0 && <div className="border border-sofra-line bg-sofra-ivory p-8 sm:p-10">
-              <h3 className="font-display text-3xl text-sofra-teal">The tables are still being set.</h3>
-              <p className="mt-3 max-w-md text-sm leading-6 text-sofra-muted">
-                Published menus will appear here once a restaurant branch has available dishes to show.
-              </p>
-              <Button className="mt-5" size="sm" variant="secondary" onClick={retry}>Check again</Button>
+            {state === 'error' && <div className="sofra-on-dark rounded-sofra-lg bg-sofra-teal p-6 text-sofra-on-teal shadow-sofra-lg sm:p-8">
+              <h2 className="font-display text-2xl leading-tight">We couldn’t load today’s dishes.</h2>
+              <p className="mt-2 text-sm leading-6 text-sofra-on-teal-muted">{error}</p>
+              <div className="mt-6 flex flex-wrap gap-2">
+                <Button variant="inverse" size="sm" onClick={retry}>Try again</Button>
+                <Link to="/menu" className={buttonStyles({ variant: 'outlineInverse', size: 'sm' })}>See restaurants</Link>
+              </div>
             </div>}
 
-            {state === 'ready' && discovery.branches.length > 0 && <ol className="border-t border-sofra-line">
-              {discovery.branches.slice(0, 5).map((branch, index) => (
-                <li key={branch.id} className="border-b border-sofra-line">
-                  <Link
-                    to={`/menu/${branch.id}`}
-                    className="group grid grid-cols-[1.75rem_1fr] items-baseline gap-x-3 gap-y-2 py-5 sm:grid-cols-[2rem_1fr_auto] sm:gap-4 sm:py-6"
-                  >
-                    <span className="text-xs tabular-nums text-sofra-muted">{String(index + 1).padStart(2, '0')}</span>
-                    <span className="min-w-0">
-                      <span className="block font-display text-2xl leading-tight text-sofra-teal transition-colors duration-200 group-hover:text-sofra-burgundy sm:text-3xl">
-                        {branch.restaurant.name}
-                      </span>
-                      <span className="mt-1 block text-sm text-sofra-muted">
-                        {branch.name} · {branch.city}
-                      </span>
-                    </span>
-                    <span className="col-start-2 flex items-baseline justify-between gap-4 sm:col-start-3 sm:block sm:text-right">
-                      <span className="block text-sm tabular-nums text-sofra-ink">
-                        {branch.available_products_count} {branch.available_products_count === 1 ? 'dish' : 'dishes'}
-                      </span>
-                      <span className="mt-1 block text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-sofra-muted transition-colors duration-200 group-hover:text-sofra-burgundy">
-                        Open menu <span aria-hidden="true">→</span>
-                      </span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ol>}
-          </div>
-        </div>
-      </section>
-
-      <section className="border-y border-sofra-line bg-sofra-sand/45" aria-labelledby="featured-heading">
-        <div className="sofra-container py-16 sm:py-24">
-          <div className="flex flex-col gap-5 border-b border-sofra-line pb-6 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="sofra-eyebrow text-sofra-burgundy">From the menus</p>
-              <h2 id="featured-heading" className="mt-4 max-w-2xl font-display text-4xl leading-[1.02] tracking-[-0.02em] text-sofra-teal sm:text-5xl">
-                Dishes worth the trip.
-              </h2>
-            </div>
-            <p className="max-w-sm text-sm leading-6 text-sofra-muted sm:text-right">
-              A live selection from current menus. Each price is exactly what the branch publishes.
-            </p>
-          </div>
-
-          <div className="mt-10">
-            {state === 'loading' && <>
-              <p className="sr-only" role="status">Loading featured dishes…</p>
-              <FeaturedSkeleton />
-            </>}
-
-            {state === 'error' && <div role="alert" className="border border-sofra-line bg-sofra-paper p-6 sm:p-8">
-              <p className="text-sm leading-6 text-sofra-muted">Featured dishes could not be loaded because the menu request failed.</p>
-              <Button className="mt-4" size="sm" variant="secondary" onClick={retry}>Try again</Button>
-            </div>}
-
-            {state === 'ready' && featured.length === 0 && <div className="border border-sofra-line bg-sofra-paper p-8 sm:p-10">
-              <h3 className="font-display text-3xl text-sofra-teal">The pass is quiet for now.</h3>
-              <p className="mt-3 max-w-md text-sm leading-6 text-sofra-muted">
-                No featured dishes are available from the published menus right now. Open the menus to see what each branch has.
-              </p>
-              <Link to="/menu" className={buttonStyles({ variant: 'secondary', className: 'mt-5' })}>Browse menus</Link>
-            </div>}
-
-            {state === 'ready' && spotlight && <div className={`grid gap-6 ${supporting.length > 0 ? 'lg:grid-cols-[1.15fr_0.85fr]' : ''}`}>
-              <Link
-                to={`/menu/${spotlight.branch.id}#menu-product-${spotlight.product.id}`}
-                className="group flex h-full flex-col border border-sofra-line bg-sofra-paper p-6 transition-colors duration-200 hover:border-sofra-teal sm:p-9"
-              >
-                <div className="flex items-center justify-between gap-4">
-                  <span className="sofra-eyebrow text-sofra-burgundy">{spotlight.category.name}</span>
-                  <span className="text-xs tabular-nums text-sofra-muted">
-                    {spotlight.product.prep_minutes > 0 ? `${spotlight.product.prep_minutes} min` : 'From the menu'}
+            {state === 'ready' && spotlight && <Link
+              to={`/menu/${spotlight.branch.id}#menu-product-${spotlight.product.id}`}
+              className="sofra-on-dark group block overflow-hidden rounded-sofra-lg bg-sofra-teal text-sofra-on-teal shadow-sofra-lg"
+            >
+              {spotlight.product.image_url
+                ? <ProductMedia imageUrl={spotlight.product.image_url} name={spotlight.product.name} eager className="aspect-[4/3] w-full" />
+                : <span aria-hidden="true" className="flex items-center justify-center bg-sofra-sand px-6 py-8"><PlateIllustration className="h-24 w-auto sm:h-28" /></span>}
+              <span className="block p-6 sm:p-7">
+                <span className="flex items-start justify-between gap-4">
+                  <span className="min-w-0">
+                    <span className="block text-sm text-sofra-on-teal-muted">On the menu at {spotlight.branch.restaurant.name}</span>
+                    <span className="mt-1 block font-display text-2xl leading-tight sm:text-3xl">{spotlight.product.name}</span>
                   </span>
-                </div>
-                {spotlight.product.image_url && <div className="mt-7 overflow-hidden border border-sofra-line">
-                  <ProductMedia imageUrl={spotlight.product.image_url} name={spotlight.product.name} className="aspect-[16/9] w-full object-cover" />
-                </div>}
-                <div className="mt-8 flex flex-1 flex-col">
-                  <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-                    <h3 className="max-w-xl font-display text-4xl leading-[1.02] tracking-[-0.02em] text-sofra-teal sm:text-5xl">{spotlight.product.name}</h3>
-                    <span className="font-display text-3xl tabular-nums text-sofra-burgundy sm:text-4xl">{euro(spotlight.product.price_cents)}</span>
-                  </div>
-                  {spotlight.product.description && <p className="mt-4 max-w-xl text-sm leading-7 text-sofra-muted">{spotlight.product.description}</p>}
-                  <div className="mt-auto flex flex-wrap items-end justify-between gap-3 border-t border-sofra-line pt-5 text-sm">
-                    <span className="text-sofra-muted">{spotlight.branch.restaurant.name} · {spotlight.branch.name}</span>
-                    <span className="font-semibold text-sofra-teal transition-colors duration-200 group-hover:text-sofra-burgundy">View on menu <span aria-hidden="true">→</span></span>
-                  </div>
-                </div>
-              </Link>
+                  <span className="shrink-0 font-display text-2xl tabular-nums">{euro(spotlight.product.price_cents)}</span>
+                </span>
+                <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-sofra-on-teal underline decoration-sofra-on-teal-muted/60 underline-offset-4 transition-colors duration-200 group-hover:decoration-sofra-on-teal">
+                  See it on the menu <span aria-hidden="true">→</span>
+                </span>
+              </span>
+            </Link>}
 
-              {supporting.length > 0 && <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-1">
-                {supporting.map((dish) => <Link
-                  key={`${dish.branch.id}-${dish.product.id}`}
-                  to={`/menu/${dish.branch.id}#menu-product-${dish.product.id}`}
-                  className="group flex h-full flex-col border border-sofra-line bg-sofra-paper p-6 transition-colors duration-200 hover:border-sofra-teal"
-                >
-                  <div className="flex items-baseline justify-between gap-4">
-                    <span className="sofra-eyebrow text-sofra-muted">{dish.category.name}</span>
-                    <span className="shrink-0 font-display text-2xl tabular-nums text-sofra-burgundy">{euro(dish.product.price_cents)}</span>
-                  </div>
-                  <h3 className="mt-5 font-display text-2xl leading-tight text-sofra-teal transition-colors duration-200 group-hover:text-sofra-burgundy">{dish.product.name}</h3>
-                  <p className="mt-2 text-sm text-sofra-muted">{dish.branch.restaurant.name} · {dish.branch.name}</p>
-                  <div className="mt-auto flex items-end justify-between gap-4 border-t border-sofra-line pt-4 text-xs">
-                    <span className="text-sofra-muted">{dish.product.prep_minutes > 0 ? `About ${dish.product.prep_minutes} min` : 'From the menu'}</span>
-                    <span className="font-semibold uppercase tracking-[0.14em] text-sofra-teal transition-colors duration-200 group-hover:text-sofra-burgundy">View <span aria-hidden="true">→</span></span>
-                  </div>
-                </Link>)}
-              </div>}
+            {state === 'ready' && !spotlight && <div className="sofra-on-dark rounded-sofra-lg bg-sofra-teal p-6 text-sofra-on-teal shadow-sofra-lg sm:p-8">
+              <h2 className="font-display text-2xl leading-tight">The table is being set.</h2>
+              <p className="mt-2 text-sm leading-6 text-sofra-on-teal-muted">Restaurants appear here as soon as they have dishes available to order.</p>
             </div>}
           </div>
         </div>
       </section>
 
-      <section id="how-it-works" className="sofra-on-dark scroll-mt-24 bg-sofra-teal text-sofra-ivory" aria-labelledby="how-heading">
-        <div className="sofra-container py-16 sm:py-24">
-          <div className="grid gap-12 lg:grid-cols-[0.78fr_1.22fr] lg:gap-20">
-            <div>
-              <p className="sofra-eyebrow text-sofra-ivory/55">How ordering works</p>
-              <h2 id="how-heading" className="mt-4 max-w-md font-display text-4xl leading-[1.02] tracking-[-0.02em] text-sofra-ivory sm:text-5xl">
-                From menu to counter, in four steps.
-              </h2>
-              <p className="mt-5 max-w-md text-sm leading-7 text-sofra-ivory/65 sm:text-base">
-                Sofra keeps browsing open, checkout deliberate and pickup predictable. No hidden steps and no invented prices.
-              </p>
-            </div>
-            <ol className="grid gap-px border border-sofra-ivory/20 bg-sofra-ivory/20 sm:grid-cols-2">
-              {howItWorks.map((step, index) => (
-                <li key={step.title} className="bg-sofra-teal p-6 sm:p-7">
-                  <span className="font-display text-3xl leading-none text-sofra-ivory/35" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-                  <h3 className="mt-6 font-display text-2xl leading-tight text-sofra-ivory">{step.title}</h3>
-                  <p className="mt-3 text-sm leading-6 text-sofra-ivory/65">{step.body}</p>
-                </li>
-              ))}
-            </ol>
+      <section className="sofra-container py-14 sm:py-20" aria-labelledby="restaurants-heading">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 id="restaurants-heading" className="font-display text-3xl leading-tight tracking-[-0.02em] text-sofra-teal sm:text-4xl">Restaurants on Sofra</h2>
+            <p className="mt-2 max-w-lg text-sm leading-6 text-sofra-muted sm:text-base">Every restaurant here has dishes you can order for pickup.</p>
           </div>
+          {state === 'ready' && total > 0 && <Link to="/menu" className={buttonStyles({ variant: 'secondary' })}>
+            See all {total} <span aria-hidden="true">→</span>
+          </Link>}
+        </div>
+
+        <div className="mt-8">
+          {state === 'loading' && <>
+            <p className="sr-only" role="status">Loading restaurants…</p>
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 3 }, (_, index) => <li key={index}><RestaurantCardSkeleton /></li>)}
+            </ul>
+          </>}
+
+          {state === 'error' && <div role="alert" className="rounded-sofra border border-sofra-line bg-sofra-field p-6 sm:p-8">
+            <h3 className="font-display text-2xl text-sofra-teal">We couldn’t load the restaurants.</h3>
+            <p className="mt-2 max-w-lg text-sm leading-6 text-sofra-muted">{error}</p>
+            <Button className="mt-5" size="sm" onClick={retry}>Try again</Button>
+          </div>}
+
+          {state === 'ready' && discovery.branches.length === 0 && <div className="rounded-sofra border border-dashed border-sofra-line-strong bg-sofra-field p-8 sm:p-10">
+            <h3 className="font-display text-2xl text-sofra-teal">No restaurants are taking orders yet.</h3>
+            <p className="mt-2 max-w-md text-sm leading-6 text-sofra-muted">Restaurants appear here once they have dishes available to order.</p>
+            <Button className="mt-5" size="sm" variant="secondary" onClick={retry}>Check again</Button>
+          </div>}
+
+          {state === 'ready' && discovery.branches.length > 0 && <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {discovery.branches.map((branch) => <li key={branch.id}><RestaurantCard branch={branch} /></li>)}
+          </ul>}
         </div>
       </section>
 
-      <section className="bg-sofra-paper pb-16 pt-16 sm:pb-24 sm:pt-24" aria-labelledby="closing-heading">
-        <div className="sofra-container">
-          <div className="relative overflow-hidden border border-sofra-line bg-sofra-ivory px-6 py-10 sm:px-10 sm:py-12 lg:grid lg:grid-cols-[1fr_auto] lg:items-end lg:gap-12 lg:px-14 lg:py-14">
-            <span className="pointer-events-none absolute -right-8 -top-16 font-display text-[16rem] leading-none text-sofra-teal/[0.05]" aria-hidden="true">S</span>
-            <div className="relative">
-              <p className="sofra-eyebrow text-sofra-burgundy">Ready when you are</p>
-              <h2 id="closing-heading" className="mt-4 max-w-2xl font-display text-4xl leading-[1.02] tracking-[-0.02em] text-sofra-teal sm:text-5xl">
-                Pull up a chair. We’ll take it from here.
-              </h2>
-              <p className="mt-4 max-w-xl text-sm leading-7 text-sofra-muted sm:text-base">
-                Browse the published menus, choose a pickup time and collect from the counter. Your cart stays on this device until you order.
-              </p>
-            </div>
-            <div className="relative mt-8 flex flex-col gap-3 sm:flex-row lg:mt-0 lg:flex-col lg:items-stretch">
-              <Link to="/menu" className={buttonStyles({ size: 'lg' })}>Explore menus <span aria-hidden="true">→</span></Link>
-              <Link to="/register" className={buttonStyles({ variant: 'secondary', size: 'lg' })}>Create an account</Link>
-            </div>
+      {(state === 'loading' || moreDishes.length > 0) && <section className="border-y border-sofra-line bg-sofra-sand/60" aria-labelledby="dishes-heading">
+        <div className="sofra-container py-14 sm:py-20">
+          <h2 id="dishes-heading" className="font-display text-3xl leading-tight tracking-[-0.02em] text-sofra-teal sm:text-4xl">On the menus now</h2>
+          <p className="mt-2 max-w-lg text-sm leading-6 text-sofra-muted sm:text-base">A dish from some of the restaurants, at the price the restaurant charges.</p>
+          <div className="mt-8">
+            {state === 'loading' && <>
+              <p className="sr-only" role="status">Loading dishes…</p>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {Array.from({ length: 3 }, (_, index) => <DishCardSkeleton key={index} />)}
+              </div>
+            </>}
+            {state === 'ready' && <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {moreDishes.map((dish) => <li key={`${dish.branch.id}-${dish.product.id}`}><DishCard dish={dish} /></li>)}
+            </ul>}
+          </div>
+        </div>
+      </section>}
+
+      <section id="how-it-works" className="sofra-on-dark scroll-mt-24 bg-sofra-teal text-sofra-on-teal" aria-labelledby="how-heading">
+        <div className="sofra-container py-14 sm:py-20">
+          <h2 id="how-heading" className="max-w-xl font-display text-3xl leading-tight tracking-[-0.02em] sm:text-4xl">How pickup works</h2>
+          <ol className="mt-10 grid gap-8 md:grid-cols-3 md:gap-10">
+            {steps.map((step) => (
+              <li key={step.title}>
+                <StepIcon step={step.icon} />
+                <h3 className="mt-4 font-display text-xl leading-snug">{step.title}</h3>
+                <p className="mt-2 max-w-sm text-sm leading-6 text-sofra-on-teal-muted">{step.body}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-10 flex flex-wrap gap-3">
+            <Link to="/menu" className={buttonStyles({ size: 'lg' })}>Find a restaurant</Link>
+            <Link to="/register" className={buttonStyles({ variant: 'outlineInverse', size: 'lg' })}>Create an account</Link>
           </div>
         </div>
       </section>

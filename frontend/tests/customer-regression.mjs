@@ -293,10 +293,10 @@ async function runHeroRegression() {
   check('broken hero image leaves no oversized block', broken.sectionRect.height < 500, `height=${broken.sectionRect.height.toFixed(1)}px`)
   const fallback = await page.evaluate(() => {
     const row = document.querySelector('[id^="menu-product-"]')?.closest('li')
-    const mark = [...(row?.querySelectorAll('span[aria-hidden="true"]') ?? [])].find((element) => element.querySelector('svg') && element.textContent?.includes('Sofra'))
+    const mark = row?.querySelector('[data-media-placeholder] svg')
     return { hasMark: Boolean(mark), hasImage: Boolean(row?.querySelector('img')) }
   })
-  check('row falls back to the neutral plate mark', fallback.hasMark && !fallback.hasImage, JSON.stringify(fallback))
+  check('row falls back to the illustrated plate placeholder', fallback.hasMark && !fallback.hasImage, JSON.stringify(fallback))
 }
 
 async function readOrderState() {
