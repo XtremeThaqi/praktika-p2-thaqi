@@ -12,6 +12,7 @@ import {
   itemsSummary,
   notificationHref,
   ORDER_STEPS,
+  orderCardTitle,
   orderStepIndex,
   paymentPresentation,
   pickupChoiceLabel,
@@ -253,6 +254,15 @@ test('ready times drop the date when they fall on the same day in the branch tim
   assert.match(formatCustomerTimeOrDate('2026-12-05T23:30:00Z', 'Europe/Belgrade', now), /2026/)
   assert.equal(formatCustomerTimeOrDate(null), null)
   assert.equal(formatCustomerTimeOrDate('nope'), null)
+})
+
+test('order cards lead with the restaurant only when the API sends it', () => {
+  const branch = { id: 1, name: 'Qendër', city: 'Lipjan', timezone: 'Europe/Belgrade', pickup_instructions: null }
+  assert.deepEqual(orderCardTitle({ id: 32, restaurant: { id: 1, name: 'Furra e Çarshisë' }, branch }), { title: 'Furra e Çarshisë', place: 'Qendër, Lipjan · Order #32' })
+  assert.deepEqual(orderCardTitle({ id: 32, restaurant: null, branch }), { title: 'Order #32', place: 'Qendër, Lipjan' })
+  assert.deepEqual(orderCardTitle({ id: 32, branch }), { title: 'Order #32', place: 'Qendër, Lipjan' })
+  assert.deepEqual(orderCardTitle({ id: 32, restaurant: { id: 1, name: '  ' }, branch: null }), { title: 'Order #32', place: '' })
+  assert.deepEqual(orderCardTitle({ id: 7, restaurant: { id: 1, name: 'Lisi' }, branch: null }), { title: 'Lisi', place: 'Order #7' })
 })
 
 test('product deep links resolve only real product anchors', () => {

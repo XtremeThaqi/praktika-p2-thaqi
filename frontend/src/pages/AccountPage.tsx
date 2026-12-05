@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { ApiError, customerOrders, staffBranches, type CustomerOrderDetail, type StaffBranch } from '../lib/api'
-import { accountSummary, customerStatusLabel, formatCustomerDateTime, formatCustomerTimeOrDate, groupCustomerOrders, itemsSummary, ORDER_STEPS, orderStepIndex, pickupChoiceLabel } from '../lib/customer-display'
+import { accountSummary, customerStatusLabel, formatCustomerDateTime, formatCustomerTimeOrDate, groupCustomerOrders, itemsSummary, orderCardTitle, ORDER_STEPS, orderStepIndex, pickupChoiceLabel } from '../lib/customer-display'
 import { euro } from '../lib/public-menu'
 import { PlateIllustration } from '../components/ProductMedia'
 import { buttonStyles } from '../components/ui/buttonStyles'
@@ -14,21 +14,18 @@ function CheckIcon({ className = 'h-4 w-4' }: { className?: string }) {
   return <svg viewBox="0 0 16 16" aria-hidden="true" className={className} {...stroke}><path d="m3.5 8.5 3 3 6-7" /></svg>
 }
 
-function branchLine(order: CustomerOrderDetail): string | null {
-  return order.branch ? `${order.branch.name}, ${order.branch.city}` : null
-}
 
 /** The one thing a customer must act on: an order waiting at the counter. */
 function ReadyOrderCard({ order }: { order: CustomerOrderDetail }) {
   const summary = itemsSummary(order.items, 3)
-  const where = branchLine(order)
+  const { title, place } = orderCardTitle(order)
   const paid = order.payment?.status === 'paid'
   return <article aria-labelledby={`ready-${order.id}`} className="rounded-sofra-lg bg-sofra-teal p-6 text-sofra-on-teal shadow-sofra-lg sm:p-8">
     <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between md:gap-10">
       <div className="min-w-0">
         <p className="inline-flex items-center gap-1.5 rounded-full bg-sofra-saffron px-3 py-1 text-sm font-semibold text-sofra-teal-deep"><CheckIcon />Ready for pickup</p>
         <h2 id={`ready-${order.id}`} className="mt-4 font-display text-3xl leading-tight sm:text-4xl">Your order is ready</h2>
-        <p className="mt-2 text-sofra-on-teal-muted">Order #{order.id}{where ? ` · ${where}` : ''}</p>
+        <p className="mt-2 text-sofra-on-teal-muted"><span className="font-semibold text-sofra-on-teal">{title}</span>{place && ` · ${place}`}</p>
         {summary && <p className="mt-3 leading-7">{summary}</p>}
         {order.branch?.pickup_instructions && <p className="mt-4 max-w-prose rounded-sofra bg-sofra-teal-deep p-3.5 text-sm leading-6"><span className="font-semibold">At the restaurant: </span>{order.branch.pickup_instructions}</p>}
       </div>
@@ -61,12 +58,12 @@ function nextStepLine(order: CustomerOrderDetail): string {
 
 function ActiveOrderCard({ order }: { order: CustomerOrderDetail }) {
   const summary = itemsSummary(order.items)
-  const where = branchLine(order)
+  const { title, place } = orderCardTitle(order)
   return <li className="rounded-sofra border border-sofra-line bg-sofra-field p-5 shadow-sofra-sm">
     <div className="flex items-start justify-between gap-4">
       <div className="min-w-0">
-        <h3 className="font-display text-xl leading-tight text-sofra-teal">Order #{order.id}</h3>
-        {where && <p className="mt-0.5 text-sm text-sofra-muted">{where}</p>}
+        <h3 className="font-display text-xl leading-tight text-sofra-teal">{title}</h3>
+        {place && <p className="mt-0.5 text-sm text-sofra-muted">{place}</p>}
       </div>
       <p className="shrink-0 text-lg font-semibold tabular-nums text-sofra-ink">{euro(order.total_cents)}</p>
     </div>
@@ -84,12 +81,13 @@ function PastOrderRow({ order }: { order: CustomerOrderDetail }) {
   const summary = itemsSummary(order.items)
   const placed = formatCustomerDateTime(order.created_at, order.branch?.timezone)
   const stopped = order.status === 'cancelled' || order.status === 'rejected'
+  const { title, place } = orderCardTitle(order)
   return <li>
     <Link to={`/orders/${order.id}`} className="group flex items-start gap-4 px-4 py-4 transition-colors duration-200 hover:bg-sofra-ivory sm:px-5">
       <div className="min-w-0 flex-1">
-        <p className="text-sofra-ink"><span className="font-semibold group-hover:underline group-hover:underline-offset-4">Order #{order.id}</span>{order.branch && <span className="text-sofra-muted"> · {order.branch.name}</span>}</p>
+        <p className="font-semibold text-sofra-ink group-hover:underline group-hover:underline-offset-4">{title}</p>
         {summary && <p className="mt-0.5 truncate text-sm text-sofra-muted">{summary}</p>}
-        {placed && <p className="mt-0.5 text-xs text-sofra-muted">{placed}</p>}
+        {(placed || place) && <p className="mt-0.5 truncate text-xs text-sofra-muted">{[placed, place].filter(Boolean).join(' · ')}</p>}
       </div>
       <div className="shrink-0 text-right">
         <p className={`tabular-nums ${stopped ? 'text-sofra-muted line-through decoration-sofra-muted/60' : 'text-sofra-ink'}`}>{euro(order.total_cents)}</p>
@@ -257,7 +255,7 @@ export function AccountPage() {
             <p id="profile-email-label" className="text-sm font-semibold text-sofra-ink">Email</p>
             <p aria-labelledby="profile-email-label" aria-describedby="profile-email-help" className="mt-2 flex items-center gap-2 rounded-sofra border border-dashed border-sofra-line-strong px-3 py-2.5 text-sofra-ink">
               <svg viewBox="0 0 16 16" aria-hidden="true" className="h-4 w-4 shrink-0 text-sofra-muted" {...stroke} strokeWidth={1.5}><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>
-              <span className="min-w-0 break-words">{user?.email}</span>
+              <span className="min-w-0 wrap-anywhere">{user?.email}</span>
             </p>
             <p id="profile-email-help" className="mt-2 text-xs leading-5 text-sofra-muted">You sign in with this email. It can’t be changed here.</p>
           </div>

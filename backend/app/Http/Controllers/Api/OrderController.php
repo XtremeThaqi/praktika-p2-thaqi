@@ -46,10 +46,10 @@ class OrderController extends Controller
     public function index(Request $request, OrderPayload $payload): JsonResponse
     {
         $page = Order::where('customer_id', $request->user()->id)
-            ->with(['branch:id,name,city,timezone,pickup_instructions', 'items.options', 'statusHistory', 'readyTimeHistory'])
+            ->with(OrderPayload::CUSTOMER_LIST_RELATIONS)
             ->latest()
             ->paginate(20);
-        $page->setCollection($page->getCollection()->map(fn (Order $order) => $payload->customer($order)));
+        $page->setCollection($page->getCollection()->map(fn (Order $order) => $payload->customer($order, detail: false)));
 
         return response()->json(['data' => $page]);
     }

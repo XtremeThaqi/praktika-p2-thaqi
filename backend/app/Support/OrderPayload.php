@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\Branch;
+use App\Models\OpeningHour;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemPreparationEvent;
@@ -26,30 +28,51 @@ class OrderPayload
         return $this->base($order, $items, $stationId);
     }
 
+    /** Branch columns the customer projection reads; list queries eager load the same set. */
+    public const CUSTOMER_BRANCH_COLUMNS = 'branch:id,restaurant_id,name,city,timezone,pickup_instructions,address_line_1,address_line_2,postal_code,contact_phone';
+
+    /** Relations the customer list projection needs, so each page costs a fixed number of queries. */
+    public const CUSTOMER_LIST_RELATIONS = [
+        self::CUSTOMER_BRANCH_COLUMNS,
+        'branch.restaurant:id,name',
+        'items.options',
+        'payment',
+        'statusHistory',
+        'readyTimeHistory',
+    ];
+
     /**
      * Customer-facing projection for order tracking and reconnect recovery.
      * It intentionally omits staff identities, payment records, station
      * assignments and every other internal fulfillment field.
+     *
+     * The list ($detail = false) adds only the restaurant; the detail adds where
+     * and when to collect: address, phone and opening hours. Missing values are
+     * returned as null, never filled in.
      */
-    public function customer(Order $order): array
+    public function customer(Order $order, bool $detail = true): array
     {
-        $order->loadMissing([
-            'branch:id,name,city,timezone,pickup_instructions',
-            'items.options',
-            'payment',
-            'statusHistory',
-            'readyTimeHistory',
-        ]);
+        $order->loadMissing(self::CUSTOMER_LIST_RELATIONS);
+        if ($detail) {
+            $order->loadMissing(['branch.openingHours' => fn ($hours) => $hours->orderBy('weekday')->orderBy('opens_at')]);
+        }
+
+        $branch = $order->branch;
 
         return [
             'id' => $order->id,
             'branch_id' => $order->branch_id,
-            'branch' => $order->branch ? [
-                'id' => $order->branch->id,
-                'name' => $order->branch->name,
-                'city' => $order->branch->city,
-                'timezone' => $order->branch->timezone,
-                'pickup_instructions' => $order->branch->pickup_instructions,
+            'restaurant' => $branch?->restaurant ? [
+                'id' => $branch->restaurant->id,
+                'name' => $branch->restaurant->name,
+            ] : null,
+            'branch' => $branch ? [
+                'id' => $branch->id,
+                'name' => $branch->name,
+                'city' => $branch->city,
+                'timezone' => $branch->timezone,
+                'pickup_instructions' => $branch->pickup_instructions,
+                ...($detail ? $this->customerBranchDetail($branch) : []),
             ] : null,
             'pickup_mode' => $order->pickup_mode,
             'requested_pickup_at_utc' => $this->iso($order->requested_pickup_at_utc),
@@ -89,6 +112,35 @@ class OrderPayload
                 'changed_at_utc' => $this->iso($history->changed_at_utc),
             ])->values()->all(),
         ];
+    }
+
+    /** Address, phone and opening hours for collecting a customer order. */
+    private function customerBranchDetail(Branch $branch): array
+    {
+        $hours = $branch->openingHours
+            ->sortBy([['weekday', 'asc'], ['opens_at', 'asc']])
+            ->map(fn (OpeningHour $hour) => [
+                'weekday' => $hour->weekday,
+                'opens_at' => substr((string) $hour->opens_at, 0, 5),
+                'closes_at' => substr((string) $hour->closes_at, 0, 5),
+                'closes_next_day' => (bool) $hour->closes_next_day,
+            ])
+            ->values()
+            ->all();
+
+        return [
+            'address_line_1' => $this->filled($branch->address_line_1),
+            'address_line_2' => $this->filled($branch->address_line_2),
+            'postal_code' => $this->filled($branch->postal_code),
+            'contact_phone' => $this->filled($branch->contact_phone),
+            // Weekday 1 = Monday … 7 = Sunday, times in the branch timezone above. Null when none are saved.
+            'opening_hours' => $hours === [] ? null : $hours,
+        ];
+    }
+
+    private function filled(?string $value): ?string
+    {
+        return $value === null || trim($value) === '' ? null : $value;
     }
 
     /**

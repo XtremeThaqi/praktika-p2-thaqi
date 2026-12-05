@@ -14,6 +14,17 @@ export function customerStatusLabel(status: string): string {
   return CUSTOMER_STATUS_LABELS[status] ?? status
 }
 
+/**
+ * Heading and place line for an order card: the restaurant leads when the API
+ * provides it; otherwise the order number does, as before.
+ */
+export function orderCardTitle(order: Pick<CustomerOrderDetail, 'id' | 'restaurant' | 'branch'>): { title: string; place: string } {
+  const branch = order.branch ? `${order.branch.name}, ${order.branch.city}` : null
+  const restaurant = order.restaurant?.name?.trim()
+  if (restaurant) return { title: restaurant, place: [branch, `Order #${order.id}`].filter(Boolean).join(' · ') }
+  return { title: `Order #${order.id}`, place: branch ?? '' }
+}
+
 /** The four steps a customer sees for an order in progress. */
 export const ORDER_STEPS = ['Placed', 'Accepted', 'Preparing', 'Ready'] as const
 
