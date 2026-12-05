@@ -16,8 +16,8 @@ function dishCount(count: number) {
 
 /**
  * One restaurant branch in a directory. Shows only what the public branch list
- * returns: names, city, street address, description and dish count. No hours,
- * open status, cuisine or imagery, because the list does not provide them.
+ * returns: business category, names, city, street address, description and dish
+ * count. No hours, open status or imagery, because the list does not provide them.
  */
 export function RestaurantCard({ branch }: { branch: PublicBranchSummary }) {
   return (
@@ -25,6 +25,7 @@ export function RestaurantCard({ branch }: { branch: PublicBranchSummary }) {
       to={`/menu/${branch.id}`}
       className="group flex h-full flex-col rounded-sofra border border-sofra-line bg-sofra-field p-4 shadow-sofra-sm transition-colors duration-200 hover:border-sofra-teal sm:p-6"
     >
+      {branch.restaurant.business_category && <span className="mb-1 block text-sm text-sofra-muted">{branch.restaurant.business_category.name}</span>}
       <span className="block break-words font-display text-xl leading-tight text-sofra-teal transition-colors duration-200 group-hover:text-sofra-paprika-text sm:text-2xl">
         {branch.restaurant.name}
       </span>
