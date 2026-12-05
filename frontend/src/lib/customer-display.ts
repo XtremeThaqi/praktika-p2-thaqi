@@ -1,10 +1,14 @@
 import type { CustomerOrderDetail, CustomerOrderItem, CustomerNotification } from './api'
 
+/**
+ * The one set of status names customers see: tracking, account cards, order
+ * activity and the progress steps all read from here.
+ */
 export const CUSTOMER_STATUS_LABELS: Record<string, string> = {
-  pending: 'Order placed',
+  pending: 'Placed',
   accepted: 'Accepted',
-  preparing: 'Being prepared',
-  ready: 'Ready for pickup',
+  preparing: 'Preparing',
+  ready: 'Ready',
   completed: 'Collected',
   rejected: 'Rejected',
   cancelled: 'Cancelled',
@@ -26,7 +30,12 @@ export function orderCardTitle(order: Pick<CustomerOrderDetail, 'id' | 'restaura
 }
 
 /** The four steps a customer sees for an order in progress. */
-export const ORDER_STEPS = ['Placed', 'Accepted', 'Preparing', 'Ready'] as const
+export const ORDER_STEPS = [
+  CUSTOMER_STATUS_LABELS.pending,
+  CUSTOMER_STATUS_LABELS.accepted,
+  CUSTOMER_STATUS_LABELS.preparing,
+  CUSTOMER_STATUS_LABELS.ready,
+] as const
 
 /** Position of an in-progress order in ORDER_STEPS, or -1 for finished orders. */
 export function orderStepIndex(status: string): number {

@@ -23,7 +23,7 @@ function ReadyOrderCard({ order }: { order: CustomerOrderDetail }) {
   return <article aria-labelledby={`ready-${order.id}`} className="rounded-sofra-lg bg-sofra-teal p-6 text-sofra-on-teal shadow-sofra-lg sm:p-8">
     <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between md:gap-10">
       <div className="min-w-0">
-        <p className="inline-flex items-center gap-1.5 rounded-full bg-sofra-saffron px-3 py-1 text-sm font-semibold text-sofra-teal-deep"><CheckIcon />Ready for pickup</p>
+        <p className="inline-flex items-center gap-1.5 rounded-full bg-sofra-saffron px-3 py-1 text-sm font-semibold text-sofra-teal-deep"><CheckIcon />{customerStatusLabel('ready')}</p>
         <h2 id={`ready-${order.id}`} className="mt-4 font-display text-3xl leading-tight sm:text-4xl">Your order is ready</h2>
         <p className="mt-2 text-sofra-on-teal-muted"><span className="font-semibold text-sofra-on-teal">{title}</span>{place && ` · ${place}`}</p>
         {summary && <p className="mt-3 leading-7">{summary}</p>}

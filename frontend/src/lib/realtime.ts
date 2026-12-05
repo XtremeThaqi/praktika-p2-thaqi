@@ -156,12 +156,28 @@ export function getRealtimeState(): ConnectionState {
   return currentState()
 }
 
+const orderEventListeners = new Set<(event: OrderStateEvent) => void>()
+
+/**
+ * Hear every order event on channels this page already follows, without
+ * joining any channel. The notification bell uses it to re-check its count.
+ */
+export function onAnyOrderEvent(listener: (event: OrderStateEvent) => void): Unsubscribe {
+  orderEventListeners.add(listener)
+  return () => {
+    orderEventListeners.delete(listener)
+  }
+}
+
 const channelHub = createSubscriptionHub<OrderStateEvent>((channel, dispatch) => {
   const echo = ensureClient()
   if (!echo) return () => {}
 
   const subscription = echo.private(channel)
-  const handler = (payload: OrderStateEvent) => dispatch(payload)
+  const handler = (payload: OrderStateEvent) => {
+    dispatch(payload)
+    orderEventListeners.forEach((listener) => listener(payload))
+  }
   subscription.listen('.OrderStateChanged', handler)
 
   return () => {
@@ -181,4 +197,13 @@ export function subscribeToManagerOrders(branchId: number, listener: (event: Ord
 export function subscribeToKitchenOrders(branchId: number, stationId: number | null, listener: (event: OrderStateEvent) => void): Unsubscribe {
   const channel = stationId === null ? `branches.${branchId}.kitchen` : `stations.${stationId}`
   return channelHub(channel, listener)
+}
+
+/**
+ * Ask the transport to try again now (rate limited). The tracking page calls
+ * this on a timer while live updates are down, so recovery does not depend on
+ * the browser firing an online or visibility event.
+ */
+export function retryRealtimeConnection(): void {
+  attemptTransportReconnect()
 }

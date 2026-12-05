@@ -355,7 +355,7 @@ async function runPaymentMatrix() {
     {
       name: 'pending/unpaid',
       fixture: orderFixture({ status: 'pending', payment: { status: 'unpaid' } }),
-      status: 'Order placed',
+      status: 'Placed',
       payment: 'Pay at pickup.',
       banner: null,
     },

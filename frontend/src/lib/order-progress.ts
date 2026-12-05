@@ -1,3 +1,5 @@
+import { CUSTOMER_STATUS_LABELS as names } from './customer-display.ts'
+
 export type ProgressStageKey = 'placed' | 'accepted' | 'preparing' | 'ready' | 'collected'
 
 export type ProgressStage = {
@@ -25,11 +27,11 @@ export function stageStateLabel(state: ProgressStageState['state']): string {
 }
 
 export const ORDER_PROGRESS_STAGES: ProgressStage[] = [
-  { key: 'placed', label: 'Placed', description: 'We received your order.' },
-  { key: 'accepted', label: 'Accepted', description: 'The restaurant accepted your order.' },
-  { key: 'preparing', label: 'Preparing', description: 'Your dishes are being prepared.' },
-  { key: 'ready', label: 'Ready', description: 'Collect your order at the counter.' },
-  { key: 'collected', label: 'Collected', description: 'Your order has been handed over.' },
+  { key: 'placed', label: names.pending, description: 'We received your order.' },
+  { key: 'accepted', label: names.accepted, description: 'The restaurant accepted your order.' },
+  { key: 'preparing', label: names.preparing, description: 'Your dishes are being prepared.' },
+  { key: 'ready', label: names.ready, description: 'Collect your order at the counter.' },
+  { key: 'collected', label: names.completed, description: 'Your order has been handed over.' },
 ]
 
 const stageStatus: Record<ProgressStageKey, string> = {

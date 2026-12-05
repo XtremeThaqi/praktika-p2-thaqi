@@ -504,7 +504,7 @@ export function CartPage() {
         </>}>This can’t be undone.</CartNotice>}
 
         <div className="pt-4">
-          {menu ? <BranchPickupCard menu={menu} idPrefix="cart" title={`Pickup from ${menu.restaurant.name}`} subtitle={menu.branch.name} showOpenState wide>
+          {menu ? <BranchPickupCard branch={menu.branch} idPrefix="cart" title={`Pickup from ${menu.restaurant.name}`} subtitle={menu.branch.name} showOpenState wide>
             <Link to={`/menu/${branch.id}`} className="sofra-link mt-4 inline-block text-sm">See the full {menu.restaurant.name} menu</Link>
           </BranchPickupCard> : <section className="rounded-sofra border border-sofra-line bg-sofra-field p-5" aria-label="Pickup details">
             <h2 className="font-display text-lg text-sofra-teal">Pickup from {branch.restaurantName}</h2>
