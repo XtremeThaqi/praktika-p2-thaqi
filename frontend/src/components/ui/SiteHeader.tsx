@@ -60,21 +60,15 @@ export function SiteHeader({ mainId }: Props) {
           <BrandMark />
 
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <Link to="/cart" className={cartClass} aria-label={`Cart, ${count} ${count === 1 ? 'item' : 'items'}`}>
-              <span>Cart</span>
-              {nav.showCartCount && <span className={cartBadge} aria-hidden="true">{count}</span>}
-            </Link>
-
             <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
               <NavLink to="/menu" className={navLinkClass}>Menus</NavLink>
-              <Link to="/#how-it-works" className={navItem}>How it works</Link>
+              {nav.showHowItWorks && <Link to="/#how-it-works" className={navItem}>How it works</Link>}
               {authReady && (nav.signedIn ? (
                 <>
                   {nav.showStaffBranches && (
                     <Link to="/account#branches" className={`${navItem} hidden lg:inline-flex`}>Branches</Link>
                   )}
-                  <NavLink to="/account" className={navLinkClass}>Account</NavLink>
-                  <NotificationCenter />
+                  <NavLink to="/account" end className={navLinkClass}>Your orders</NavLink>
                   <button type="button" onClick={handleSignOut} disabled={signingOut} className={signOutClass}>
                     {signingOut ? 'Signing out…' : 'Sign out'}
                   </button>
@@ -86,6 +80,13 @@ export function SiteHeader({ mainId }: Props) {
                 </>
               ))}
             </nav>
+
+            {authReady && nav.signedIn && <NotificationCenter />}
+
+            <Link to="/cart" className={cartClass} aria-label={`Cart, ${count} ${count === 1 ? 'item' : 'items'}`}>
+              <span>Cart</span>
+              {nav.showCartCount && <span className={cartBadge} aria-hidden="true">{count}</span>}
+            </Link>
 
             <button
               type="button"
@@ -103,17 +104,13 @@ export function SiteHeader({ mainId }: Props) {
           <div id="mobile-customer-nav" className="border-t border-sofra-line bg-sofra-ivory">
             <nav aria-label="Mobile" className="sofra-container grid gap-1 py-4">
               <Link to="/menu" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>Menus</Link>
-              <Link to="/#how-it-works" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>How it works</Link>
+              {nav.showHowItWorks && <Link to="/#how-it-works" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>How it works</Link>}
               {authReady && (nav.signedIn ? (
                 <>
-                  <Link to="/account#orders" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>Orders</Link>
-                  <Link to="/account" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>Account</Link>
+                  <Link to="/account" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>Your orders</Link>
                   {nav.showStaffBranches && (
                     <Link to="/account#branches" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>Branches</Link>
                   )}
-                  <div className="border-t border-sofra-line pt-2">
-                    <NotificationCenter />
-                  </div>
                   <button type="button" onClick={() => { setOpen(false); void handleSignOut() }} disabled={signingOut} className={signOutClass}>
                     {signingOut ? 'Signing out…' : 'Sign out'}
                   </button>

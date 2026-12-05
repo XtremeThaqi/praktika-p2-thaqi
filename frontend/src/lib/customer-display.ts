@@ -14,6 +14,26 @@ export function customerStatusLabel(status: string): string {
   return CUSTOMER_STATUS_LABELS[status] ?? status
 }
 
+/** The four steps a customer sees for an order in progress. */
+export const ORDER_STEPS = ['Placed', 'Accepted', 'Preparing', 'Ready'] as const
+
+/** Position of an in-progress order in ORDER_STEPS, or -1 for finished orders. */
+export function orderStepIndex(status: string): number {
+  return ({ pending: 0, accepted: 1, preparing: 2, ready: 3 } as Record<string, number>)[status] ?? -1
+}
+
+/** One line under the account greeting, from the real order statuses only. */
+export function accountSummary(orders: Array<Pick<CustomerOrderDetail, 'status'>>): string {
+  const ready = orders.filter((order) => order.status === 'ready').length
+  const active = orders.filter((order) => isActiveOrder(order.status)).length
+  if (ready === 1) return 'Your order is ready for pickup.'
+  if (ready > 1) return `${ready} orders are ready for pickup.`
+  if (active === 1) return 'You have one order in progress.'
+  if (active > 1) return `You have ${active} orders in progress.`
+  if (orders.length > 0) return 'Nothing in progress right now.'
+  return 'Your orders will appear here.'
+}
+
 export function isActiveOrder(status: string): boolean {
   return status === 'pending' || status === 'accepted' || status === 'preparing' || status === 'ready'
 }
@@ -29,6 +49,24 @@ export function formatCustomerDateTime(iso: string | null | undefined, timeZone?
       timeStyle: 'short',
       ...(timeZone ? { timeZone } : {}),
     }).format(date)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Time only when the moment falls on the same calendar day (in the branch's
+ * timezone) as `now`, otherwise the full date and time.
+ */
+export function formatCustomerTimeOrDate(iso: string | null | undefined, timeZone?: string, now: Date = new Date()): string | null {
+  if (!iso) return null
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return null
+  try {
+    const zone = timeZone ? { timeZone } : {}
+    const day = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', ...zone })
+    if (day.format(date) !== day.format(now)) return formatCustomerDateTime(iso, timeZone)
+    return new Intl.DateTimeFormat(undefined, { timeStyle: 'short', ...zone }).format(date)
   } catch {
     return null
   }

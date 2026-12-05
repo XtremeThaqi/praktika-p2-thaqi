@@ -8,6 +8,8 @@ export type CustomerNavActions = {
   signedIn: boolean
   showStaffBranches: boolean
   showCartCount: boolean
+  /** The explainer is for newcomers; signed-in customers already know how pickup works. */
+  showHowItWorks: boolean
 }
 
 /**
@@ -20,5 +22,6 @@ export function customerNavActions({ signedIn, isStaff, itemCount }: CustomerNav
     signedIn,
     showStaffBranches: signedIn && isStaff,
     showCartCount: itemCount > 0,
+    showHowItWorks: !signedIn,
   }
 }
