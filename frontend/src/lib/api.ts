@@ -108,10 +108,29 @@ export type CustomerOrderReadyTimeHistory = {
   reason: string
   changed_at_utc: string
 }
+export type CustomerOrderOpeningHour = { weekday: number; opens_at: string; closes_at: string; closes_next_day: boolean }
+/**
+ * Branch details on a customer order. The address, phone and opening hours are
+ * sent only by the order detail (and cancel) routes; missing values are null.
+ */
+export type CustomerOrderBranch = {
+  id: number
+  name: string
+  city: string
+  timezone: string
+  pickup_instructions: string | null
+  address_line_1?: string | null
+  address_line_2?: string | null
+  postal_code?: string | null
+  contact_phone?: string | null
+  opening_hours?: CustomerOrderOpeningHour[] | null
+}
 export type CustomerOrderDetail = {
   id: number
   branch_id: number
-  branch: { id: number; name: string; city: string; timezone: string; pickup_instructions: string | null } | null
+  /** The branch's restaurant. Sent by the list and detail routes since Phase 5b. */
+  restaurant?: { id: number; name: string } | null
+  branch: CustomerOrderBranch | null
   pickup_mode: 'asap' | 'scheduled'
   requested_pickup_at_utc: string | null
   estimated_ready_at_utc: string | null
