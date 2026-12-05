@@ -182,6 +182,41 @@ class CustomerOrderDetailTest extends TestCase
             ->assertJsonCount(2, 'data.branch.opening_hours');
     }
 
+    public function test_can_cancel_follows_the_customer_cancel_rule(): void
+    {
+        $customer = User::factory()->create();
+        $expectedById = [];
+        foreach (['pending' => true, 'accepted' => false, 'preparing' => false, 'ready' => false, 'completed' => false, 'rejected' => false, 'cancelled' => false] as $status => $expected) {
+            $order = $this->orderFor($customer, status: $status);
+            $expectedById[$order->id] = $expected;
+            $this->actingAs($customer)->getJson("/api/orders/{$order->id}")->assertOk()->assertJsonPath('data.can_cancel', $expected);
+        }
+        // The list carries the same flag (order of equal timestamps is not fixed, so match by id).
+        $listed = collect($this->actingAs($customer)->getJson('/api/orders')->assertOk()->json('data.data'))->mapWithKeys(fn ($order) => [$order['id'] => $order['can_cancel']])->all();
+        ksort($listed);
+        $this->assertSame($expectedById, $listed);
+    }
+
+    public function test_cancel_is_refused_once_the_restaurant_has_accepted_and_nothing_changes(): void
+    {
+        $customer = User::factory()->create();
+        $order = $this->orderFor($customer, status: 'accepted');
+
+        $this->actingAs($customer)->postJson("/api/orders/{$order->id}/cancel")->assertStatus(409);
+        $this->assertSame('accepted', $order->fresh()->status);
+        $this->actingAs($customer)->getJson("/api/orders/{$order->id}")->assertJsonPath('data.status', 'accepted')->assertJsonPath('data.can_cancel', false);
+    }
+
+    public function test_a_pending_cancel_returns_the_cancelled_order_that_can_no_longer_be_cancelled(): void
+    {
+        $customer = User::factory()->create();
+        $order = $this->orderFor($customer);
+
+        $this->actingAs($customer)->postJson("/api/orders/{$order->id}/cancel")->assertOk()
+            ->assertJsonPath('data.status', 'cancelled')
+            ->assertJsonPath('data.can_cancel', false);
+    }
+
     public function test_order_list_makes_a_fixed_number_of_queries_regardless_of_order_count(): void
     {
         $customer = User::factory()->create();

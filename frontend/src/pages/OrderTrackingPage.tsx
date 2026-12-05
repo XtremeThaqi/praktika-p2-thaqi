@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { BranchPickupCard } from '../components/BranchPickupCard'
+import { CancelOrderDialog } from '../components/CancelOrderDialog'
 import { LiveIndicator } from '../components/LiveIndicator'
 import { PickupCodePanel } from '../components/PickupCodePanel'
 import { buttonStyles } from '../components/ui/buttonStyles'
-import { customerOrder, type CustomerOrderDetail } from '../lib/api'
+import { ApiError, cancelCustomerOrder, customerOrder, type CustomerOrderDetail } from '../lib/api'
 import { errorMessage } from '../lib/management-ui'
 import { retryRealtimeConnection, subscribeToOrder, subscribeToRealtimeState } from '../lib/realtime'
 import {
@@ -17,7 +18,7 @@ import {
 import { serverClockOffset } from '../lib/order-workflow'
 import { formatCustomerTimeOrDate, orderCardTitle, paymentPresentation } from '../lib/customer-display'
 import { orderProgress, stageStateLabel, type ProgressStageState } from '../lib/order-progress'
-import { liveIndicator, orderActivity, pickupTimeCard, trackingSummary, type TrackingTone } from '../lib/order-tracking'
+import { cancelRefusedMessage, canCustomerCancel, liveIndicator, orderActivity, pickupTimeCard, trackingSummary, type TrackingTone } from '../lib/order-tracking'
 import { euro } from '../lib/public-menu'
 
 /** While live updates are down, try the socket again and re-read the order this often. */
@@ -85,6 +86,10 @@ export function OrderTrackingPage() {
   const [downSince, setDownSince] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [clockOffset, setClockOffset] = useState(0)
+  const [cancelOpen, setCancelOpen] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  const [cancelError, setCancelError] = useState('')
+  const [cancelNotice, setCancelNotice] = useState('')
   const guard = useRef(createLatestRequestGuard())
   const previousConnection = useRef<ConnectionState | null>(null)
   const latestVersion = useRef(0)
@@ -165,9 +170,59 @@ export function OrderTrackingPage() {
     return () => window.clearInterval(timer)
   }, [live, connection, id, load])
 
+  // Coming back online or back to the tab: reconnect now and re-read the
+  // order, rather than waiting for the socket library's back-off.
+  useEffect(() => {
+    if (!Number.isInteger(id) || id < 1) return
+    const nudge = () => {
+      retryRealtimeConnection()
+      refreshGate.current?.request(() => load())
+    }
+    const onVisible = () => { if (document.visibilityState === 'visible') nudge() }
+    window.addEventListener('online', nudge)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.removeEventListener('online', nudge)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [id, load])
+
   function refreshNow() {
     retryRealtimeConnection()
     void load()
+  }
+
+  async function confirmCancel() {
+    if (!order) return
+    setCancelling(true)
+    setCancelError('')
+    try {
+      const cancelled = await cancelCustomerOrder(order.id)
+      latestVersion.current = Math.max(latestVersion.current, cancelled.status_version)
+      setOrder(cancelled)
+      setCancelNotice('')
+      setCancelOpen(false)
+      document.getElementById('status-heading')?.focus()
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 409) {
+        // The restaurant moved first. Show what is true now and say why.
+        setCancelOpen(false)
+        try {
+          const current = await customerOrder(order.id)
+          latestVersion.current = Math.max(latestVersion.current, current.status_version)
+          setOrder(current)
+          setCancelNotice(cancelRefusedMessage(current.status, Boolean(current.branch?.contact_phone?.trim())))
+        } catch {
+          setCancelNotice(cancelRefusedMessage('accepted', Boolean(order.branch?.contact_phone?.trim())))
+          void load()
+        }
+        document.getElementById('status-heading')?.focus()
+      } else {
+        setCancelError(`We couldn’t cancel your order. ${errorMessage(cause)}`)
+      }
+    } finally {
+      setCancelling(false)
+    }
   }
 
   if (!Number.isInteger(id) || id < 1) {
@@ -225,7 +280,7 @@ export function OrderTrackingPage() {
             {!stopped && summary.tone !== 'done' && <LiveIndicator state={indicator} onDark={ready} refreshing={loading} onRefresh={refreshNow} />}
           </div>
 
-          <h2 id="status-heading" className={`mt-5 flex items-center gap-3 font-display text-4xl leading-none tracking-tight sm:text-5xl ${ready ? 'text-sofra-on-teal' : stopped ? 'text-sofra-ink' : 'text-sofra-teal'}`}>
+          <h2 id="status-heading" tabIndex={-1} className={`mt-5 flex items-center outline-none gap-3 font-display text-4xl leading-none tracking-tight sm:text-5xl ${ready ? 'text-sofra-on-teal' : stopped ? 'text-sofra-ink' : 'text-sofra-teal'}`}>
             {summary.status}
           </h2>
           <p className={`mt-3 text-lg leading-7 ${ready ? 'text-sofra-on-teal' : 'text-sofra-ink'}`}>{summary.lead}</p>
@@ -239,6 +294,11 @@ export function OrderTrackingPage() {
             {phone && <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className="sofra-link">Call the restaurant</a>}
           </div>}
 
+          {canCustomerCancel(order) && !cancelNotice && <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button type="button" onClick={() => { setCancelError(''); setCancelOpen(true) }} className={buttonStyles({ variant: 'secondary', size: 'sm' })}>Cancel order</button>
+            <p className="text-sm text-sofra-muted">Possible until the restaurant accepts it.</p>
+          </div>}
+
           {summary.tone === 'done' && <div className="mt-6"><Link to={`/menu/${order.branch_id}`} className={buttonStyles({ variant: 'secondary' })}>Order again</Link></div>}
 
           {!stopped && <div className={`mt-7 border-t pt-5 ${ready ? 'border-sofra-on-teal/20' : 'border-sofra-line'}`}>
@@ -247,6 +307,8 @@ export function OrderTrackingPage() {
 
           {indicator === 'failed' && !stopped && summary.tone !== 'done' && <p className={`mt-5 text-sm ${ready ? 'text-sofra-on-teal' : 'text-sofra-muted'}`}>We couldn’t reconnect for live updates. Refresh to see the latest.</p>}
         </section>
+
+        {cancelNotice && <p role="alert" className="rounded-sofra border border-sofra-line bg-sofra-ivory p-4 text-sm leading-6 text-sofra-ink">{cancelNotice}</p>}
 
         {error && <p role="alert" className="rounded-sofra bg-sofra-warning-soft p-4 text-sm leading-6 text-sofra-warning">We couldn’t check for updates just now. You’re seeing the last update.</p>}
 
@@ -310,5 +372,13 @@ export function OrderTrackingPage() {
         </details>}
       </div>
     </div>
+
+    {cancelOpen && <CancelOrderDialog
+      restaurant={order.restaurant?.name?.trim() || 'The restaurant'}
+      busy={cancelling}
+      error={cancelError}
+      onConfirm={() => void confirmCancel()}
+      onDismiss={() => setCancelOpen(false)}
+    />}
   </main>
 }

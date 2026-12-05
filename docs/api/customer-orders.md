@@ -6,7 +6,7 @@ Signed-in customers read their own orders through these routes. All are under `/
 | --- | --- | --- |
 | `GET` | `/api/orders` | The caller's orders, newest first, 20 per page |
 | `GET` | `/api/orders/{order}` | One of the caller's orders, for tracking |
-| `POST` | `/api/orders/{order}/cancel` | Cancel one of the caller's pending orders; returns the same shape as the detail route |
+| `POST` | `/api/orders/{order}/cancel` | Cancel one of the caller's pending orders; returns the same shape as the detail route. `409` once the order is no longer pending (for example, the restaurant accepted it first); nothing changes |
 
 Placing an order (`POST /api/orders`) is not covered here. The pickup code (`GET /api/orders/{order}/pickup-code`) is described in [pickup handover](pickup-handover.md).
 
@@ -49,6 +49,7 @@ The list makes a fixed number of database queries per page, however many orders 
     "capacity_released_at_utc": null,
     "status": "pending",
     "status_version": 1,
+    "can_cancel": true,
     "total_cents": 350,
     "payment": { "status": "unpaid" },
     "server_time_utc": "2026-12-05T21:00:00+00:00",
@@ -77,9 +78,18 @@ The list makes a fixed number of database queries per page, however many orders 
 | Field | In list | In detail | Notes |
 | --- | --- | --- | --- |
 | `restaurant` | yes | yes | `{ id, name }` of the branch's restaurant, or `null` if the branch is missing. |
+| `can_cancel` | yes | yes | `true` while the customer may still cancel. Computed from the same rule the cancel route enforces (`OrderWorkflow::CUSTOMER_CANCELLABLE_STATUSES`, today only `pending`). Added in Phase 6a. |
 | `branch.id`, `name`, `city`, `timezone`, `pickup_instructions` | yes | yes | Unchanged. `pickup_instructions` is `null` when none are saved. |
 | `branch.address_line_1`, `address_line_2`, `postal_code` | no | yes | `null` when missing or blank. |
 | `branch.contact_phone` | no | yes | `null` when missing or blank. Never filled in. |
 | `branch.opening_hours` | no | yes | The branch's saved hours, sorted by `weekday` (1 = Monday … 7 = Sunday) then `opens_at`. Times are `HH:MM` in `branch.timezone`; `closes_next_day` marks a shift that ends after midnight. `null` when the branch has no saved hours. These are the branch's current hours, not a snapshot from when the order was placed. |
 
 All other fields are unchanged. `restaurant` and the branch fields above were added in Phase 5b; no existing field was renamed or removed.
+
+## Live notifications
+
+Customer notifications (`order_ready`, `deadline_changed`) are still saved to the database and read through `/api/notifications` as before. Since Phase 6a each one is also broadcast on the customer's private channel `private-users.{userId}`.
+
+- Authorization (`POST /api/broadcasting/auth`): a signed-in user may join only their own `users.{id}` channel; another user's channel is `403`, a guest is `401`.
+- Event: Laravel's `Illuminate\Notifications\Events\BroadcastNotificationCreated` (Echo's `.notification()` listener). The payload is the saved notification's data (`kind`, `title`, `message`, `order_id`, `tracking_path`, and `estimated_ready_at_utc` for deadline changes) plus the notification `id` and `type`.
+- A failed broadcast never fails the order change or loses the saved notification: the publisher logs it. Clients should treat the broadcast as a prompt and read the unread count from the API.

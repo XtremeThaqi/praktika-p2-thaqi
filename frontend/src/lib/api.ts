@@ -137,6 +137,8 @@ export type CustomerOrderDetail = {
   preparation_started_at_utc: string | null
   status: string
   status_version: number
+  /** Whether the customer may still cancel; the cancel route enforces the same rule. Since Phase 6a. */
+  can_cancel?: boolean
   total_cents: number
   server_time_utc: string
   created_at: string
@@ -151,6 +153,11 @@ export async function createOrder(input: { branch_id: number; pickup_mode: 'asap
 }
 export async function customerOrders(): Promise<CustomerOrderDetail[]> { return (await request<{ data: { data: CustomerOrderDetail[] } }>('/api/orders')).data.data }
 export async function customerOrder(orderId: number): Promise<CustomerOrderDetail> { return (await request<{ data: CustomerOrderDetail }>(`/api/orders/${orderId}`)).data }
+/** Cancel a pending order. A 409 means the order is no longer pending. */
+export async function cancelCustomerOrder(orderId: number): Promise<CustomerOrderDetail> {
+  await csrf()
+  return (await request<{ data: CustomerOrderDetail }>(`/api/orders/${orderId}/cancel`, { method: 'POST' })).data
+}
 export async function customerNotifications(): Promise<{ items: CustomerNotification[]; unreadCount: number }> {
   const response = await request<{ data: CustomerNotification[]; meta: { unread_count: number } }>('/api/notifications')
   return { items: response.data, unreadCount: response.meta.unread_count }
