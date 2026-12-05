@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   addLine, canonicalChoices, editLine, emptyCart, estimatedSubtotal, itemCount,
-  makeLine, removeLine, restoreCart, unitCents, updateQuantity, validateSelection,
+  makeLine, removeLine, restoreCart, restoreLine, unitCents, updateQuantity, validateSelection,
 } from '../src/lib/cart-domain.ts'
 
 const branch = { id: 3, name: 'Center', restaurantName: 'Demo restaurant' }
@@ -50,6 +50,32 @@ test('adds, merges, edits, counts, removes and clears cart lines without mixing 
   assert.equal(cart.lines.length, 1)
   cart = removeLine(cart, 'line-3')
   assert.deepEqual(cart, emptyCart())
+})
+
+test('undo puts a removed line back where it was, with its quantity, options and note', () => {
+  let cart = addLine(emptyCart(), branch, makeLine(branch.id, product, [11], 1, '', 'a'))
+  const middle = makeLine(branch.id, product, [12, 21], 3, 'Well done', 'b')
+  cart = addLine(cart, branch, middle)
+  cart = addLine(cart, branch, makeLine(branch.id, product, [11, 22], 1, '', 'c'))
+
+  const removed = removeLine(cart, 'b')
+  assert.deepEqual(restoreLine(removed, branch, middle, 1), cart)
+
+  // The last line: the cart had no branch left, and gets it back.
+  const only = addLine(emptyCart(), branch, middle)
+  const emptied = removeLine(only, 'b')
+  assert.equal(emptied.branch, null)
+  assert.deepEqual(restoreLine(emptied, branch, middle, 0), only)
+
+  // Same dish and options added again meanwhile: quantities merge.
+  const readded = addLine(removed, branch, makeLine(branch.id, product, [21, 12], 1, 'Well done', 'd'))
+  const merged = restoreLine(readded, branch, middle, 1)
+  assert.equal(merged.lines.length, 3)
+  assert.equal(merged.lines.find((line) => line.id === 'd').quantity, 4)
+
+  // A cart that now belongs to another branch is never mixed.
+  const other = addLine(emptyCart(), { ...branch, id: 4 }, makeLine(4, product, [11], 1, '', 'e'))
+  assert.throws(() => restoreLine(other, branch, middle, 0), /branch_conflict/)
 })
 
 test('rejects invalid quantity and bounded line rules', () => {

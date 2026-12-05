@@ -119,3 +119,8 @@ export function hourRange(hour: PublicOpeningHour): string {
 export function dishCount(menu: PublicMenu): number {
   return menu.categories.reduce((total, category) => total + category.products.length, 0)
 }
+
+/** A dialable tel: value: digits and a leading plus only. */
+export function phoneHref(phone: string): string {
+  return phone.replace(/[^\d+]/g, '')
+}

@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { ApiError } from '../lib/api'
+import { safeAfterAuthPath } from '../lib/auth-redirect'
 import { buttonStyles } from '../components/ui/buttonStyles'
 
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
@@ -16,9 +17,12 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [fields, setFields] = useState<Record<string, string[]>>({})
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
+  // Where to go once signed in: back to the page that sent the customer here (the cart), if it is a safe in-app path.
+  const destination = safeAfterAuthPath((location.state as { from?: unknown } | null)?.from)
 
   if (loading) return <main className="sofra-container flex-1 py-20" role="status">Checking your session…</main>
-  if (user) return <Navigate to="/account" replace />
+  // Also reached right after a successful submit, when the user is set; so it must use the same destination.
+  if (user) return <Navigate to={destination} replace />
 
   function focusFirstProblem(problemFields: Record<string, string[]>) {
     const first = (['name', 'email', 'password', 'confirmation'] as const).find((key) => problemFields[key])
@@ -40,8 +44,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     try {
       if (mode === 'login') await signIn(email, password)
       else await signUp(name, email, password, confirmation)
-      const from = (location.state as { from?: string } | null)?.from
-      navigate(from && from.startsWith('/') && !from.startsWith('//') ? from : '/account', { replace: true })
+      navigate(destination, { replace: true })
     } catch (cause) {
       if (cause instanceof ApiError) {
         setError(cause.status === 419 ? 'Your session expired. Please try again.' : cause.message)

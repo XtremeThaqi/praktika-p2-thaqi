@@ -18,7 +18,7 @@ export function SiteFooter() {
         </div>
 
         <nav aria-label="Explore Sofra">
-          <h2 className="sofra-eyebrow text-sofra-on-teal-muted">Explore</h2>
+          <h2 className="text-sm font-semibold text-sofra-on-teal-muted">Explore</h2>
           <ul className="mt-5 space-y-3 text-sm">
             <li><Link to="/menu" className="text-sofra-on-teal transition-colors duration-200 hover:text-sofra-saffron">Restaurant menus</Link></li>
             <li><Link to="/#how-it-works" className="text-sofra-on-teal transition-colors duration-200 hover:text-sofra-saffron">How ordering works</Link></li>
@@ -27,7 +27,7 @@ export function SiteFooter() {
         </nav>
 
         <div>
-          <h2 className="sofra-eyebrow text-sofra-on-teal-muted">Account</h2>
+          <h2 className="text-sm font-semibold text-sofra-on-teal-muted">Account</h2>
           <ul className="mt-5 space-y-3 text-sm">
             {user ? <>
               <li><Link to="/account#orders" className="text-sofra-on-teal transition-colors duration-200 hover:text-sofra-saffron">Your orders</Link></li>

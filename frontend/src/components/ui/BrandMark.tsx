@@ -22,11 +22,11 @@ export function BrandMark({ surface = 'light', linkToHome = true, className = ''
         S
       </span>
       <span className="flex min-w-0 flex-col">
-        <span className={`font-display text-xl leading-none tracking-[0.18em] ${dark ? 'text-sofra-ivory' : 'text-sofra-teal'}`}>
-          SOFRA
+        <span className={`font-display text-2xl leading-none tracking-[-0.01em] ${dark ? 'text-sofra-on-teal' : 'text-sofra-teal'}`}>
+          Sofra
         </span>
-        <span className={`mt-1 hidden text-[0.55rem] font-semibold uppercase leading-none tracking-[0.28em] sm:block ${dark ? 'text-sofra-on-teal-muted' : 'text-sofra-muted'}`}>
-          Restaurant pickup
+        <span className={`mt-1 hidden text-xs leading-none sm:block ${dark ? 'text-sofra-on-teal-muted' : 'text-sofra-muted'}`}>
+          Restaurant pickup in Lipjan
         </span>
       </span>
     </>

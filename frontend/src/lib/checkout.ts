@@ -228,7 +228,10 @@ export function checkoutErrorGuidance(failure: CheckoutFailure): CheckoutErrorGu
   return {
     message: failure.status === 0
       ? 'The server could not be reached. Your cart is saved; retry when the connection returns.'
-      : failure.message,
+      : failure.status >= 500
+        // Server errors carry framework text such as "Server Error"; never show that to customers.
+        ? 'Something went wrong on our side. Your cart is saved, so you can try again in a moment.'
+        : failure.message,
     recovery: 'retry',
     regenerateKey: false,
   }
