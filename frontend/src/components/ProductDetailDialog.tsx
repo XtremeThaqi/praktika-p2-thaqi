@@ -85,7 +85,7 @@ export function ProductDetailDialog({ product, categoryName, restaurantName, bra
     className="m-auto flex max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-3xl flex-col overflow-hidden rounded-sofra-lg border border-sofra-line bg-sofra-paper p-0 text-sofra-ink shadow-sofra-lg backdrop:bg-sofra-ink/70">
     <div className="min-h-0 overflow-y-auto overscroll-contain">
       <div className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-sofra-line bg-sofra-paper px-5 py-3 sm:px-8">
-        <p className="sofra-eyebrow truncate text-sofra-muted">{categoryName}</p>
+        <p className="truncate text-sm text-sofra-muted">{categoryName}</p>
         <button ref={closeRef} type="button" onClick={onDismiss} aria-label="Close dish details" className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-sofra border border-sofra-line-strong px-3 text-sm font-semibold text-sofra-teal transition-colors duration-200 hover:border-sofra-teal">
           <span className="hidden sm:inline">Close</span>
           <span aria-hidden="true" className="text-base leading-none">×</span>
@@ -99,14 +99,14 @@ export function ProductDetailDialog({ product, categoryName, restaurantName, bra
             <p className="mt-2 text-sm text-sofra-muted">{restaurantName} · {euro(product.price_cents)} base price</p>
           </div>
           {product.prep_minutes > 0 && <div className="shrink-0 rounded-sofra-sm border border-sofra-line px-3 py-2 text-right">
-            <p className="sofra-eyebrow text-sofra-muted">Preparation</p>
+            <p className="text-xs text-sofra-muted">Preparation</p>
             <p className="mt-1 text-sm font-semibold tabular-nums text-sofra-ink">About {product.prep_minutes} min</p>
           </div>}
         </div>
         {product.description && <p id={descriptionId} className="mt-5 whitespace-pre-line text-sm leading-7 text-sofra-muted">{product.description}</p>}
         {(product.ingredients || product.allergens) && <div className="mt-6 grid gap-5 border-t border-sofra-line pt-5 sm:grid-cols-2">
-          {product.ingredients && <section><h3 className="sofra-eyebrow text-sofra-muted">Ingredients</h3><p className="mt-2 whitespace-pre-line text-sm leading-6 text-sofra-muted">{product.ingredients}</p></section>}
-          {product.allergens && <section><h3 className="sofra-eyebrow text-sofra-muted">Declared allergens</h3><p className="mt-2 whitespace-pre-line text-sm leading-6 text-sofra-muted">{product.allergens}</p></section>}
+          {product.ingredients && <section><h3 className="text-sm font-semibold text-sofra-ink">Ingredients</h3><p className="mt-2 whitespace-pre-line text-sm leading-6 text-sofra-muted">{product.ingredients}</p></section>}
+          {product.allergens && <section><h3 className="text-sm font-semibold text-sofra-ink">Declared allergens</h3><p className="mt-2 whitespace-pre-line text-sm leading-6 text-sofra-muted">{product.allergens}</p></section>}
         </div>}
         {product.groups.map((group) => {
           const count = group.choices.filter((choice) => selectedSet.has(choice.id)).length
@@ -115,7 +115,7 @@ export function ProductDetailDialog({ product, categoryName, restaurantName, bra
             <legend className="w-full">
               <span className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-display text-xl leading-tight text-sofra-teal">{group.name}</span>
-                <span className={`rounded-sofra-sm border px-2 py-0.5 text-[0.58rem] font-semibold uppercase tracking-[0.14em] ${group.min_selections > 0 ? 'border-sofra-paprika/40 text-sofra-paprika-text' : 'border-sofra-line text-sofra-muted'}`}>{group.min_selections > 0 ? 'Required' : 'Optional'}</span>
+                <span className={`rounded-sofra-sm border px-2 py-0.5 text-xs font-semibold ${group.min_selections > 0 ? 'border-sofra-paprika/40 text-sofra-paprika-text' : 'border-sofra-line text-sofra-muted'}`}>{group.min_selections > 0 ? 'Required' : 'Optional'}</span>
               </span>
             </legend>
             <p className="mt-1 text-sm text-sofra-muted">{groupRule(group)}</p>
@@ -140,7 +140,7 @@ export function ProductDetailDialog({ product, categoryName, restaurantName, bra
         <label className="mt-7 block border-t border-sofra-line pt-6 text-sm font-semibold text-sofra-ink">Note for the kitchen <span className="font-normal text-sofra-muted">(optional, up to 500 characters)</span>
           <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} rows={2} className="sofra-field mt-2" />
         </label>
-        <p className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs leading-5 text-sofra-muted"><span>Notes are requests; the branch confirms them when ordering becomes available.</span><span className="tabular-nums">{note.length}/500</span></p>
+        <p className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs leading-5 text-sofra-muted"><span>The kitchen sees this note with your order.</span><span className="tabular-nums">{note.length}/500</span></p>
       </div>
     </div>
     <div className="shrink-0 border-t border-sofra-line bg-sofra-paper px-5 py-4 sm:px-8">
@@ -150,7 +150,7 @@ export function ProductDetailDialog({ product, categoryName, restaurantName, bra
         <div className="flex flex-col gap-2 sm:flex-row"><button ref={keepRef} type="button" onClick={() => { submittedRef.current = false; setPendingLine(null); addRef.current?.focus() }} className={buttonStyles({ variant: 'secondary' })}>Keep current cart</button><button type="button" onClick={replaceBranch} className={buttonStyles({ variant: 'primary' })}>Replace cart and continue</button></div></div>
         : <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="sofra-eyebrow text-sofra-muted">Quantity</p>
+            <p className="text-sm font-semibold text-sofra-ink">Quantity</p>
             <div className="mt-1.5 flex items-center">
               <button type="button" onClick={() => setQuantity((value) => Math.max(1, value - 1))} disabled={quantity <= 1} aria-label="Decrease quantity" className="h-11 w-11 rounded-l-sofra-sm border border-sofra-line-strong text-xl text-sofra-teal transition-colors duration-200 hover:border-sofra-teal disabled:opacity-40">−</button>
               <span className="flex h-11 min-w-12 items-center justify-center border-y border-sofra-line-strong px-2 text-sm font-semibold tabular-nums text-sofra-ink" aria-live="polite">{quantity}</span>

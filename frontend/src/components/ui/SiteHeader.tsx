@@ -70,7 +70,7 @@ export function SiteHeader({ mainId }: Props) {
                   )}
                   <NavLink to="/account" end className={navLinkClass}>Your orders</NavLink>
                   <button type="button" onClick={handleSignOut} disabled={signingOut} className={signOutClass}>
-                    {signingOut ? 'Signing out…' : 'Sign out'}
+                    {signingOut ? 'Signing out...' : 'Sign out'}
                   </button>
                 </>
               ) : (
@@ -112,7 +112,7 @@ export function SiteHeader({ mainId }: Props) {
                     <Link to="/account#branches" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>Branches</Link>
                   )}
                   <button type="button" onClick={() => { setOpen(false); void handleSignOut() }} disabled={signingOut} className={signOutClass}>
-                    {signingOut ? 'Signing out…' : 'Sign out'}
+                    {signingOut ? 'Signing out...' : 'Sign out'}
                   </button>
                 </>
               ) : (

@@ -10,45 +10,78 @@ function PinIcon() {
   )
 }
 
+function dishCount(count: number) {
+  return `${count} ${count === 1 ? 'dish' : 'dishes'}`
+}
+
 /**
  * One restaurant branch in a directory. Shows only what the public branch list
  * returns: names, city, street address, description and dish count. No hours,
  * open status, cuisine or imagery, because the list does not provide them.
  */
 export function RestaurantCard({ branch }: { branch: PublicBranchSummary }) {
-  const count = branch.available_products_count
   return (
     <Link
       to={`/menu/${branch.id}`}
-      className="group flex h-full flex-col rounded-sofra border border-sofra-line bg-sofra-field p-5 shadow-sofra-sm transition-colors duration-200 hover:border-sofra-teal sm:p-6"
+      className="group flex h-full flex-col rounded-sofra border border-sofra-line bg-sofra-field p-4 shadow-sofra-sm transition-colors duration-200 hover:border-sofra-teal sm:p-6"
     >
-      <span className="block break-words font-display text-2xl leading-tight text-sofra-teal transition-colors duration-200 group-hover:text-sofra-paprika-text">
+      <span className="block break-words font-display text-xl leading-tight text-sofra-teal transition-colors duration-200 group-hover:text-sofra-paprika-text sm:text-2xl">
         {branch.restaurant.name}
       </span>
-      <span className="mt-1 block text-sm font-medium text-sofra-ink">{branch.name}</span>
-      {branch.restaurant.description && <span className="mt-3 line-clamp-2 block text-sm leading-6 text-sofra-muted">{branch.restaurant.description}</span>}
-      <span className="mt-4 flex items-start gap-1.5 text-sm text-sofra-muted">
+      <span className="mt-1 flex items-start gap-1.5 text-sm text-sofra-ink">
         <PinIcon />
-        <span className="min-w-0">{branch.address_line_1}, {branch.city}</span>
+        <span className="min-w-0"><span className="font-medium">{branch.name}</span> · {branch.address_line_1}, {branch.city}</span>
       </span>
-      <span aria-hidden="true" className="block min-h-5 flex-1" />
-      <span className="flex items-center justify-between gap-3 border-t border-sofra-line pt-4 text-sm">
-        <span className="tabular-nums text-sofra-muted">{count} {count === 1 ? 'dish' : 'dishes'}</span>
+      {branch.restaurant.description && <span className="mt-2 line-clamp-2 text-sm leading-6 text-sofra-muted">{branch.restaurant.description}</span>}
+      <span aria-hidden="true" className="block min-h-4 flex-1" />
+      <span className="flex items-center justify-between gap-3 text-sm">
+        <span className="tabular-nums text-sofra-muted">{dishCount(branch.available_products_count)}</span>
         <span className="font-semibold text-sofra-paprika-text">View menu <span aria-hidden="true">→</span></span>
       </span>
     </Link>
   )
 }
 
+/**
+ * A compact restaurant line for the home page, where the restaurants are a
+ * quick way in rather than the full directory: no description, one tap target.
+ */
+export function RestaurantRow({ branch }: { branch: PublicBranchSummary }) {
+  return (
+    <Link
+      to={`/menu/${branch.id}`}
+      className="group flex min-h-16 items-center gap-4 px-4 py-3.5 transition-colors duration-200 hover:bg-sofra-ivory sm:px-5"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block break-words font-display text-lg leading-snug text-sofra-teal transition-colors duration-200 group-hover:text-sofra-paprika-text">{branch.restaurant.name}</span>
+        <span className="mt-0.5 block text-sm text-sofra-muted"><span className="text-sofra-ink">{branch.name}</span> · {branch.address_line_1}, {branch.city}</span>
+      </span>
+      <span className="shrink-0 text-sm tabular-nums text-sofra-muted">{dishCount(branch.available_products_count)}</span>
+      <span aria-hidden="true" className="shrink-0 text-sofra-paprika-text transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none">→</span>
+    </Link>
+  )
+}
+
+export function RestaurantRowSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex min-h-16 items-center gap-4 px-4 py-3.5 motion-reduce:animate-none animate-pulse sm:px-5">
+      <span className="min-w-0 flex-1">
+        <span className="block h-5 w-1/2 rounded-sofra-sm bg-sofra-sand" />
+        <span className="mt-2 block h-3.5 w-2/3 rounded-sofra-sm bg-sofra-sand/70" />
+      </span>
+      <span className="block h-4 w-14 rounded-sofra-sm bg-sofra-sand/70" />
+    </div>
+  )
+}
+
 export function RestaurantCardSkeleton() {
   return (
-    <div aria-hidden="true" className="flex h-full flex-col rounded-sofra border border-sofra-line bg-sofra-field p-5 motion-reduce:animate-none animate-pulse sm:p-6">
+    <div aria-hidden="true" className="flex h-full flex-col rounded-sofra border border-sofra-line bg-sofra-field p-4 motion-reduce:animate-none animate-pulse sm:p-6">
       <span className="block h-7 w-2/3 rounded-sofra-sm bg-sofra-sand" />
-      <span className="mt-2 block h-4 w-1/3 rounded-sofra-sm bg-sofra-sand/70" />
-      <span className="mt-4 block h-4 w-full rounded-sofra-sm bg-sofra-sand/60" />
+      <span className="mt-2 block h-4 w-1/2 rounded-sofra-sm bg-sofra-sand/70" />
+      <span className="mt-3 block h-4 w-full rounded-sofra-sm bg-sofra-sand/60" />
       <span className="mt-2 block h-4 w-3/4 rounded-sofra-sm bg-sofra-sand/60" />
-      <span className="mt-6 block h-px w-full bg-sofra-line" />
-      <span className="mt-4 block h-4 w-1/2 rounded-sofra-sm bg-sofra-sand/70" />
+      <span className="mt-5 block h-4 w-1/2 rounded-sofra-sm bg-sofra-sand/70" />
     </div>
   )
 }

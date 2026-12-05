@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '../components/ui/Button'
 import { buttonStyles } from '../components/ui/buttonStyles'
 import { PlateIllustration, ProductMedia } from '../components/ProductMedia'
-import { RestaurantCard, RestaurantCardSkeleton } from '../components/RestaurantCard'
+import { RestaurantRow, RestaurantRowSkeleton } from '../components/RestaurantCard'
 import {
   euro,
   publicMenu,
@@ -88,6 +88,13 @@ function StepIcon({ step }: { step: 'browse' | 'order' | 'collect' }) {
     </span>
   )
 }
+
+/**
+ * On phones the dishes sit in a swipeable row (the next card peeks in), so the
+ * section stays one screen tall instead of three. From 640px it is a grid.
+ */
+const dishRail = 'no-scrollbar -mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3'
+const dishRailItem = 'w-[78%] max-w-xs shrink-0 snap-start sm:w-auto sm:max-w-none'
 
 const steps = [
   {
@@ -209,9 +216,9 @@ export function HomePage() {
               </div>
               <p id="home-search-hint" className="mt-2 text-xs leading-5 text-sofra-muted">Search by restaurant, dish or city.</p>
             </form>
-            <Link to="/menu" className={buttonStyles({ variant: 'text', className: 'mt-3 -ml-1 px-1' })}>
-              {state === 'ready' && total > 0 ? `Or see all ${total} ${total === 1 ? 'restaurant' : 'restaurants'}` : 'Or see all restaurants'}
-            </Link>
+            <p className="mt-5 text-sm text-sofra-muted">
+              Or <Link to="/menu" className="sofra-link">{state === 'ready' && total > 0 ? `see all ${total} ${total === 1 ? 'restaurant' : 'restaurants'}` : 'see all restaurants'}</Link>
+            </p>
           </div>
 
           <div className="sofra-rise">
@@ -224,7 +231,7 @@ export function HomePage() {
             </div>}
 
             {state === 'error' && <div className="sofra-on-dark rounded-sofra-lg bg-sofra-teal p-6 text-sofra-on-teal shadow-sofra-lg sm:p-8">
-              <h2 className="font-display text-2xl leading-tight">We couldn’t load today’s dishes.</h2>
+              <h2 className="font-display text-2xl leading-tight">We couldn’t load today’s dishes</h2>
               <p className="mt-2 text-sm leading-6 text-sofra-on-teal-muted">{error}</p>
               <div className="mt-6 flex flex-wrap gap-2">
                 <Button variant="inverse" size="sm" onClick={retry}>Try again</Button>
@@ -254,7 +261,7 @@ export function HomePage() {
             </Link>}
 
             {state === 'ready' && !spotlight && <div className="sofra-on-dark rounded-sofra-lg bg-sofra-teal p-6 text-sofra-on-teal shadow-sofra-lg sm:p-8">
-              <h2 className="font-display text-2xl leading-tight">The table is being set.</h2>
+              <h2 className="font-display text-2xl leading-tight">The table is being set</h2>
               <p className="mt-2 text-sm leading-6 text-sofra-on-teal-muted">Restaurants appear here as soon as they have dishes available to order.</p>
             </div>}
           </div>
@@ -262,38 +269,35 @@ export function HomePage() {
       </section>
 
       <section className="sofra-container py-14 sm:py-20" aria-labelledby="restaurants-heading">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 id="restaurants-heading" className="font-display text-3xl leading-tight tracking-[-0.02em] text-sofra-teal sm:text-4xl">Restaurants on Sofra</h2>
-            <p className="mt-2 max-w-lg text-sm leading-6 text-sofra-muted sm:text-base">Every restaurant here has dishes you can order for pickup.</p>
-          </div>
-          {state === 'ready' && total > 0 && <Link to="/menu" className={buttonStyles({ variant: 'secondary' })}>
-            See all {total} <span aria-hidden="true">→</span>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+          <h2 id="restaurants-heading" className="font-display text-3xl leading-tight tracking-[-0.02em] text-sofra-teal sm:text-4xl">Restaurants on Sofra</h2>
+          {state === 'ready' && total > discovery.branches.length && <Link to="/menu" className="sofra-link text-sm">
+            See all {total} restaurants
           </Link>}
         </div>
 
-        <div className="mt-8">
+        <div className="mt-6 sm:mt-8">
           {state === 'loading' && <>
-            <p className="sr-only" role="status">Loading restaurants…</p>
-            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 3 }, (_, index) => <li key={index}><RestaurantCardSkeleton /></li>)}
-            </ul>
+            <p className="sr-only" role="status">Loading restaurants...</p>
+            <div className="grid divide-y divide-sofra-line overflow-hidden rounded-sofra border border-sofra-line bg-sofra-field shadow-sofra-sm lg:grid-cols-2 lg:divide-y-0">
+              {Array.from({ length: 4 }, (_, index) => <RestaurantRowSkeleton key={index} />)}
+            </div>
           </>}
 
           {state === 'error' && <div role="alert" className="rounded-sofra border border-sofra-line bg-sofra-field p-6 sm:p-8">
-            <h3 className="font-display text-2xl text-sofra-teal">We couldn’t load the restaurants.</h3>
+            <h3 className="font-display text-2xl text-sofra-teal">We couldn’t load the restaurants</h3>
             <p className="mt-2 max-w-lg text-sm leading-6 text-sofra-muted">{error}</p>
             <Button className="mt-5" size="sm" onClick={retry}>Try again</Button>
           </div>}
 
           {state === 'ready' && discovery.branches.length === 0 && <div className="rounded-sofra border border-dashed border-sofra-line-strong bg-sofra-field p-8 sm:p-10">
-            <h3 className="font-display text-2xl text-sofra-teal">No restaurants are taking orders yet.</h3>
+            <h3 className="font-display text-2xl text-sofra-teal">No restaurants are taking orders yet</h3>
             <p className="mt-2 max-w-md text-sm leading-6 text-sofra-muted">Restaurants appear here once they have dishes available to order.</p>
             <Button className="mt-5" size="sm" variant="secondary" onClick={retry}>Check again</Button>
           </div>}
 
-          {state === 'ready' && discovery.branches.length > 0 && <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {discovery.branches.map((branch) => <li key={branch.id}><RestaurantCard branch={branch} /></li>)}
+          {state === 'ready' && discovery.branches.length > 0 && <ul className="grid overflow-hidden rounded-sofra border border-sofra-line bg-sofra-field shadow-sofra-sm lg:grid-cols-2">
+            {discovery.branches.map((branch, index) => <li key={branch.id} className={`border-sofra-line ${index > 0 ? 'border-t' : ''} ${index === 1 ? 'lg:border-t-0' : ''} ${index % 2 === 1 ? 'lg:border-l' : ''}`}><RestaurantRow branch={branch} /></li>)}
           </ul>}
         </div>
       </section>
@@ -301,16 +305,15 @@ export function HomePage() {
       {(state === 'loading' || moreDishes.length > 0) && <section className="border-y border-sofra-line bg-sofra-sand/60" aria-labelledby="dishes-heading">
         <div className="sofra-container py-14 sm:py-20">
           <h2 id="dishes-heading" className="font-display text-3xl leading-tight tracking-[-0.02em] text-sofra-teal sm:text-4xl">On the menus now</h2>
-          <p className="mt-2 max-w-lg text-sm leading-6 text-sofra-muted sm:text-base">A dish from some of the restaurants, at the price the restaurant charges.</p>
-          <div className="mt-8">
+          <div className="mt-6 sm:mt-8">
             {state === 'loading' && <>
-              <p className="sr-only" role="status">Loading dishes…</p>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {Array.from({ length: 3 }, (_, index) => <DishCardSkeleton key={index} />)}
+              <p className="sr-only" role="status">Loading dishes...</p>
+              <div className={dishRail}>
+                {Array.from({ length: 3 }, (_, index) => <div key={index} className={dishRailItem}><DishCardSkeleton /></div>)}
               </div>
             </>}
-            {state === 'ready' && <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {moreDishes.map((dish) => <li key={`${dish.branch.id}-${dish.product.id}`}><DishCard dish={dish} /></li>)}
+            {state === 'ready' && <ul className={dishRail}>
+              {moreDishes.map((dish) => <li key={`${dish.branch.id}-${dish.product.id}`} className={dishRailItem}><DishCard dish={dish} /></li>)}
             </ul>}
           </div>
         </div>

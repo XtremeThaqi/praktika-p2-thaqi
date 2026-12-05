@@ -154,7 +154,7 @@ export function PublicMenusPage() {
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="results-heading" className="text-sm font-semibold text-sofra-ink" role="status" aria-live="polite">
             {state === 'loading'
-              ? 'Finding restaurants…'
+              ? 'Finding restaurants...'
               : state === 'error'
                 ? 'Restaurants could not be loaded'
                 : query ? `${totalLabel} for “${query}”` : totalLabel}
@@ -168,13 +168,13 @@ export function PublicMenusPage() {
           </ul>}
 
           {state === 'error' && <EmptyState
-            title="We couldn’t load the restaurants."
+            title="We couldn’t load the restaurants"
             description={error}
             action={<button type="button" onClick={() => setAttempt((value) => value + 1)} className={buttonStyles({ variant: 'primary' })}>Try again</button>}
           />}
 
           {state === 'ready' && branches.length === 0 && <EmptyState
-            title={query ? 'No restaurants match that search.' : 'No restaurants are taking orders yet.'}
+            title={query ? 'No restaurants match that search' : 'No restaurants are taking orders yet'}
             description={query
               ? `Nothing matched “${query}”. Try a restaurant, dish or city name.`
               : 'Restaurants appear here once they have dishes available to order.'}

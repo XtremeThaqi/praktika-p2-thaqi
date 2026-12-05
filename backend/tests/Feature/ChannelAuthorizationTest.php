@@ -120,7 +120,17 @@ class ChannelAuthorizationTest extends TestCase
     {
         $this->authorize($this->customer, "private-orders.{$this->orderId}")->assertOk();
         $this->authorize($this->otherCustomer, "private-orders.{$this->orderId}")->assertForbidden();
-        $this->authorize(null, "private-orders.{$this->orderId}")->assertStatus(403);
+    }
+
+    public function test_a_guest_cannot_join_any_private_channel(): void
+    {
+        // Nothing in this test signs in, so these requests really are unauthenticated.
+        $this->assertGuest();
+
+        $this->authorize(null, "private-orders.{$this->orderId}")->assertUnauthorized();
+        $this->authorize(null, "private-branches.{$this->branch->id}.orders")->assertUnauthorized();
+        $this->authorize(null, "private-branches.{$this->branch->id}.kitchen")->assertUnauthorized();
+        $this->authorize(null, "private-stations.{$this->grill->id}")->assertUnauthorized();
     }
 
     public function test_branch_managers_and_pickup_staff_can_join_the_branch_orders_channel(): void

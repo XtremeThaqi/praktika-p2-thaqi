@@ -27,7 +27,7 @@ function prefersReducedMotion(): boolean {
 function MenuLoading() {
   return (
     <main id="public-main" tabIndex={-1} className="flex-1 outline-none">
-      <p className="sr-only" role="status">Loading the menu…</p>
+      <p className="sr-only" role="status">Loading the menu...</p>
       <section className="sofra-on-dark border-b border-sofra-on-teal/20 bg-sofra-teal-deep" aria-hidden="true">
         <div className="sofra-container py-12 motion-reduce:animate-none animate-pulse sm:py-16">
           <span className="block h-3 w-24 rounded-sofra-sm bg-sofra-on-teal/20" />
@@ -58,7 +58,7 @@ function MenuStatus({ notFound, error, onRetry }: { notFound: boolean; error: st
     <main id="public-main" tabIndex={-1} className="flex-1 outline-none">
       <div className="sofra-container py-16 sm:py-24">
         <EmptyState
-          title={notFound ? 'This menu isn’t available.' : 'We couldn’t load this menu.'}
+          title={notFound ? 'This menu isn’t available' : 'We couldn’t load this menu'}
           description={notFound
             ? 'This restaurant may not be taking orders right now, or the link may be out of date.'
             : error}
@@ -116,7 +116,8 @@ function MobileCategoryNav({ categories, activeCategory, onSelect }: {
     container.scrollTo({ left: centeredScrollLeft(chip.offsetLeft, chip.clientWidth, container.clientWidth), behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }, [activeCategory])
 
-  if (!categories.length) return null
+  // One category needs no jump list: its heading is right below.
+  if (categories.length < 2) return null
   return (
     <nav aria-label="Menu categories" className="sticky top-[4.5rem] z-30 -mx-5 mb-6 border-b border-sofra-line bg-sofra-paper px-5 py-2.5 sm:-mx-8 sm:px-8 lg:hidden">
       <div ref={listRef} className="no-scrollbar flex gap-2 overflow-x-auto">
@@ -153,8 +154,8 @@ function ProductCard({ product, onOpen }: { product: PublicProduct; onOpen: () =
       >
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="break-words font-display text-lg leading-snug text-sofra-teal sm:text-xl">{product.name}</span>
-          {product.description && <span className="mt-1.5 line-clamp-2 block text-sm leading-6 text-sofra-muted">{product.description}</span>}
-          {product.allergens && <span className="mt-1.5 line-clamp-1 block text-xs leading-5 text-sofra-muted">Allergens: {product.allergens}</span>}
+          {product.description && <span className="mt-1.5 line-clamp-2 text-sm leading-6 text-sofra-muted">{product.description}</span>}
+          {product.allergens && <span className="mt-1.5 line-clamp-1 text-xs leading-5 text-sofra-muted">Allergens: {product.allergens}</span>}
           <span aria-hidden="true" className="block min-h-3 flex-1" />
           <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <span className="text-base font-semibold tabular-nums text-sofra-ink">{euro(product.price_cents)}</span>
@@ -179,7 +180,7 @@ function ProductCard({ product, onOpen }: { product: PublicProduct; onOpen: () =
 
 function EmptyMenu() {
   return <EmptyState
-    title="No dishes to order right now."
+    title="No dishes to order right now"
     description="This restaurant has no dishes available at the moment. Please check back soon or choose another restaurant."
     action={<Link to="/menu" className={buttonStyles({ variant: 'secondary' })}>See all restaurants</Link>}
   />
@@ -334,7 +335,7 @@ function MenuContent({ branchId }: { branchId: number }) {
         <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10 xl:gap-14">
           <aside className="hidden lg:block">
             <div className="no-scrollbar sticky top-[5.5rem] max-h-[calc(100dvh-7rem)] space-y-6 overflow-y-auto pb-6 pr-1">
-              <CategoryNav categories={menu.categories} activeCategory={activeCategory} onSelect={scrollToCategory} />
+              {menu.categories.length > 1 && <CategoryNav categories={menu.categories} activeCategory={activeCategory} onSelect={scrollToCategory} />}
               <BranchPickupCard branch={menu.branch} idPrefix="aside" />
             </div>
           </aside>
