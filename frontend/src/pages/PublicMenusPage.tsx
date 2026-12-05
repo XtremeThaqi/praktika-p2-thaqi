@@ -138,13 +138,13 @@ export function PublicMenusPage() {
                   maxLength={100}
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Restaurant, branch or city"
+                  placeholder="Restaurant, dish or city"
                   aria-describedby="menu-search-hint"
                   className="sofra-field pl-10 pr-20"
                 />
                 {search && <button type="button" onClick={clearSearch} className="absolute right-1.5 top-1/2 min-h-9 -translate-y-1/2 rounded-sofra-sm px-3 text-sm font-semibold text-sofra-muted transition-colors duration-200 hover:text-sofra-paprika-text">Clear</button>}
               </div>
-              <p id="menu-search-hint" className="mt-2 text-xs leading-5 text-sofra-muted">Search matches restaurant names, branch names and cities.</p>
+              <p id="menu-search-hint" className="mt-2 text-xs leading-5 text-sofra-muted">Search by restaurant, dish or city.</p>
             </form>
           </div>
         </div>
@@ -176,7 +176,7 @@ export function PublicMenusPage() {
           {state === 'ready' && branches.length === 0 && <EmptyState
             title={query ? 'No restaurants match that search.' : 'No restaurants are taking orders yet.'}
             description={query
-              ? `Nothing matched “${query}”. Try a restaurant, branch or city name.`
+              ? `Nothing matched “${query}”. Try a restaurant, dish or city name.`
               : 'Restaurants appear here once they have dishes available to order.'}
             action={query
               ? <button type="button" onClick={clearSearch} className={buttonStyles({ variant: 'secondary' })}>Clear search</button>

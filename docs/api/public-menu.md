@@ -15,7 +15,7 @@ A branch is public only when its branch status is `active` and its restaurant st
 
 | Parameter | Rules | Default |
 | --- | --- | --- |
-| `search` | Optional string, maximum 100 characters. Matches restaurant name, branch name or city. `%` and `_` are treated literally. | None |
+| `search` | Optional string, maximum 100 characters. Matches restaurant name, branch name, city, or the name of a dish the customer can order now (available, in an active category and not blocked by an unsatisfiable required choice). A branch with several matching dishes is listed once. `%` and `_` are treated literally. | None |
 | `page` | Optional integer, at least 1. | 1 |
 | `per_page` | Optional integer, 1–24. | 12 |
 

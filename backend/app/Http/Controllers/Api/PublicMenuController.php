@@ -40,7 +40,11 @@ class PublicMenuController extends Controller
             $query->where(function (Builder $search) use ($term) {
                 $search->where('branches.name', 'like', $term)
                     ->orWhere('branches.city', 'like', $term)
-                    ->orWhere('restaurants.name', 'like', $term);
+                    ->orWhere('restaurants.name', 'like', $term)
+                    // Dish names count only for dishes a customer could order right now.
+                    // An EXISTS subquery, so a branch with several matching dishes is listed once.
+                    ->orWhereHas('products', fn (Builder $products) => $this->availableProducts($products)
+                        ->where('products.name', 'like', $term));
             });
         }
 

@@ -200,12 +200,14 @@ export function HomePage() {
                     maxLength={100}
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Restaurant, branch or city"
+                    placeholder="Restaurant, dish or city"
+                    aria-describedby="home-search-hint"
                     className="sofra-field min-h-12 pl-10"
                   />
                 </div>
                 <button type="submit" className={buttonStyles({ size: 'lg' })}>Search</button>
               </div>
+              <p id="home-search-hint" className="mt-2 text-xs leading-5 text-sofra-muted">Search by restaurant, dish or city.</p>
             </form>
             <Link to="/menu" className={buttonStyles({ variant: 'text', className: 'mt-3 -ml-1 px-1' })}>
               {state === 'ready' && total > 0 ? `Or see all ${total} ${total === 1 ? 'restaurant' : 'restaurants'}` : 'Or see all restaurants'}
