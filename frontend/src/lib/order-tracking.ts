@@ -183,3 +183,20 @@ export function orderActivity(order: Pick<CustomerOrderDetail, 'status_history' 
     .sort((left, right) => (Date.parse(left.at) || 0) - (Date.parse(right.at) || 0))
     .map((entry) => ({ ...entry, when: formatCustomerTimeOrDate(entry.at, zone, now) }))
 }
+
+/**
+ * Whether to offer the cancel button. The backend decides (can_cancel uses
+ * the same rule as the cancel route); without that field, no button.
+ */
+export function canCustomerCancel(order: Pick<CustomerOrderDetail, 'can_cancel'>): boolean {
+  return order.can_cancel === true
+}
+
+/** Why a cancel was refused, from the order's status after re-reading it. */
+export function cancelRefusedMessage(status: string, hasPhone: boolean): string {
+  const call = hasPhone ? ' If you need to change it, call the restaurant.' : ''
+  if (status === 'rejected' || status === 'cancelled' || status === 'completed') {
+    return `This order was already ${customerStatusLabel(status).toLowerCase()}, so there was nothing to cancel.`
+  }
+  return `The restaurant accepted your order just before you cancelled, so it can no longer be cancelled here.${call}`
+}

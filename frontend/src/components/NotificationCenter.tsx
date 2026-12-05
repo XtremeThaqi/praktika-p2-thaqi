@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { customerNotifications, markNotificationRead, notificationUnreadCount, type CustomerNotification } from '../lib/api'
-import { onAnyOrderEvent } from '../lib/realtime'
+import { useAuth } from '../auth/context'
+import { onAnyOrderEvent, subscribeToUserNotifications } from '../lib/realtime'
 
 const NOTIFICATION_POLL_MS = 60_000
 import { formatNotificationTime, notificationHref } from '../lib/customer-display'
@@ -25,6 +26,8 @@ export function NotificationCenter() {
   const wrapper = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const panelId = useId()
+  const { user } = useAuth()
+  const userId = user?.id ?? null
 
   useEffect(() => {
     let active = true
@@ -34,26 +37,29 @@ export function NotificationCenter() {
       setState((current) => (current === 'ready' ? 'idle' : current))
     }
     check()
-    // Notifications are saved, not pushed: re-check when an order this page
-    // follows changes, when the tab comes back, and gently in the background.
-    // The event and the saved notification come from the same request; a
-    // short pause lets the notification land before the count is read.
+    // New notifications are pushed on the customer's own channel. As a
+    // fallback, re-check when an order this page follows changes (after a
+    // short pause, so the saved notification has landed), when the tab comes
+    // back, and gently in the background.
     let pending: number | undefined
     const stopEvents = onAnyOrderEvent(() => {
       window.clearTimeout(pending)
       pending = window.setTimeout(check, 1_000)
     })
+    // New notifications are pushed on the customer's own channel, on every page.
+    const stopNotifications = userId ? subscribeToUserNotifications(userId, check) : () => {}
     const onVisible = () => { if (document.visibilityState === 'visible') check() }
     document.addEventListener('visibilitychange', onVisible)
     const timer = window.setInterval(() => { if (document.visibilityState === 'visible') check() }, NOTIFICATION_POLL_MS)
     return () => {
       active = false
       stopEvents()
+      stopNotifications()
       window.clearTimeout(pending)
       document.removeEventListener('visibilitychange', onVisible)
       window.clearInterval(timer)
     }
-  }, [])
+  }, [userId])
 
   useEffect(() => {
     if (!open || state !== 'idle') return

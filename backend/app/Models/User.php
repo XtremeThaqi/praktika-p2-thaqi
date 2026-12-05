@@ -63,4 +63,13 @@ class User extends Authenticatable
             ->withPivot(['role', 'is_active'])
             ->withTimestamps();
     }
+
+    /**
+     * Customer notifications are also broadcast here, on the private
+     * channel authorized in routes/channels.php.
+     */
+    public function receivesBroadcastNotificationsOn(): string
+    {
+        return 'users.'.$this->id;
+    }
 }

@@ -80,7 +80,12 @@ function attemptTransportReconnect(): void {
 
   lastReconnectAttemptAt = now
   try {
-    echo.connector.pusher?.connection?.connect()
+    const connection = echo.connector.pusher?.connection
+    // pusher-js ignores connect() while an attempt or its back-off is pending,
+    // so abandon that first: the new attempt starts now, not after the wait.
+    // Channels are re-joined automatically once it connects.
+    if (connection && connection.state !== 'connected') connection.disconnect()
+    connection?.connect()
   } catch {
     // pusher-js keeps its own retry schedule; a failed attempt is not fatal.
   }
@@ -206,4 +211,31 @@ export function subscribeToKitchenOrders(branchId: number, stationId: number | n
  */
 export function retryRealtimeConnection(): void {
   attemptTransportReconnect()
+}
+
+export type UserNotificationEvent = {
+  id: string
+  type: string
+  kind?: string
+  title?: string
+  message?: string
+  order_id?: number | null
+  tracking_path?: string | null
+}
+
+const userNotificationHub = createSubscriptionHub<UserNotificationEvent>((channel, dispatch) => {
+  const echo = ensureClient()
+  if (!echo) return () => {}
+
+  const subscription = echo.private(channel)
+  subscription.notification((payload: UserNotificationEvent) => dispatch(payload))
+
+  return () => {
+    echo.leave(channel)
+  }
+})
+
+/** The signed-in customer's own notifications, pushed as they are saved. */
+export function subscribeToUserNotifications(userId: number, listener: (event: UserNotificationEvent) => void): Unsubscribe {
+  return userNotificationHub(`users.${userId}`, listener)
 }

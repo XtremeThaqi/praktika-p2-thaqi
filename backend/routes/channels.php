@@ -81,3 +81,11 @@ Broadcast::channel('stations.{stationId}', function (User $user, string $station
         ->where('station_id', $station->id)
         ->exists();
 });
+
+/*
+| A customer's own notifications. Only the signed-in user may listen to
+| their own channel; the id in the name is never trusted on its own.
+*/
+Broadcast::channel('users.{userId}', function (User $user, string $userId) {
+    return ctype_digit($userId) && (int) $userId === $user->id;
+});

@@ -81,6 +81,7 @@ class OrderPayload
             'capacity_released_at_utc' => $this->iso($order->capacity_released_at_utc),
             'status' => $order->status,
             'status_version' => $order->status_version,
+            'can_cancel' => OrderWorkflow::customerCanCancel($order),
             'total_cents' => $order->total_cents,
             'payment' => $order->payment ? ['status' => $order->payment->status] : null,
             'server_time_utc' => now()->utc()->toIso8601String(),

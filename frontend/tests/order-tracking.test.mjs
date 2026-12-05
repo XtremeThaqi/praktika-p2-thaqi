@@ -127,3 +127,13 @@ test('order activity uses the shared names and merges ready-time changes in orde
   assert.deepEqual(entries.map((entry) => entry.title.replace(/\d{1,2}:\d{2}.*$/, 'T')), ['Placed', 'Accepted', 'Ready time changed to T'])
   assert.equal(entries[2].detail, 'Busy kitchen')
 })
+
+test('the cancel button follows the backend’s can_cancel, never a guess', async () => {
+  const { canCustomerCancel, cancelRefusedMessage } = await import('../src/lib/order-tracking.ts')
+  assert.equal(canCustomerCancel({ can_cancel: true }), true)
+  assert.equal(canCustomerCancel({ can_cancel: false }), false)
+  assert.equal(canCustomerCancel({}), false, 'an older response without the field shows no button')
+  assert.equal(cancelRefusedMessage('accepted', true), 'The restaurant accepted your order just before you cancelled, so it can no longer be cancelled here. If you need to change it, call the restaurant.')
+  assert.equal(cancelRefusedMessage('preparing', false), 'The restaurant accepted your order just before you cancelled, so it can no longer be cancelled here.')
+  assert.equal(cancelRefusedMessage('rejected', true), 'This order was already rejected, so there was nothing to cancel.')
+})

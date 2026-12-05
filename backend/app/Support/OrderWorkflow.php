@@ -83,6 +83,15 @@ class OrderWorkflow
         return $order;
     }
 
+    /** Statuses in which a customer may still cancel their own order. */
+    public const CUSTOMER_CANCELLABLE_STATUSES = [Order::STATUS_PENDING];
+
+    /** The same rule cancelByCustomer enforces, for the customer payload. */
+    public static function customerCanCancel(Order $order): bool
+    {
+        return in_array($order->status, self::CUSTOMER_CANCELLABLE_STATUSES, true);
+    }
+
     public function cancelByCustomer(int $orderId, int $customerId, User $actor): Order
     {
         $order = DB::transaction(function () use ($orderId, $customerId, $actor) {
@@ -90,7 +99,7 @@ class OrderWorkflow
                 ->whereKey($orderId)
                 ->lockForUpdate()
                 ->firstOrFail();
-            $this->requireStatus($order, [Order::STATUS_PENDING], 'Only pending orders can be cancelled.');
+            $this->requireStatus($order, self::CUSTOMER_CANCELLABLE_STATUSES, 'Only pending orders can be cancelled.');
 
             $this->releaseCapacity($order);
             $this->transition($order, Order::STATUS_CANCELLED, $actor);
