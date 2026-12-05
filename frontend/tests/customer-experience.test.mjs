@@ -80,6 +80,23 @@ test('openingState uses the branch timezone and handles overnight hours', () => 
   assert.equal(openingState(mixedValidAndMalformed, 'Europe/Belgrade', lateMorningUtc).state, 'open')
 })
 
+test('whole-day hours read as open 24 hours without changing the open state', () => {
+  const allDay = [1, 2, 3, 4, 5, 6, 7].map((day) => hours(day, '00:00', '23:59'))
+  const now = new Date('2026-12-03T10:30:00Z')
+  const state = openingState(allDay, 'Europe/Belgrade', now)
+  assert.equal(state.state, 'open')
+  assert.equal(state.label, 'Open 24 hours')
+  assert.equal(state.closesAt, '23:59')
+  assert.equal(openingState([hours(4, '00:00', '00:00', true)], 'Europe/Belgrade', now).label, 'Open 24 hours')
+
+  assert.equal(hourRangeLabel(hours(1, '00:00', '23:59')), '24 hours')
+  assert.deepEqual(groupOpeningHours(allDay).map((group) => [group.label, group.ranges]), [['Every day', '24 hours']])
+
+  // An ordinary shift keeps its closing time.
+  assert.equal(openingState([hours(4, '09:00', '18:00')], 'Europe/Belgrade', now).label, 'Open now · until 18:00')
+  assert.equal(hourRangeLabel(hours(1, '00:00', '18:00')), '00:00–18:00')
+})
+
 test('pickup choices distinguish ASAP from scheduled and avoid missing-data labels', () => {
   assert.equal(pickupChoiceLabel('asap', null), 'As soon as possible')
   assert.equal(pickupChoiceLabel('scheduled', null), 'Scheduled pickup')
