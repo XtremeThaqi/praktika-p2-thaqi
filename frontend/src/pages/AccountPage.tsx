@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { ApiError, customerOrders, staffBranches, type CustomerOrderDetail, type StaffBranch } from '../lib/api'
-import { accountSummary, customerStatusLabel, formatCustomerDateTime, formatCustomerTimeOrDate, groupCustomerOrders, itemsSummary, orderCardTitle, ORDER_STEPS, orderStepIndex, pickupChoiceLabel } from '../lib/customer-display'
+import { accountSummary, customerStatusLabel, formatCustomerDateTime, formatCustomerTimeOrDate, groupCustomerOrders, itemsSummary, orderCardTitle, ORDER_STEPS, orderStepIndex, pickupChoiceLabel, staffRoleLabel } from '../lib/customer-display'
 import { euro } from '../lib/public-menu'
 import { PlateIllustration } from '../components/ProductMedia'
 import { buttonStyles } from '../components/ui/buttonStyles'
@@ -114,7 +114,7 @@ function Section({ id, title, aside, children }: { id: string; title: string; as
 
 function OrdersSkeleton() {
   return <div role="status" className="space-y-3">
-    <span className="sr-only">Loading your orders…</span>
+    <span className="sr-only">Loading your orders...</span>
     {[0, 1].map((key) => <div key={key} aria-hidden="true" className="rounded-sofra border border-sofra-line bg-sofra-field p-5">
       <div className="h-5 w-32 rounded bg-sofra-sand motion-safe:animate-pulse" />
       <div className="mt-4 h-1.5 w-full rounded-full bg-sofra-sand motion-safe:animate-pulse" />
@@ -203,7 +203,7 @@ export function AccountPage() {
   return <main className="sofra-container flex-1 py-10 sm:py-14">
     <header>
       <h1 className="font-display text-4xl leading-tight text-sofra-teal sm:text-5xl">Hello, {firstName}</h1>
-      <p className="mt-2 text-lg text-sofra-muted" aria-live="polite">{ordersStatus === 'ready' ? accountSummary(orders) : ordersStatus === 'loading' ? 'Checking your orders…' : 'Your orders couldn’t be loaded.'}</p>
+      <p className="mt-2 text-lg text-sofra-muted" aria-live="polite">{ordersStatus === 'ready' ? accountSummary(orders) : ordersStatus === 'loading' ? 'Checking your orders...' : 'Your orders couldn’t be loaded.'}</p>
     </header>
 
     {readyOrders.length > 0 && <div className="mt-8 space-y-4">{readyOrders.map((order) => <ReadyOrderCard key={order.id} order={order} />)}</div>}
@@ -247,7 +247,7 @@ export function AccountPage() {
               {profileError ? <p id="profile-name-error" role="alert" className="mt-2 text-sm text-sofra-error">{profileError}</p> : <p id="profile-name-help" className="mt-2 text-xs leading-5 text-sofra-muted">Restaurants see this name on your orders.</p>}
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <button type="submit" disabled={savingProfile || name.trim() === user?.name} className={buttonStyles({ variant: 'secondary', size: 'sm' })}>{savingProfile ? 'Saving…' : 'Save name'}</button>
+              <button type="submit" disabled={savingProfile || name.trim() === user?.name} className={buttonStyles({ variant: 'secondary', size: 'sm' })}>{savingProfile ? 'Saving...' : 'Save name'}</button>
               {profileSuccess && <p role="status" className="inline-flex items-center gap-1 text-sm font-semibold text-sofra-success"><CheckIcon />{profileSuccess}</p>}
             </div>
           </form>
@@ -267,11 +267,11 @@ export function AccountPage() {
       <h2 id="branches-heading" className="font-display text-2xl text-sofra-teal">Your branches</h2>
       <p className="mt-1 text-sm text-sofra-muted">Branches you work at.</p>
       {user?.is_platform_admin && <Link className={buttonStyles({ variant: 'secondary', size: 'sm', className: 'mt-4' })} to="/admin/restaurants">Manage restaurants</Link>}
-      {status === 'loading' && <p role="status" className="mt-5 text-sofra-muted">Loading your branches…</p>}
+      {status === 'loading' && <p role="status" className="mt-5 text-sofra-muted">Loading your branches...</p>}
       {status === 'error' && <div role="alert" className="mt-5 rounded-sofra border border-sofra-error/30 bg-sofra-error-soft p-5 text-sm"><p className="text-sofra-error">{error}</p><button type="button" onClick={retryBranches} className={buttonStyles({ variant: 'secondary', size: 'sm', className: 'mt-3' })}>Try again</button></div>}
       {status === 'ready' && (branches.length ? <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{branches.map((branch) => <li key={branch.id} className="rounded-sofra border border-sofra-line bg-sofra-field p-5">
         <p className="font-semibold text-sofra-ink">{branch.restaurant.name} · {branch.name}</p>
-        <p className="mt-1 text-sm text-sofra-muted">{branch.city} · {branch.role}</p>
+        <p className="mt-1 text-sm text-sofra-muted">{branch.city} · {staffRoleLabel(branch.role)}</p>
         {(branch.role === 'manager' || user?.is_platform_admin) && <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm"><Link className="sofra-link" to={`/manage/branches/${branch.id}`}>Manage branch</Link><Link className="sofra-link" to={`/manage/branches/${branch.id}/menu`}>Manage menu</Link><Link className="sofra-link" to={`/manage/branches/${branch.id}/orders`}>Manage orders</Link></div>}
         {branch.role === 'kitchen' && <div className="mt-3 text-sm"><Link className="sofra-link" to={`/kitchen/branches/${branch.id}/orders`}>Open kitchen queue</Link></div>}
         {branch.role === 'pickup' && <div className="mt-3 text-sm"><Link className="sofra-link" to={`/pickup/branches/${branch.id}`}>Open pickup station</Link></div>}

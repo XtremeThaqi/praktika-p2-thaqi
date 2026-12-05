@@ -9,6 +9,7 @@ import { ProtectedRoute } from './components/ProtectedRoute'
 import { CartProvider } from './cart/CartProvider'
 import { RouteError } from './components/RouteError'
 import { RouteFallback } from './components/RouteFallback'
+import { buttonStyles } from './components/ui/buttonStyles'
 
 /**
  * Pages are split by route so the entry chunk only carries the shared shell,
@@ -47,7 +48,7 @@ const router = createBrowserRouter(createRoutesFromElements(
       <Route path="/register" element={<AuthPage mode="register" />} />
       <Route element={<ProtectedRoute />}><Route path="/account" element={<Page><AccountPage /></Page>} /><Route path="/orders/:orderId" element={<Page><OrderTrackingPage /></Page>} /></Route>
       <Route element={<ProtectedRoute />}><Route path="/admin/restaurants" element={<Page><RestaurantManagementPage /></Page>} /><Route path="/manage/branches/:branchId" element={<Page><BranchManagementPage /></Page>} /><Route path="/manage/branches/:branchId/menu" element={<Page><MenuManagementPage /></Page>} /><Route path="/manage/branches/:branchId/orders" element={<Page><ManagerOrdersPage /></Page>} /><Route path="/manage/branches/:branchId/reports" element={<Page><BranchReportsPage /></Page>} /><Route path="/kitchen/branches/:branchId/orders" element={<Page><KitchenOrdersPage /></Page>} /><Route path="/pickup/branches/:branchId" element={<Page><PickupOrdersPage /></Page>} /></Route>
-      <Route path="*" element={<main className="sofra-container flex-1 py-24"><p className="sofra-eyebrow text-sofra-burgundy">404</p><h1 className="mt-4 font-display text-4xl text-sofra-teal sm:text-5xl">Page not found</h1><p className="mt-4 text-sofra-muted">That address is not part of Sofra yet.</p><Link className="mt-6 inline-block font-semibold text-sofra-burgundy underline underline-offset-4" to="/">Return home</Link></main>} />
+      <Route path="*" element={<main className="sofra-container flex-1 py-24"><p className="text-sm font-semibold text-sofra-paprika-text">Error 404</p><h1 className="mt-4 font-display text-4xl leading-tight text-sofra-teal sm:text-5xl">Page not found</h1><p className="mt-4 text-sofra-muted">There’s no page at this address. It may have moved, or the link may be wrong.</p><div className="mt-8 flex flex-wrap items-center gap-3"><Link className={buttonStyles()} to="/menu">Find a restaurant</Link><Link className={buttonStyles({ variant: 'text' })} to="/">Return home</Link></div></main>} />
     </Route>
   </Route>
 ))

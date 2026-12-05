@@ -50,7 +50,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const cartBranch = cart.cart.branch
   const backToCheckout = destination === '/cart'
 
-  if (loading) return <main className="sofra-container flex-1 py-20" role="status">Checking your session…</main>
+  if (loading) return <main className="sofra-container flex-1 py-20" role="status">Checking your session...</main>
   // Also reached right after a successful submit, when the user is set; so it must use the same destination.
   if (user) return <Navigate to={destination} replace />
 
@@ -137,8 +137,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             <input id="auth-confirmation" type={passwordType} autoComplete="new-password" value={values.confirmation} onChange={(event) => update('confirmation', event.target.value)} aria-invalid={Boolean(fields.confirmation)} aria-describedby={describedBy('confirmation')} className={fieldClass(Boolean(fields.confirmation))} />
           </Field>}
 
-          {submitting && <p role="status" className="sr-only">{registerMode ? 'Creating your account…' : 'Signing you in…'}</p>}
-          <button disabled={submitting} type="submit" className={buttonStyles({ variant: 'primary', size: 'lg', className: 'w-full' })}>{submitting ? (registerMode ? 'Creating account…' : 'Signing in…') : registerMode ? 'Create account' : 'Sign in'}</button>
+          {submitting && <p role="status" className="sr-only">{registerMode ? 'Creating your account...' : 'Signing you in...'}</p>}
+          <button disabled={submitting} type="submit" className={buttonStyles({ variant: 'primary', size: 'lg', className: 'w-full' })}>{submitting ? (registerMode ? 'Creating account...' : 'Signing in...') : registerMode ? 'Create account' : 'Sign in'}</button>
         </form>
 
         <p className="mt-6 text-center text-sm text-sofra-muted">{registerMode ? 'Already have an account?' : 'New to Sofra?'} <Link {...otherLink} className="font-semibold text-sofra-teal underline underline-offset-4 hover:text-sofra-paprika-text">{registerMode ? 'Sign in' : 'Create an account'}</Link></p>

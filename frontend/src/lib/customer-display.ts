@@ -199,3 +199,10 @@ export function groupCustomerOrders(orders: CustomerOrderDetail[]): CustomerOrde
     ...(previous.length > 0 ? [{ key: 'previous' as const, label: 'Past orders', orders: previous }] : []),
   ]
 }
+
+const STAFF_ROLE_LABELS: Record<string, string> = { manager: 'Manager', kitchen: 'Kitchen', pickup: 'Pickup' }
+
+/** A staff role as people read it: "Manager", not "manager". Unknown roles are capitalized as they are. */
+export function staffRoleLabel(role: string): string {
+  return STAFF_ROLE_LABELS[role] ?? (role.charAt(0).toUpperCase() + role.slice(1))
+}

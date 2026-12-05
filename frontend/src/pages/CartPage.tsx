@@ -160,7 +160,7 @@ function CartLineView({ line, quote, busy, onQuantity, onEdit, onRemove }: {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
           <h2 className="min-w-0 break-words font-display text-xl leading-snug text-sofra-teal sm:text-2xl">{name}</h2>
-          {valid ? <strong className="shrink-0 text-lg tabular-nums text-sofra-ink">{euro(quote.line_total_cents!)}</strong> : !unavailable && <span className="shrink-0 text-sm text-sofra-muted">Checking…</span>}
+          {valid ? <strong className="shrink-0 text-lg tabular-nums text-sofra-ink">{euro(quote.line_total_cents!)}</strong> : !unavailable && <span className="shrink-0 text-sm text-sofra-muted">Checking...</span>}
         </div>
         {choices.length > 0 && <p className="mt-1 text-sm leading-6 text-sofra-muted">{choices.join(' · ')}</p>}
         {line.note && <p className="mt-1 text-sm leading-6 text-sofra-muted">Note: {line.note}</p>}
@@ -460,7 +460,7 @@ export function CartPage() {
       ? { label: 'Accept new prices', onClick: acknowledge, disabled: submitting }
       : reviewed && pickupMode === 'scheduled' && !selectedSlot
         ? { label: 'Choose a pickup time', onClick: () => focusSection('pickup-time'), disabled: submitting }
-        : { label: submitting ? 'Placing order…' : 'Place order', onClick: () => void submitOrder(), disabled: !canSubmit }
+        : { label: submitting ? 'Placing order...' : 'Place order', onClick: () => void submitOrder(), disabled: !canSubmit }
 
   return <main id="public-main" className="sofra-container flex-1 pb-36 pt-8 sm:pt-12 lg:pb-20">
     <Link to={`/menu/${branch.id}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-sofra-teal underline underline-offset-4 transition-colors duration-200 hover:text-sofra-paprika-text"><span aria-hidden="true">←</span> {restaurantName} menu</Link>
@@ -473,7 +473,7 @@ export function CartPage() {
       <div className="min-w-0 space-y-4">
         <div id="cart-items" tabIndex={-1} className="space-y-3 outline-none">
           {notice && <CartNotice tone="info" title={notice} />}
-          {checking && <p className="flex items-center gap-2 text-sm text-sofra-muted" role="status"><span aria-hidden="true" className="h-3 w-3 animate-spin rounded-full border-2 border-sofra-line border-t-sofra-teal motion-reduce:animate-none" />Checking prices and availability with the restaurant…</p>}
+          {checking && <p className="flex items-center gap-2 text-sm text-sofra-muted" role="status"><span aria-hidden="true" className="h-3 w-3 animate-spin rounded-full border-2 border-sofra-line border-t-sofra-teal motion-reduce:animate-none" />Checking prices and availability with the restaurant...</p>}
           {quoteError && <CartNotice tone="error" role="alert" title="We couldn’t check your cart" actions={<>
             <button type="button" disabled={submitting} onClick={() => setAttempt((value) => value + 1)} className={buttonStyles({ variant: 'primary', size: 'sm' })}>Try again</button>
             <Link to="/menu" className={buttonStyles({ variant: 'secondary', size: 'sm' })}>Browse restaurants</Link>
@@ -519,7 +519,7 @@ export function CartPage() {
         <h2 className="font-display text-2xl text-sofra-teal">Order summary</h2>
         <div className="mt-4 flex items-baseline justify-between gap-3 border-b border-sofra-line pb-4">
           <span className="text-sofra-ink">Total <span className="text-sm text-sofra-muted">· {cart.count} {cart.count === 1 ? 'item' : 'items'}</span></span>
-          <strong className="text-3xl tabular-nums text-sofra-ink">{total !== null ? euro(total) : checking ? <span className="text-base font-normal text-sofra-muted">Checking…</span> : '—'}</strong>
+          <strong className="text-3xl tabular-nums text-sofra-ink">{total !== null ? euro(total) : checking ? <span className="text-base font-normal text-sofra-muted">Checking...</span> : '—'}</strong>
         </div>
 
         {needsSignIn && <div className="mt-4 rounded-sofra border border-sofra-line bg-sofra-field p-4">
@@ -554,8 +554,8 @@ export function CartPage() {
               <label htmlFor="pickup-date" className="block text-sm font-semibold text-sofra-ink">Pickup day
                 <input id="pickup-date" type="date" value={scheduledDate} min={today || undefined} disabled={!timezone || submitting} onChange={(event) => { setScheduledDate(event.target.value); setSelectedSlotStart('') }} className="sofra-field mt-2" />
               </label>
-              {!timezone && <p className="text-sm text-sofra-muted" role="status">Loading pickup times…</p>}
-              {slotsLoading && <p className="text-sm text-sofra-muted" role="status">Loading available times…</p>}
+              {!timezone && <p className="text-sm text-sofra-muted" role="status">Loading pickup times...</p>}
+              {slotsLoading && <p className="text-sm text-sofra-muted" role="status">Loading available times...</p>}
               {slotsError && <CartNotice tone="error" role="alert" title="Pickup times couldn’t be loaded" actions={<>
                 <button type="button" onClick={() => setSlotsAttempt((value) => value + 1)} className={buttonStyles({ variant: 'secondary', size: 'sm' })}>Try again</button>
                 <button type="button" onClick={switchToAsap} className={buttonStyles({ variant: 'text', size: 'sm' })}>Pick up as soon as possible</button>
@@ -579,9 +579,9 @@ export function CartPage() {
 
             <div className="mt-5">
               <button type="button" onClick={() => void submitOrder()} disabled={!canSubmit} aria-describedby={submitError ? 'checkout-error' : undefined} className={buttonStyles({ variant: 'primary', size: 'lg', className: 'w-full' })}>
-                {submitting ? 'Placing order…' : total !== null ? `Place order · ${euro(total)}` : 'Place order'}
+                {submitting ? 'Placing order...' : total !== null ? `Place order · ${euro(total)}` : 'Place order'}
               </button>
-              {!submitting && !reviewed && <p className="mt-2 text-sm text-sofra-muted">{checking ? 'Checking current prices…' : changed.length ? 'Accept the new prices first.' : quote && !quote.valid ? 'Remove or edit the items that can’t be ordered first.' : quoteError ? 'Your cart needs to be checked again first.' : 'Checking your cart…'}</p>}
+              {!submitting && !reviewed && <p className="mt-2 text-sm text-sofra-muted">{checking ? 'Checking current prices...' : changed.length ? 'Accept the new prices first.' : quote && !quote.valid ? 'Remove or edit the items that can’t be ordered first.' : quoteError ? 'Your cart needs to be checked again first.' : 'Checking your cart...'}</p>}
               {!submitting && reviewed && pickupMode === 'scheduled' && !selectedSlot && <p className="mt-2 text-sm text-sofra-muted">Choose an available pickup time to continue.</p>}
             </div>
           </fieldset>}
@@ -609,7 +609,7 @@ export function CartPage() {
       <div className="sofra-container flex items-center justify-between gap-3 py-3">
         <div className="min-w-0">
           <p className="whitespace-nowrap text-xs text-sofra-muted">Pay at pickup</p>
-          <p className="whitespace-nowrap text-xl font-semibold tabular-nums text-sofra-ink">{total !== null ? euro(total) : checking ? 'Checking…' : '—'}</p>
+          <p className="whitespace-nowrap text-xl font-semibold tabular-nums text-sofra-ink">{total !== null ? euro(total) : checking ? 'Checking...' : '—'}</p>
         </div>
         {needsSignIn ? <div className="flex shrink-0 gap-2">
           <Link to="/register" state={{ from: '/cart' }} className={buttonStyles({ variant: 'secondary', size: 'sm', className: 'min-h-11 whitespace-nowrap' })}>Create account</Link>

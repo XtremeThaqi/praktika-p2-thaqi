@@ -16,6 +16,7 @@ import {
   orderStepIndex,
   paymentPresentation,
   pickupChoiceLabel,
+  staffRoleLabel,
 } from '../src/lib/customer-display.ts'
 import { orderProgress, stageStateLabel } from '../src/lib/order-progress.ts'
 import { customerNavActions } from '../src/lib/customer-navigation.ts'
@@ -279,4 +280,11 @@ test('missing timestamps stay empty instead of rendering a fake time', () => {
   assert.equal(formatCustomerDateTime(undefined), null)
   assert.equal(formatCustomerDateTime('not-a-date'), null)
   assert.ok(formatCustomerDateTime('2026-12-05T18:15:00Z', 'Europe/Belgrade'))
+})
+
+test('staff roles read as capitalized names', () => {
+  assert.equal(staffRoleLabel('manager'), 'Manager')
+  assert.equal(staffRoleLabel('kitchen'), 'Kitchen')
+  assert.equal(staffRoleLabel('pickup'), 'Pickup')
+  assert.equal(staffRoleLabel('auditor'), 'Auditor')
 })

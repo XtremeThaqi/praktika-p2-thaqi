@@ -124,7 +124,7 @@ export function NotificationCenter() {
           <div className="h-3.5 w-2/3 rounded bg-sofra-sand motion-safe:animate-pulse" />
           <div className="mt-2.5 h-3 w-full rounded bg-sofra-sand/70 motion-safe:animate-pulse" />
         </div>)}
-        <span className="sr-only">Loading notifications…</span>
+        <span className="sr-only">Loading notifications...</span>
       </div>}
 
       {state === 'error' && <div role="alert" className="px-5 py-6 text-sm">
