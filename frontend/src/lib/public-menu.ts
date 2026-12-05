@@ -1,5 +1,6 @@
 import { request } from './api'
 import { euro } from './money'
+import type { FilterOptions } from './discovery-filters'
 
 export { euro } from './money'
 
@@ -16,7 +17,7 @@ export type PublicBranchSummary = {
   slug: string
   address_line_1: string
   city: string
-  restaurant: PublicRestaurant
+  restaurant: PublicRestaurant & { business_category?: { slug: string; name: string } | null }
   available_products_count: number
 }
 
@@ -87,9 +88,14 @@ export type PublicPage<T> = {
   meta: { current_page: number; last_page: number; total: number }
 }
 
+/** The directory page also returns its filter options. */
+export type PublicBranchPage = PublicPage<PublicBranchSummary> & {
+  meta: PublicPage<PublicBranchSummary>['meta'] & { filters?: FilterOptions }
+}
+
 export const publicMenu = {
   branches: (query: URLSearchParams, signal?: AbortSignal) =>
-    request<PublicPage<PublicBranchSummary>>(`/api/public/branches?${query.toString()}`, { signal }),
+    request<PublicBranchPage>(`/api/public/branches?${query.toString()}`, { signal }),
   menu: async (branchId: number, signal?: AbortSignal): Promise<PublicMenu> =>
     (await request<{ data: PublicMenu }>(`/api/public/branches/${branchId}/menu`, { signal })).data,
 }

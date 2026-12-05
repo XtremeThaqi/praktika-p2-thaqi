@@ -16,10 +16,13 @@ A branch is public only when its branch status is `active` and its restaurant st
 | Parameter | Rules | Default |
 | --- | --- | --- |
 | `search` | Optional string, maximum 100 characters. Matches restaurant name, branch name, city, or the name of a dish the customer can order now (available, in an active category and not blocked by an unsatisfiable required choice). A branch with several matching dishes is listed once. `%` and `_` are treated literally. | None |
+| `category` | Optional business category slug (lowercase letters, digits, hyphens; maximum 120). Only active categories match; an unknown or inactive slug returns no results rather than an error, so old links still load. | None |
+| `city` | Optional string, maximum 120 characters. Exact match on the branch city. | None |
+| `sort` | Optional: `name` (restaurant, then branch, then ID) or `dishes` (most available dishes first, then the `name` order). | `name` |
 | `page` | Optional integer, at least 1. | 1 |
 | `per_page` | Optional integer, 1–24. | 12 |
 
-Only branches with at least one serviceable available product in an active category are listed. A product is serviceable when it is available, belongs to an active category, and every required customization group can be satisfied by its available choices. Results are ordered by restaurant name, then branch name, then branch ID. The response is:
+Only branches with at least one serviceable available product in an active category are listed. A product is serviceable when it is available, belongs to an active category, and every required customization group can be satisfied by its available choices. Filters combine with each other and with `search`. By default results are ordered by restaurant name, then branch name, then branch ID. The response is:
 
 ```json
 {
@@ -34,16 +37,27 @@ Only branches with at least one serviceable available product in an active categ
         "id": 3,
         "name": "Demo Furra Drita",
         "slug": "demo-furra-drita",
-        "description": "Fictional restaurant for Sofra development and testing."
+        "description": "Fictional restaurant for Sofra development and testing.",
+        "business_category": { "slug": "bakery", "name": "Bakery" }
       },
       "available_products_count": 3
     }
   ],
-  "meta": { "current_page": 1, "last_page": 1, "total": 4 }
+  "meta": {
+    "current_page": 1,
+    "last_page": 1,
+    "total": 4,
+    "filters": {
+      "categories": [{ "slug": "bakery", "name": "Bakery", "count": 1 }],
+      "cities": [{ "name": "Lipjan", "count": 4 }]
+    }
+  }
 }
 ```
 
 `available_products_count` counts serviceable products in active categories, matching the dishes the menu can return. Empty, inactive and unavailable branches are omitted from both `data` and `meta.total`. Invalid parameters return `422`.
+
+`restaurant.business_category` is `null` when the restaurant has no active category. `meta.filters` lists every active category and every city that has at least one discoverable branch, sorted by name. Each `count` is the number of branches that option would return under the other active filters (search, plus city for categories, or category for cities), so an option can show `0` but never disappears while it is selected.
 
 ## Branch menu
 

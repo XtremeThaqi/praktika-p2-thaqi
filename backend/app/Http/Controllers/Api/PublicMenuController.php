@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\BusinessCategory;
 use App\Models\MenuCategory;
 use App\Models\OptionGroup;
 use App\Models\Product;
@@ -12,40 +13,38 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class PublicMenuController extends Controller
 {
     /**
      * Publicly discoverable branches with at least one published, available product.
+     *
+     * Optional filters: search (restaurant, branch, city or dish), category (an
+     * active business category slug), city (exact) and sort (name, dishes).
+     * meta.filters lists every category and city that has a discoverable branch,
+     * each counted under the other active filters, so a choice never leads to
+     * a surprise empty page.
      */
     public function branches(Request $request): JsonResponse
     {
         $filters = $request->validate([
             'search' => ['sometimes', 'string', 'max:100'],
+            'category' => ['sometimes', 'string', 'max:120', 'regex:/^[a-z0-9-]+$/'],
+            'city' => ['sometimes', 'string', 'max:120'],
+            'sort' => ['sometimes', 'string', Rule::in(['name', 'dishes'])],
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'between:1,24'],
         ]);
+        $filters = array_map(fn ($value) => is_string($value) ? trim($value) : $value, $filters);
 
-        $query = Branch::query()
-            ->join('restaurants', 'restaurants.id', '=', 'branches.restaurant_id')
+        $query = $this->filteredBranches($filters)
             ->select('branches.*')
-            ->where('branches.status', Branch::STATUS_ACTIVE)
-            ->where('restaurants.status', Restaurant::STATUS_APPROVED)
-            ->whereHas('products', fn (Builder $products) => $this->availableProducts($products))
-            ->with('restaurant:id,name,slug,description')
+            ->with(['restaurant:id,name,slug,description,business_category_id', 'restaurant.businessCategory:id,name,slug,is_active'])
             ->withCount(['products as available_products_count' => fn (Builder $products) => $this->availableProducts($products)]);
 
-        if (! empty($filters['search'])) {
-            $term = '%'.addcslashes($filters['search'], '%_\\').'%';
-            $query->where(function (Builder $search) use ($term) {
-                $search->where('branches.name', 'like', $term)
-                    ->orWhere('branches.city', 'like', $term)
-                    ->orWhere('restaurants.name', 'like', $term)
-                    // Dish names count only for dishes a customer could order right now.
-                    // An EXISTS subquery, so a branch with several matching dishes is listed once.
-                    ->orWhereHas('products', fn (Builder $products) => $this->availableProducts($products)
-                        ->where('products.name', 'like', $term));
-            });
+        if (($filters['sort'] ?? 'name') === 'dishes') {
+            $query->orderByDesc('available_products_count');
         }
 
         $page = $query
@@ -61,15 +60,114 @@ class PublicMenuController extends Controller
                 'slug' => $branch->slug,
                 'address_line_1' => $branch->address_line_1,
                 'city' => $branch->city,
-                'restaurant' => $branch->restaurant->only(['id', 'name', 'slug', 'description']),
+                'restaurant' => [
+                    ...$branch->restaurant->only(['id', 'name', 'slug', 'description']),
+                    'business_category' => $branch->restaurant->businessCategory?->is_active
+                        ? $branch->restaurant->businessCategory->only(['slug', 'name'])
+                        : null,
+                ],
                 'available_products_count' => $branch->available_products_count,
             ])->values(),
             'meta' => [
                 'current_page' => $page->currentPage(),
                 'last_page' => $page->lastPage(),
                 'total' => $page->total(),
+                'filters' => [
+                    'categories' => $this->categoryOptions($filters),
+                    'cities' => $this->cityOptions($filters),
+                ],
             ],
         ]);
+    }
+
+    /**
+     * Discoverable branches with the given filters applied, except the ones named
+     * in $except. Joined to restaurants; no columns selected yet.
+     *
+     * @param  array<string, mixed>  $filters
+     * @param  list<string>  $except
+     */
+    private function filteredBranches(array $filters, array $except = []): Builder
+    {
+        $query = Branch::query()
+            ->join('restaurants', 'restaurants.id', '=', 'branches.restaurant_id')
+            ->where('branches.status', Branch::STATUS_ACTIVE)
+            ->where('restaurants.status', Restaurant::STATUS_APPROVED)
+            ->whereHas('products', fn (Builder $products) => $this->availableProducts($products));
+
+        if (! empty($filters['search']) && ! in_array('search', $except, true)) {
+            $term = '%'.addcslashes($filters['search'], '%_\\').'%';
+            $query->where(function (Builder $search) use ($term) {
+                $search->where('branches.name', 'like', $term)
+                    ->orWhere('branches.city', 'like', $term)
+                    ->orWhere('restaurants.name', 'like', $term)
+                    // Dish names count only for dishes a customer could order right now.
+                    // An EXISTS subquery, so a branch with several matching dishes is listed once.
+                    ->orWhereHas('products', fn (Builder $products) => $this->availableProducts($products)
+                        ->where('products.name', 'like', $term));
+            });
+        }
+
+        if (! empty($filters['category']) && ! in_array('category', $except, true)) {
+            $query->whereIn('restaurants.business_category_id', BusinessCategory::query()
+                ->select('id')
+                ->where('slug', $filters['category'])
+                ->where('is_active', true));
+        }
+
+        if (! empty($filters['city']) && ! in_array('city', $except, true)) {
+            $query->where('branches.city', $filters['city']);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Every active category with a discoverable branch, counted under the other filters.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return list<array{slug: string, name: string, count: int}>
+     */
+    private function categoryOptions(array $filters): array
+    {
+        $counted = fn (Builder $query) => $query
+            ->join('business_categories', 'business_categories.id', '=', 'restaurants.business_category_id')
+            ->where('business_categories.is_active', true)
+            ->groupBy('business_categories.slug', 'business_categories.name')
+            ->selectRaw('business_categories.slug as slug, business_categories.name as name, count(*) as branches_count')
+            ->toBase()
+            ->get();
+
+        $counts = $counted($this->filteredBranches($filters, ['category']))->pluck('branches_count', 'slug');
+
+        return $counted($this->filteredBranches([]))
+            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
+            ->map(fn ($row) => ['slug' => $row->slug, 'name' => $row->name, 'count' => (int) ($counts[$row->slug] ?? 0)])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Every city with a discoverable branch, counted under the other filters.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return list<array{name: string, count: int}>
+     */
+    private function cityOptions(array $filters): array
+    {
+        $counted = fn (Builder $query) => $query
+            ->groupBy('branches.city')
+            ->selectRaw('branches.city as name, count(*) as branches_count')
+            ->toBase()
+            ->get();
+
+        $counts = $counted($this->filteredBranches($filters, ['city']))->pluck('branches_count', 'name');
+
+        return $counted($this->filteredBranches([]))
+            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
+            ->map(fn ($row) => ['name' => $row->name, 'count' => (int) ($counts[$row->name] ?? 0)])
+            ->values()
+            ->all();
     }
 
     /**
