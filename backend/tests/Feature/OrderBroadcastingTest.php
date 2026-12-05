@@ -18,6 +18,8 @@ use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class OrderBroadcastingTest extends TestCase
@@ -105,24 +107,42 @@ class OrderBroadcastingTest extends TestCase
         return $user;
     }
 
+    private function orderPayload(): array
+    {
+        return [
+            'branch_id' => $this->branch->id,
+            'pickup_mode' => 'asap',
+            'expected_total_cents' => 800,
+            'lines' => [[
+                'product_id' => $this->grillProduct->id,
+                'choice_ids' => [],
+                'quantity' => 1,
+            ]],
+        ];
+    }
+
     private function placeOrder(): int
     {
         $response = $this->actingAs($this->customer)
             ->withHeader('Idempotency-Key', 'broadcast-order-'.(++$this->sequence))
-            ->postJson('/api/orders', [
-                'branch_id' => $this->branch->id,
-                'pickup_mode' => 'asap',
-                'expected_total_cents' => 800,
-                'lines' => [[
-                    'product_id' => $this->grillProduct->id,
-                    'choice_ids' => [],
-                    'quantity' => 1,
-                ]],
-            ]);
+            ->postJson('/api/orders', $this->orderPayload());
 
         $response->assertCreated();
 
         return $response->json('data.id');
+    }
+
+    private function prepareReadyOrder(): int
+    {
+        $orderId = $this->placeOrder();
+        $this->accept($orderId);
+        $this->actingAs($this->kitchen)->postJson($this->kitchenUrl($orderId, '/start'))->assertOk();
+        $itemId = Order::findOrFail($orderId)->items()->firstOrFail()->id;
+        $this->actingAs($this->kitchen)->patchJson($this->kitchenUrl($orderId, "/items/{$itemId}"), ['status' => 'in_progress'])->assertOk();
+        $this->actingAs($this->kitchen)->patchJson($this->kitchenUrl($orderId, "/items/{$itemId}"), ['status' => 'completed'])->assertOk();
+        $this->actingAs($this->kitchen)->postJson($this->kitchenUrl($orderId, '/packaging'))->assertOk();
+
+        return $orderId;
     }
 
     private function managerUrl(int $orderId, string $suffix = ''): string
@@ -403,6 +423,84 @@ class OrderBroadcastingTest extends TestCase
             'type' => 'App\\Notifications\\OrderReadyNotification',
         ]);
         $this->assertDatabaseCount('notifications', 2);
+    }
+
+    public function test_notification_storage_failure_does_not_fail_an_already_committed_ready_mutation(): void
+    {
+        $orderId = $this->prepareReadyOrder();
+        config(['broadcasting.default' => 'null']);
+        Broadcast::purge('null');
+        Log::spy();
+        Schema::dropIfExists('notifications');
+
+        $this->actingAs($this->kitchen)->postJson($this->kitchenUrl($orderId, '/ready'))
+            ->assertOk()
+            ->assertJsonPath('data.status', Order::STATUS_READY);
+
+        $stored = Order::findOrFail($orderId);
+        $this->assertSame(Order::STATUS_READY, $stored->status);
+        $this->assertSame(1, $stored->statusHistory()->where('to_status', Order::STATUS_READY)->count());
+        Log::shouldHaveReceived('warning')->withArgs(
+            fn (string $message, array $context = []) => $message === 'Order notification delivery failed.'
+                && ($context['order_id'] ?? null) === $orderId
+                && ($context['change_type'] ?? null) === 'ready'
+        );
+
+        // A client that retries after the failed notification gets a normal
+        // conflict response and never performs the transition a second time.
+        $this->actingAs($this->kitchen)->postJson($this->kitchenUrl($orderId, '/ready'))->assertStatus(409);
+        $this->assertSame(1, $stored->statusHistory()->where('to_status', Order::STATUS_READY)->count());
+    }
+
+    public function test_notification_storage_failure_does_not_fail_an_already_committed_deadline_change(): void
+    {
+        $orderId = $this->placeOrder();
+        $this->accept($orderId);
+        config(['broadcasting.default' => 'null']);
+        Broadcast::purge('null');
+        Log::spy();
+        Schema::dropIfExists('notifications');
+        $newReadyAt = $this->readyAt(45);
+
+        $this->actingAs($this->manager)->patchJson($this->managerUrl($orderId, '/estimated-ready-at'), [
+            'estimated_ready_at' => $newReadyAt,
+            'reason' => 'Kitchen needs ten more minutes.',
+        ])->assertOk()->assertJsonPath('data.estimated_ready_at_utc', Carbon::parse($newReadyAt)->toIso8601String());
+
+        $stored = Order::findOrFail($orderId);
+        $this->assertTrue($stored->estimated_ready_at_utc->equalTo(Carbon::parse($newReadyAt)));
+        $this->assertSame(1, $stored->readyTimeHistory()->count());
+        Log::shouldHaveReceived('warning')->withArgs(
+            fn (string $message, array $context = []) => $message === 'Order notification delivery failed.'
+                && ($context['order_id'] ?? null) === $orderId
+                && ($context['change_type'] ?? null) === 'deadline_changed'
+        );
+
+        // The identical retry is rejected before any second change is written.
+        $this->actingAs($this->manager)->patchJson($this->managerUrl($orderId, '/estimated-ready-at'), [
+            'estimated_ready_at' => $newReadyAt,
+            'reason' => 'Kitchen needs ten more minutes.',
+        ])->assertStatus(422);
+        $this->assertSame(1, $stored->readyTimeHistory()->count());
+    }
+
+    public function test_order_placement_and_identical_retry_remain_idempotent_while_notifications_are_unavailable(): void
+    {
+        Schema::dropIfExists('notifications');
+        $key = 'notification-outage-order-key';
+
+        $first = $this->actingAs($this->customer)
+            ->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/orders', $this->orderPayload());
+        $first->assertCreated();
+
+        $second = $this->actingAs($this->customer)
+            ->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/orders', $this->orderPayload());
+        $second->assertOk()->assertJsonPath('idempotent', true)->assertJsonPath('data.id', $first->json('data.id'));
+
+        $this->assertSame(1, Order::count());
+        $this->assertDatabaseCount('idempotency_keys', 1);
     }
 
     public function test_notification_api_is_private_and_marks_only_owned_notifications_read(): void
