@@ -105,7 +105,7 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
   ]
 
   return <main className="sofra-container flex-1 py-8 sm:py-12">
-    <StaffNav items={navItems} label="Branch workspace" trailing={<Link to={user?.is_platform_admin ? '/admin/restaurants' : '/account'} className="inline-flex min-h-11 items-center text-xs font-semibold uppercase tracking-[0.12em] text-sofra-muted transition-colors duration-200 hover:text-sofra-burgundy">← {user?.is_platform_admin ? 'Restaurants' : 'Account'}</Link>} />
+    <StaffNav items={navItems} label="Branch workspace" trailing={<Link to={user?.is_platform_admin ? '/admin/restaurants' : '/account'} className="inline-flex min-h-11 items-center text-sm font-semibold text-sofra-muted transition-colors duration-200 hover:text-sofra-burgundy">← {user?.is_platform_admin ? 'Restaurants' : 'Account'}</Link>} />
 
     {loading
       ? <p role="status" className="mt-10 text-sm text-sofra-muted">Loading branch management…</p>
@@ -151,7 +151,7 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
                 <SectionHeader title="Opening hours" description={`All times use ${branch.timezone}. Add intervals for open days; no intervals means closed. Overnight intervals close the following day.`} />
                 <form onSubmit={(event) => void saveHours(event)} className="mt-5 space-y-4">
                   {hours.map((interval, index) => <div key={index} className="grid gap-3 border border-sofra-line bg-sofra-sand/20 p-3 sm:grid-cols-[1.3fr_1fr_1fr_auto]">
-                    <label className="text-xs font-semibold uppercase tracking-[0.1em] text-sofra-muted">Day
+                    <label className="text-sm font-semibold text-sofra-muted">Day
                       <select className={ui.input} value={interval.weekday} onChange={(event) => setHours(hours.map((row, i) => i === index ? { ...row, weekday: Number(event.target.value) } : row))}>{days.map((day, i) => <option key={day} value={i + 1}>{day}</option>)}</select>
                     </label>
                     <Field label="Opens"><input required type="time" className={ui.input} value={interval.opens_at} onChange={(event) => setHours(hours.map((row, i) => i === index ? { ...row, opens_at: event.target.value } : row))} /></Field>

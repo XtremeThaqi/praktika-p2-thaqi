@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/context'
 import { useCart } from '../../cart/context'
 import { NotificationCenter } from '../NotificationCenter'
@@ -18,11 +18,15 @@ export function SiteHeader({ mainId }: Props) {
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState('')
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const nav = customerNavActions({
     signedIn: Boolean(user),
     isStaff: Boolean(user?.is_platform_admin || user?.memberships.length),
     itemCount: count,
+    pathname,
   })
+  // Staff workspaces show only the way back to the branches and Sign out.
+  const customer = nav.showCustomerLinks
   const authReady = !loading
 
   async function handleSignOut() {
@@ -61,14 +65,16 @@ export function SiteHeader({ mainId }: Props) {
 
           <div className="flex items-center gap-1.5 sm:gap-2">
             <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
-              <NavLink to="/menu" className={navLinkClass}>Menus</NavLink>
+              {customer && <NavLink to="/menu" className={navLinkClass}>Menus</NavLink>}
               {nav.showHowItWorks && <Link to="/#how-it-works" className={navItem}>How it works</Link>}
               {authReady && (nav.signedIn ? (
                 <>
                   {nav.showStaffBranches && (
-                    <Link to="/account#branches" className={`${navItem} hidden lg:inline-flex`}>Branches</Link>
+                    customer
+                      ? <Link to="/account#branches" className={`${navItem} hidden lg:inline-flex`}>Branches</Link>
+                      : <Link to="/account#branches" className={navItem}>Your branches</Link>
                   )}
-                  <NavLink to="/account" end className={navLinkClass}>Your orders</NavLink>
+                  {customer && <NavLink to="/account" end className={navLinkClass}>Your orders</NavLink>}
                   <button type="button" onClick={handleSignOut} disabled={signingOut} className={signOutClass}>
                     {signingOut ? 'Signing out...' : 'Sign out'}
                   </button>
@@ -81,12 +87,12 @@ export function SiteHeader({ mainId }: Props) {
               ))}
             </nav>
 
-            {authReady && nav.signedIn && <NotificationCenter />}
+            {authReady && nav.signedIn && customer && <NotificationCenter />}
 
-            <Link to="/cart" className={cartClass} aria-label={`Cart, ${count} ${count === 1 ? 'item' : 'items'}`}>
+            {customer && <Link to="/cart" className={cartClass} aria-label={`Cart, ${count} ${count === 1 ? 'item' : 'items'}`}>
               <span>Cart</span>
               {nav.showCartCount && <span className={cartBadge} aria-hidden="true">{count}</span>}
-            </Link>
+            </Link>}
 
             <button
               type="button"
@@ -103,13 +109,13 @@ export function SiteHeader({ mainId }: Props) {
         {open && (
           <div id="mobile-customer-nav" className="border-t border-sofra-line bg-sofra-ivory">
             <nav aria-label="Mobile" className="sofra-container grid gap-1 py-4">
-              <Link to="/menu" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>Menus</Link>
+              {customer && <Link to="/menu" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>Menus</Link>}
               {nav.showHowItWorks && <Link to="/#how-it-works" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>How it works</Link>}
               {authReady && (nav.signedIn ? (
                 <>
-                  <Link to="/account" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>Your orders</Link>
+                  {customer && <Link to="/account" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>Your orders</Link>}
                   {nav.showStaffBranches && (
-                    <Link to="/account#branches" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>Branches</Link>
+                    <Link to="/account#branches" onClick={() => setOpen(false)} className={`${navItem} min-h-11 text-base`}>{customer ? 'Branches' : 'Your branches'}</Link>
                   )}
                   <button type="button" onClick={() => { setOpen(false); void handleSignOut() }} disabled={signingOut} className={signOutClass}>
                     {signingOut ? 'Signing out...' : 'Sign out'}

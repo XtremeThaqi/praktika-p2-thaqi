@@ -195,7 +195,7 @@ function MenuContent({ id }: { id: number }) {
                 <span className="block truncate font-semibold">{item.name}</span>
                 <span className="block text-sm text-sofra-muted">{'price_cents' in item ? `${euroFromCents(item.price_cents)} · ${item.category?.name} · ${item.is_available ? 'Available' : 'Unavailable'}` : 'products_count' in item ? `${item.products_count} products` : 'choices' in item ? `${item.choices.length} choices` : ''}</span>
               </span>
-              <span className="shrink-0 text-xs font-semibold uppercase tracking-[0.12em] text-sofra-muted">Edit</span>
+              <span className="shrink-0 text-sm font-semibold text-sofra-muted">Edit</span>
             </button>
           </li>)}</ul>}
 
@@ -242,7 +242,7 @@ function MenuContent({ id }: { id: number }) {
               <div>
                 <SectionHeader as="h3" title="Product image" description="JPEG, PNG or WebP, up to 5 MB." />
                 {selectedProduct.image_url && <div className="mt-3 h-32 w-32 overflow-hidden border border-sofra-line"><ProductMedia imageUrl={selectedProduct.image_url} name={selectedProduct.name} className="h-full w-full object-cover" /></div>}
-                <input ref={fileRef} aria-label="Upload product image" type="file" accept="image/jpeg,image/png,image/webp" className="mt-3 block w-full text-sm text-sofra-muted file:mr-3 file:border file:border-sofra-line file:bg-sofra-sand/40 file:px-3 file:py-2 file:text-xs file:font-semibold file:uppercase file:tracking-[0.1em] file:text-sofra-teal" disabled={saving} onChange={(e) => void upload(e.target.files?.[0])} />
+                <input ref={fileRef} aria-label="Upload product image" type="file" accept="image/jpeg,image/png,image/webp" className="mt-3 block w-full text-sm text-sofra-muted file:mr-3 file:border file:border-sofra-line file:bg-sofra-sand/40 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-sofra-teal" disabled={saving} onChange={(e) => void upload(e.target.files?.[0])} />
                 {selectedProduct.image_url && <button type="button" disabled={saving} className="mt-2 inline-flex min-h-11 items-center text-xs font-semibold text-sofra-error underline underline-offset-4" onClick={() => void perform(async () => setSelectedProduct(await menu.removeImage(id, selectedProduct.id)), 'Image removed.')}>Remove image</button>}
               </div>
               <div>

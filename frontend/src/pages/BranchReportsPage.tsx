@@ -137,7 +137,7 @@ export function BranchReportsPage() {
         </Field>
         <button className={ui.primary} disabled={loading || busy || !from || !to}>{busy ? 'Applying range…' : 'Apply range'}</button>
       </div>
-      <p className="mt-4 max-w-3xl text-sm leading-6 text-sofra-muted">Dates use {branch?.timezone ?? 'the branch timezone'}. The end date is inclusive; the API converts both boundaries to UTC. Revenue reflects payments received in the period, not order totals.</p>
+      <p className="mt-4 max-w-3xl text-sm leading-6 text-sofra-muted">Dates use {branch?.timezone ?? 'the branch timezone'}. The end date is included. Revenue reflects payments received in the period, not order totals.</p>
     </form>
 
     <div className="mt-6 space-y-2"><Feedback error={error} success={success} /></div>
@@ -158,7 +158,7 @@ export function BranchReportsPage() {
         />
         <dl className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {metrics.map((metric) => <div key={metric.key} className={ui.card}>
-            <dt className="sofra-eyebrow text-sofra-muted">{metric.label}</dt>
+            <dt className="text-sm font-semibold text-sofra-muted">{metric.label}</dt>
             <dd className="mt-2 font-display text-3xl leading-none tabular-nums tracking-tight text-sofra-teal">{metric.value}</dd>
             <dd className="mt-2.5 text-xs leading-5 text-sofra-muted">{metric.detail}</dd>
           </div>)}
@@ -185,11 +185,11 @@ export function BranchReportsPage() {
           <SectionHeader id="closed-orders-heading" title="Cancelled and rejected" description="Counted separately and never included in sold products or collected revenue." />
           <dl className="mt-5 grid gap-3 sm:grid-cols-2">
             <div className="border border-sofra-line bg-sofra-sand/25 p-4">
-              <dt className="sofra-eyebrow text-sofra-muted">Cancelled orders</dt>
+              <dt className="text-sm font-semibold text-sofra-muted">Cancelled orders</dt>
               <dd className="mt-2 font-display text-3xl tabular-nums text-sofra-teal">{report.summary.cancelled_orders}</dd>
             </div>
             <div className="border border-sofra-line bg-sofra-sand/25 p-4">
-              <dt className="sofra-eyebrow text-sofra-muted">Rejected orders</dt>
+              <dt className="text-sm font-semibold text-sofra-muted">Rejected orders</dt>
               <dd className="mt-2 font-display text-3xl tabular-nums text-sofra-teal">{report.summary.rejected_orders}</dd>
             </div>
           </dl>

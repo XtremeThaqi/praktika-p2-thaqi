@@ -202,7 +202,7 @@ export function RestaurantManagementPage() {
                 {selected.branches?.length
                   ? <ul className="mt-3 divide-y divide-sofra-line">{selected.branches.map((branch) => <li key={branch.id} id={`branch-${branch.id}`} className="flex flex-wrap items-center justify-between gap-3 py-3">
                     <span className="min-w-0"><span className="font-semibold">{branch.name}</span><span className="block text-sm text-sofra-muted">{branch.city} · {branch.status}</span></span>
-                    <Link className="text-xs font-semibold uppercase tracking-[0.12em] text-sofra-burgundy underline decoration-1 underline-offset-4" to={`/manage/branches/${branch.id}`}>Manage</Link>
+                    <Link className="text-sm font-semibold text-sofra-burgundy underline decoration-1 underline-offset-4" to={`/manage/branches/${branch.id}`}>Manage</Link>
                   </li>)}</ul>
                   : <p className="mt-3 text-sm text-sofra-muted">No branches yet.</p>}
                 {branchForm && <form onSubmit={(event) => void addBranch(event)} className="mt-5 grid gap-4 border-t border-sofra-line pt-5 sm:grid-cols-2">
