@@ -125,8 +125,12 @@ export function OrderTrackingPage() {
     }
   }, [id, load])
 
+  // Listen for live updates only once this customer's order has loaded: an
+  // order that can't be opened (someone else's, or missing) has no channel to join.
+  const orderLoaded = order?.id === id
+
   useEffect(() => {
-    if (!Number.isInteger(id) || id < 1) return
+    if (!Number.isInteger(id) || id < 1 || !orderLoaded) return
     const gate = createCoalescedRunner()
     refreshGate.current = gate
     const unsubscribeOrder = subscribeToOrder(id, (event) => {
@@ -147,7 +151,7 @@ export function OrderTrackingPage() {
       gate.dispose()
       refreshGate.current = null
     }
-  }, [id, load])
+  }, [id, load, orderLoaded])
 
   const live = connection === 'connected'
 
