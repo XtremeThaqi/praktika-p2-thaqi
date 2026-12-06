@@ -45,6 +45,8 @@ const FRONTEND = (server.resolvedUrls?.local?.[0] ?? 'http://127.0.0.1:5199').re
 
 let authMode = 'signed-in'
 let menuImage = '/fixtures/dish.svg'
+// When set, the menu fixture also lists a sold-out dish (is_available: false).
+let menuSoldOut = false
 let notificationPath = '/orders/1'
 let currentOrder = null
 
@@ -117,8 +119,21 @@ function menuFixture(imageUrl) {
           price_cents: 800,
           prep_minutes: 10,
           image_url: imageUrl,
+          is_available: true,
           groups: [],
-        }],
+        }, ...(menuSoldOut ? [{
+          id: 102,
+          name: 'Sold Out Dish',
+          slug: 'sold-out-dish',
+          description: 'Back tomorrow.',
+          ingredients: null,
+          allergens: null,
+          price_cents: 650,
+          prep_minutes: 10,
+          image_url: imageUrl,
+          is_available: false,
+          groups: [],
+        }] : [])],
       }],
     },
   }
@@ -676,6 +691,39 @@ async function runDirectoryFilters() {
   await page.setViewportSize({ width: 1280, height: 900 })
 }
 
+async function runSoldOut() {
+  console.log('\n=== C09: sold-out dishes are labelled, not hidden ===')
+  menuSoldOut = true
+  menuImage = '/fixtures/dish.svg'
+  for (const [width, height] of [[360, 740], [1280, 900]]) {
+    await page.setViewportSize({ width, height })
+    await gotoMenu()
+    const state = await page.evaluate(() => {
+      const card = document.getElementById('menu-product-102')
+      const available = document.getElementById('menu-product-101')
+      const hero = document.querySelector('main section')?.textContent ?? ''
+      const rect = card?.getBoundingClientRect()
+      return {
+        listed: Boolean(card),
+        label: card?.textContent?.includes('Sold out') ?? false,
+        price: card?.textContent?.includes('6.50') ?? false,
+        interactive: Boolean(card && (card.tagName === 'BUTTON' || card.querySelector('button, a'))),
+        availableIsButton: available?.tagName === 'BUTTON',
+        heroCount: hero.includes('1 dish · 1 sold out'),
+        fits: rect ? rect.right <= window.innerWidth : false,
+      }
+    })
+    check(`sold-out dish is listed at ${width}px`, state.listed && state.label && state.price, JSON.stringify(state))
+    check(`sold-out dish cannot be opened or added at ${width}px`, !state.interactive && state.availableIsButton, JSON.stringify(state))
+    check(`menu header counts orderable and sold-out dishes at ${width}px`, state.heroCount, JSON.stringify(state))
+    check(`sold-out card fits the screen at ${width}px`, state.fits, JSON.stringify(state))
+  }
+  await page.locator('#menu-product-102').click({ force: true })
+  check('clicking a sold-out dish opens no dialog', (await page.locator('[role="dialog"]').count()) === 0)
+  menuSoldOut = false
+  await page.setViewportSize({ width: 1280, height: 900 })
+}
+
 try {
   await runHeroRegression()
   await runPaymentMatrix()
@@ -685,6 +733,7 @@ try {
   await runResponsiveAudit()
   await runHoursPresentation()
   await runDirectoryFilters()
+  await runSoldOut()
 } catch (error) {
   fail('harness error', error instanceof Error ? `${error.message}\n${error.stack ?? ''}` : String(error))
 } finally {
