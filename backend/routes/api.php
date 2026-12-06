@@ -48,7 +48,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/staff/branches', [StaffBranchController::class, 'index']);
     Route::get('/staff/branches/{branch}/context', [StaffBranchController::class, 'context']);
     Route::get('/staff/branches/{branch}/memberships', [StaffBranchController::class, 'memberships']);
-    Route::post('/staff/branches/{branch}/memberships', [StaffMembershipController::class, 'store']);
+    Route::post('/staff/branches/{branch}/memberships', [StaffMembershipController::class, 'store'])->middleware('throttle:staff-assign');
     Route::patch('/staff/branches/{branch}/memberships/{membership}', [StaffMembershipController::class, 'update']);
 
     Route::get('/admin/business-categories', [RestaurantManagementController::class, 'categories']);

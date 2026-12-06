@@ -29,6 +29,7 @@ const ManagerOrdersPage = lazy(() => import('./pages/ManagerOrdersPage').then((m
 const KitchenOrdersPage = lazy(() => import('./pages/KitchenOrdersPage').then((module) => ({ default: module.KitchenOrdersPage })))
 const PickupOrdersPage = lazy(() => import('./pages/PickupOrdersPage').then((module) => ({ default: module.PickupOrdersPage })))
 const BranchReportsPage = lazy(() => import('./pages/BranchReportsPage').then((module) => ({ default: module.BranchReportsPage })))
+const BranchStaffPage = lazy(() => import('./pages/BranchStaffPage').then((module) => ({ default: module.BranchStaffPage })))
 
 /** One Suspense boundary per page keeps the active layout mounted while a chunk loads. */
 function Page({ dark = false, children }: { dark?: boolean; children: ReactNode }) {
@@ -47,7 +48,7 @@ const router = createBrowserRouter(createRoutesFromElements(
       <Route path="/login" element={<AuthPage mode="login" />} />
       <Route path="/register" element={<AuthPage mode="register" />} />
       <Route element={<ProtectedRoute />}><Route path="/account" element={<Page><AccountPage /></Page>} /><Route path="/orders/:orderId" element={<Page><OrderTrackingPage /></Page>} /></Route>
-      <Route element={<ProtectedRoute />}><Route path="/admin/restaurants" element={<Page><RestaurantManagementPage /></Page>} /><Route path="/manage/branches/:branchId" element={<Page><BranchManagementPage /></Page>} /><Route path="/manage/branches/:branchId/menu" element={<Page><MenuManagementPage /></Page>} /><Route path="/manage/branches/:branchId/orders" element={<Page><ManagerOrdersPage /></Page>} /><Route path="/manage/branches/:branchId/reports" element={<Page><BranchReportsPage /></Page>} /><Route path="/kitchen/branches/:branchId/orders" element={<Page><KitchenOrdersPage /></Page>} /><Route path="/pickup/branches/:branchId" element={<Page><PickupOrdersPage /></Page>} /></Route>
+      <Route element={<ProtectedRoute />}><Route path="/admin/restaurants" element={<Page><RestaurantManagementPage /></Page>} /><Route path="/manage/branches/:branchId" element={<Page><BranchManagementPage /></Page>} /><Route path="/manage/branches/:branchId/menu" element={<Page><MenuManagementPage /></Page>} /><Route path="/manage/branches/:branchId/orders" element={<Page><ManagerOrdersPage /></Page>} /><Route path="/manage/branches/:branchId/reports" element={<Page><BranchReportsPage /></Page>} /><Route path="/manage/branches/:branchId/staff" element={<Page><BranchStaffPage /></Page>} /><Route path="/kitchen/branches/:branchId/orders" element={<Page><KitchenOrdersPage /></Page>} /><Route path="/pickup/branches/:branchId" element={<Page><PickupOrdersPage /></Page>} /></Route>
       <Route path="*" element={<main className="sofra-container flex-1 py-24"><p className="text-sm font-semibold text-sofra-paprika-text">Error 404</p><h1 className="mt-4 font-display text-4xl leading-tight text-sofra-teal sm:text-5xl">Page not found</h1><p className="mt-4 text-sofra-muted">There’s no page at this address. It may have moved, or the link may be wrong.</p><div className="mt-8 flex flex-wrap items-center gap-3"><Link className={buttonStyles()} to="/menu">Find a restaurant</Link><Link className={buttonStyles({ variant: 'text' })} to="/">Return home</Link></div></main>} />
     </Route>
   </Route>

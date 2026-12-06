@@ -47,6 +47,9 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(10)->by($identity.'|'.$request->ip());
         });
 
+        // Adding staff by email is limited so it cannot be used to test many addresses.
+        RateLimiter::for('staff-assign', fn (Request $request) => Limit::perMinute(20)->by(($request->user()?->id ?? 'guest').'|'.$request->ip()));
+
         RateLimiter::for('pickup-verify', function (Request $request) {
             $user = $request->user();
             $identity = $user ? (string) $user->id : (string) $request->ip();

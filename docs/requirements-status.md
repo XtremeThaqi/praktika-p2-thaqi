@@ -28,7 +28,7 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 | Customer cancels per the rules | Done | Pending only (`OrderWorkflow::CUSTOMER_CANCELLABLE_STATUSES`), `CancelOrderDialog` |
 | Customer shows pickup code | Done | `PickupCodePanel` |
 | Manager: branch profile, menu, hours, capacity | Done | `BranchManagementPage`, `MenuManagementPage`, pickup settings |
-| Manager: staff | Partly | API exists (`/api/staff/branches/{id}/memberships`, audited); **no screen to manage staff** |
+| Manager: staff | Done | `BranchStaffPage` (`/manage/branches/{id}/staff`): add by email, change role and station, turn access off and on; audited, rate limited, no email enumeration |
 | Manager: reports | Done | `BranchReportsPage` |
 | Manager: accept/reject orders | Done | `ManagerOrdersPage` |
 | Kitchen: branch/station orders, start, finish items, update deadline | Done | `KitchenOrdersPage` |
@@ -100,7 +100,7 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 | Wolt Kosova analysed with 3–5 examples; own name and identity | Done | `docs/design-system.md` |
 | Public pages: home, search and filters, restaurant profile, branch choice, menu, product detail | Partly | In-page branch choice still missing (see section 3) |
 | Customer pages: sign-up/sign-in, cart, summary, time choice, tracking, history, profile | Done | `AuthPage`, `CartPage`, `OrderTrackingPage`, `AccountPage` |
-| Restaurant pages: overview, orders, kitchen, QR pickup, menu, stations, staff, hours, capacity | Partly | No staff screen and no separate overview page; the rest are built |
+| Restaurant pages: overview, orders, kitchen, QR pickup, menu, stations, staff, hours, capacity | Partly | No separate overview page; the rest, including staff, are built |
 | Admin pages: restaurant approval, categories, users, oversight | Partly | Restaurant approval only (see section 2) |
 | Tracking: status and deadline first; start time, estimate, minutes, history, pickup instructions; pending says "not accepted yet"; requested vs confirmed time | Done | `OrderTrackingPage` |
 | QR: random token unlike the public ID, no personal data, scanning alone doesn't close the order, no reuse | Done | `PickupToken`, `PickupHandoverTest` (T13) |
@@ -180,7 +180,7 @@ prediction, push and email, offers and loyalty, reviews, "I've arrived".
 ## Missing, in order of weight
 
 1. ~~Discovery filters: category, city, sort and open now~~ (done in Phase 7, items 1 and 2).
-2. Staff management screen for managers (the API is ready).
+2. ~~Staff management screen for managers~~ (done).
 3. Admin: user accounts, category editing, platform overview.
 4. Restaurant overview page and in-page branch switching.
 5. README screenshots.
