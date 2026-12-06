@@ -1,5 +1,6 @@
 import { request } from './api'
 import type { AdminUser } from './admin-users'
+import type { BranchOverview } from './branch-overview'
 import type { AdminCategory } from './business-categories'
 import type { BranchReport } from './reports'
 import type { StaffMember, StaffRole } from './staff-roster'
@@ -36,5 +37,6 @@ export const management = {
   staff: async (id: number) => (await request<Data<StaffMember[]>>(`/api/staff/branches/${id}/memberships`)).data,
   addStaff: async (id: number, body: { email: string; role: StaffRole; station_id: number | null }) => (await request<Data<{ id: number }>>(`/api/staff/branches/${id}/memberships`, { method: 'POST', body: JSON.stringify(body) })).data,
   updateStaff: async (id: number, membershipId: number, body: { role?: StaffRole; is_active?: boolean; station_id?: number | null }) => (await request<Data<{ id: number }>>(`/api/staff/branches/${id}/memberships/${membershipId}`, { method: 'PATCH', body: JSON.stringify(body) })).data,
+  overview: async (id: number) => (await request<Data<BranchOverview>>(`/api/manage/branches/${id}/overview`)).data,
   reports: async (id: number, from: string, to: string) => (await request<Data<BranchReport>>(`/api/manage/branches/${id}/reports?${new URLSearchParams({ from, to }).toString()}`)).data,
 }
