@@ -120,7 +120,7 @@ The demo dataset contains only fictional records marked in the database:
 - Six fictional `.invalid` accounts (one platform administrator, three staff, two customers), 14 staff memberships across the restaurants, and 18 persisted demonstration orders covering pending, accepted, preparing, ready, completed, cancelled, rejected, immediate, scheduled and overdue preparation.
 - Real edge-case records for a closed branch, a fully reserved pickup slot and consumed pickup codes.
 
-The six accounts and their roles are listed in the [root README](../../README.md#demo-accounts).
+The six accounts are listed in the [root README](../../README.md#demo-data). The administrator opens `/admin/overview`; the manager manages Demo Pizzeria Ardhi, Qendër (`/manage/branches/1/overview`).
 
 Order times are relative to the moment you seed, not fixed dates: ASAP orders are due 15–35 minutes later, scheduled orders use slots 60–180 minutes later, and the overdue example's deadline passed 10 minutes before. For a demonstration, rebuild shortly beforehand (`php artisan migrate:fresh` on the demo database only, then `sofra:demo-seed` and `sofra:demo-passwords`) so that "late", "ready" and scheduled orders look as intended; within about 45 minutes the ASAP orders still in the kitchen pass their ready times and show as late too. All order fixtures use the real application models and the `OrderWorkflow` transitions. Timestamps for one preparing order are moved into the past after its valid transitions so the kitchen queue has an honest overdue example. Stable `sofra-demo-order-*` idempotency keys prevent a rerun from creating another order or consuming another pickup token.
 
