@@ -42,6 +42,7 @@ Only branches with at least one serviceable available product in an active categ
         "business_category": { "slug": "bakery", "name": "Bakery" }
       },
       "available_products_count": 3,
+      "cover_image_url": "http://127.0.0.1:8000/storage/menus/4/19/demo-cheese-pastry.jpg",
       "timezone": "Europe/Belgrade",
       "opening_hours": [
         { "weekday": 1, "opens_at": "00:00", "closes_at": "23:59", "closes_next_day": false }
@@ -62,6 +63,8 @@ Only branches with at least one serviceable available product in an active categ
 ```
 
 `available_products_count` counts serviceable products in active categories, matching the dishes the menu can return. Empty, inactive and unavailable branches are omitted from both `data` and `meta.total`. Invalid parameters return `422`.
+
+`cover_image_url` is a photo for the branch's card: the image of its first orderable dish that has one, in menu order (category order, then dish order, then id). Unavailable dishes and inactive categories are skipped. It is an absolute URL like a product's `image_url`, and `null` when no orderable dish has a photo. It is read in the same query as the branch, so the number of queries does not grow with the page size.
 
 `open_now` is `true` or `false` from the branch's saved hours at request time, and `null` when they cannot be known (no hours saved, or a timezone the server does not recognise). A shift covers its opening minute up to, not including, its closing minute; a same-day close of `23:59` lasts until midnight. `opening_hours` and `timezone` have the same shape as on the branch menu, so a client can show the same open or closed label. With `open_now=1` the open branches are found first, then paged, so `meta.total` and `last_page` count only open branches, and the `meta.filters` counts apply it too. The rules are shared with the frontend's `openingState` through `backend/tests/Fixtures/opening-hours-cases.json`, run by both test suites.
 
