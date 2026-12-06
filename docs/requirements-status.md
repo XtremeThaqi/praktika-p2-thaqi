@@ -49,7 +49,7 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 | Filter by category, city and open branches | Done | `category`, `city` and `open_now` on `GET /api/public/branches` (Phase 7, items 1 and 2): chips, a city choice and an "Open now" toggle on `/menu`; cards say whether each branch is open |
 | Search, sort and pagination in the backend | Done | `search`, `sort` (`name`, `dishes`) and pagination are server-side; `PublicDiscoveryFilterTest` |
 | Profile shows hours, address, contact, menu, pickup instructions | Done | `PublicMenuPage` hero and `BranchPickupCard` (phone shown when the branch has one) |
-| Branch choice | Partly | Each branch is its own directory entry; a menu page doesn't link to the restaurant's other branches |
+| Branch choice | Done | Each branch is its own directory entry, and the menu page lists the restaurant's other locations with open or closed status (`restaurant.branches`) |
 | Product: name, description, photo or fallback, category, base price, availability | Done | `ProductMedia` (plate illustration when there's no photo) |
 | Option groups with min/max and required | Done | `ProductDetailDialog`, `CartQuoteController` |
 | Choices with a price change | Done | Same |
@@ -98,7 +98,7 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 | Requirement | Status | Where |
 | --- | --- | --- |
 | Wolt Kosova analysed with 3–5 examples; own name and identity | Done | `docs/design-system.md` |
-| Public pages: home, search and filters, restaurant profile, branch choice, menu, product detail | Partly | In-page branch choice still missing (see section 3) |
+| Public pages: home, search and filters, restaurant profile, branch choice, menu, product detail | Partly | In-page branch choice is done; there is no separate restaurant profile page, as the menu page's header serves as one |
 | Customer pages: sign-up/sign-in, cart, summary, time choice, tracking, history, profile | Done | `AuthPage`, `CartPage`, `OrderTrackingPage`, `AccountPage` |
 | Restaurant pages: overview, orders, kitchen, QR pickup, menu, stations, staff, hours, capacity | Partly | No staff screen and no separate overview page; the rest are built |
 | Admin pages: restaurant approval, categories, users, oversight | Partly | Restaurant approval only (see section 2) |
@@ -182,6 +182,6 @@ prediction, push and email, offers and loyalty, reviews, "I've arrived".
 1. ~~Discovery filters: category, city, sort and open now~~ (done in Phase 7, items 1 and 2).
 2. Staff management screen for managers (the API is ready).
 3. Admin: user accounts, category editing, platform overview.
-4. Restaurant overview page and in-page branch switching.
+4. ~~In-page branch switching~~ (done). A separate restaurant overview page is not built.
 5. README screenshots.
 6. ~~Sold-out dishes labelled on the menu instead of hidden~~ (done).

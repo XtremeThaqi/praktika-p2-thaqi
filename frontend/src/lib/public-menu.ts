@@ -4,11 +4,23 @@ import type { FilterOptions } from './discovery-filters'
 
 export { euro } from './money'
 
+/** One of the restaurant's public branches, for switching location on the menu. */
+export type PublicBranchLink = {
+  id: number
+  name: string
+  slug: string
+  city: string
+  /** null when the branch has no usable opening hours. */
+  open_now: boolean | null
+}
+
 export type PublicRestaurant = {
   id: number
   name: string
   slug: string
   description: string | null
+  /** The restaurant's public branches, sorted by name; includes the one being viewed. */
+  branches?: PublicBranchLink[]
 }
 
 export type PublicBranchSummary = {
