@@ -59,7 +59,7 @@ export function RestaurantManagementPage() {
     return () => { active = false }
   }, [user, load])
   if (!user?.is_platform_admin) {
-    return <main className="sofra-container flex-1 py-14"><EmptyState eyebrow="Restricted workspace" title="Restaurant administration" description="You do not have access to this area." action={<Link to="/account" className={ui.secondary}>Back to account</Link>} /></main>
+    return <main className="sofra-container flex-1 py-14"><EmptyState as="h1" eyebrow="Restricted workspace" title="Restaurant administration" description="You do not have access to this area." action={<Link to="/account" className={ui.secondary}>Back to account</Link>} /></main>
   }
 
   function selectRestaurant(id: number) {

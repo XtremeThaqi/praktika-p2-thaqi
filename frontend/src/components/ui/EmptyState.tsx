@@ -6,7 +6,7 @@ type Props = {
   description?: ReactNode
   action?: ReactNode
   surface?: 'light' | 'dark'
-  as?: 'h2' | 'h3'
+  as?: 'h1' | 'h2' | 'h3'
   className?: string
 }
 
