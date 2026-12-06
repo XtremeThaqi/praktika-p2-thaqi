@@ -168,6 +168,21 @@ class DemoDataSeederTest extends TestCase
         $this->assertGreaterThan(0, OrderItem::count());
     }
 
+    public function test_reasons_customers_and_staff_see_on_demo_orders_are_plain_words(): void
+    {
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+
+        $reasons = collect([
+            DB::table('order_status_history')->pluck('reason'),
+            DB::table('ready_time_history')->pluck('reason'),
+        ])->flatten()->filter()->values();
+
+        $this->assertGreaterThanOrEqual(4, $reasons->count());
+        foreach ($reasons as $reason) {
+            $this->assertDoesNotMatchRegularExpression('/fixture|fictional|demo/i', $reason);
+        }
+    }
+
     public function test_a_database_seeded_with_the_old_demo_names_is_renamed_but_keeps_edits(): void
     {
         $this->artisan('sofra:demo-seed')->assertSuccessful();
@@ -334,7 +349,7 @@ class DemoDataSeederTest extends TestCase
         $this->assertTrue($overdueHistory->changed_at_utc->lte($overdueHistory->new_ready_at_utc));
 
         $extension = $orders->flatMap(fn (Order $order) => $order->readyTimeHistory)
-            ->first(fn ($history) => str_contains((string) $history->reason, 'queue is slightly longer'));
+            ->first(fn ($history) => str_contains((string) $history->reason, 'a little busier than expected'));
         $this->assertNotNull($extension, 'Expected a visible deadline extension fixture.');
         $this->assertTrue($extension->previous_ready_at_utc->lt($extension->new_ready_at_utc));
 
