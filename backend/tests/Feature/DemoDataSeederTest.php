@@ -18,9 +18,11 @@ use App\Models\StaffMembership;
 use App\Models\User;
 use App\Support\OpeningSchedule;
 use Carbon\Carbon;
+use Database\Seeders\MenuDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Support\TestDatabaseSafety;
@@ -34,6 +36,64 @@ class DemoDataSeederTest extends TestCase
     {
         parent::setUp();
         $this->app->instance('env', 'local');
+        // Demo photos are copied to the public disk; keep them out of the real storage folder.
+        Storage::fake('public');
+    }
+
+    public function test_demo_dishes_get_committed_photos_that_survive_a_reseed(): void
+    {
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+
+        $products = Product::where('slug', 'like', 'demo-menu-item-%')->with('branch.restaurant')->get();
+        $withPhoto = $products->whereNotNull('image_path');
+        $this->assertGreaterThanOrEqual(12, $withPhoto->count());
+        $this->assertSame(5, $withPhoto->map(fn (Product $product) => $product->branch->restaurant_id)->unique()->count(), 'Every demo restaurant has photos.');
+        foreach ($withPhoto as $product) {
+            $this->assertTrue($product->is_available, "{$product->name} is sold out but has a photo.");
+            $this->assertStringStartsWith("menus/{$product->branch_id}/{$product->id}/demo-", $product->image_path);
+            Storage::disk('public')->assertExists($product->image_path);
+            $this->assertSame(
+                file_get_contents(MenuDemoSeeder::photoDirectory().'/'.substr(basename($product->image_path), 5)),
+                Storage::disk('public')->get($product->image_path),
+            );
+        }
+        $this->assertSame('Demo Cappuccino', Product::whereHas('branch.restaurant', fn ($query) => $query->where('slug', 'demo-kafe-panorama'))->where('slug', 'demo-menu-item-1')->value('name'));
+
+        $margherita = $withPhoto->first(fn (Product $product) => $product->name === 'Demo Margherita');
+        $menu = $this->getJson("/api/public/branches/{$margherita->branch_id}/menu")->assertOk()->json('data');
+        $urls = collect($menu['categories'])->flatMap(fn ($category) => $category['products'])->pluck('image_url', 'id');
+        $this->assertStringEndsWith($margherita->image_path, $urls[$margherita->id]);
+
+        // A repeat run keeps the same files, and a photo a manager chose is never replaced.
+        $before = $withPhoto->pluck('image_path', 'id')->all();
+        $margherita->forceFill(['image_path' => "menus/{$margherita->branch_id}/{$margherita->id}/own.jpg"])->save();
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+        $after = Product::whereKey(array_keys($before))->pluck('image_path', 'id')->all();
+        $this->assertSame("menus/{$margherita->branch_id}/{$margherita->id}/own.jpg", $after[$margherita->id]);
+        unset($before[$margherita->id], $after[$margherita->id]);
+        $this->assertEquals($before, $after);
+
+        // After a fresh database the photos come back from the committed assets.
+        Product::query()->update(['image_path' => null]);
+        Storage::fake('public');
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+        $this->assertSame($withPhoto->count(), Product::whereNotNull('image_path')->count());
+    }
+
+    public function test_committed_demo_photos_are_small_and_credited(): void
+    {
+        $directory = MenuDemoSeeder::photoDirectory();
+        $files = glob($directory.'/*.jpg');
+        $this->assertCount(12, $files);
+        $credits = file_get_contents($directory.'/CREDITS.md');
+        foreach ($files as $file) {
+            $this->assertLessThan(250 * 1024, filesize($file), basename($file));
+            [$width, $height, $type] = getimagesize($file);
+            $this->assertSame(IMAGETYPE_JPEG, $type);
+            $this->assertLessThanOrEqual(1200, max($width, $height), basename($file));
+            $this->assertStringContainsString('`'.basename($file).'`', $credits);
+        }
+        $this->assertSame(12, substr_count($credits, '| CC0 1.0 |'));
     }
 
     public function test_demo_command_refuses_to_run_outside_the_local_environment(): void
