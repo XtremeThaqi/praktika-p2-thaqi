@@ -11,6 +11,7 @@ use App\Models\ProductOptionGroup;
 use App\Models\Station;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class MenuDemoSeeder extends Seeder
 {
@@ -59,13 +60,32 @@ class MenuDemoSeeder extends Seeder
         ],
         'demo-kafe-panorama' => [
             ['slug' => 'demo-menu-item-0', 'name' => 'Demo Espresso', 'price' => 150, 'prep' => 3],
-            ['slug' => 'demo-menu-item-1', 'name' => 'Demo Macchiato', 'price' => 180, 'prep' => 3],
+            ['slug' => 'demo-menu-item-1', 'name' => 'Demo Cappuccino', 'price' => 180, 'prep' => 3],
             ['slug' => 'demo-menu-item-2', 'name' => 'Demo Iced latte', 'price' => 280, 'prep' => 5, 'groups' => ['portion', 'extras']],
             ['slug' => 'demo-menu-item-3', 'name' => 'Demo Lemonade', 'price' => 250, 'prep' => 4],
             ['slug' => 'demo-menu-item-4', 'name' => 'Demo Croissant', 'price' => 220, 'prep' => 6],
             ['slug' => 'demo-menu-item-5', 'name' => 'Demo Cake slice (sold out)', 'price' => 350, 'prep' => 5, 'available' => false, 'groups' => ['portion']],
         ],
     ];
+
+    /**
+     * CC0 photos from Wikimedia Commons, committed in seeders/assets/demo-photos
+     * (see CREDITS.md there). Sold-out dishes have none.
+     *
+     * @var array<string, array<string, string>>
+     */
+    private const PHOTOS = [
+        'demo-pizzeria-ardhi' => ['demo-menu-item-0' => 'margherita.jpg', 'demo-menu-item-1' => 'pepperoni.jpg', 'demo-menu-item-2' => 'vegetarian-pizza.jpg'],
+        'demo-kuzhina-lisi' => ['demo-menu-item-1' => 'bean-stew.jpg', 'demo-menu-item-3' => 'stuffed-pepper.jpg', 'demo-menu-item-4' => 'house-salad.jpg'],
+        'demo-furra-drita' => ['demo-menu-item-0' => 'cheese-pastry.jpg', 'demo-menu-item-3' => 'croissant.jpg', 'demo-menu-item-4' => 'fruit-tart.jpg'],
+        'demo-laboratori-i-shpejte' => ['demo-menu-item-0' => 'classic-burger.jpg', 'demo-menu-item-3' => 'fries.jpg'],
+        'demo-kafe-panorama' => ['demo-menu-item-1' => 'cappuccino.jpg', 'demo-menu-item-4' => 'croissant.jpg'],
+    ];
+
+    public static function photoDirectory(): string
+    {
+        return database_path('seeders/assets/demo-photos');
+    }
 
     /**
      * @var array<string, array{name: string, min: int, max: int, choices: array<int, array{0: string, 1: int}>}>
@@ -153,6 +173,8 @@ class MenuDemoSeeder extends Seeder
                         ],
                     );
 
+                    $this->attachPhoto($branch, $product, self::PHOTOS[$branch->restaurant->slug][$item['slug']] ?? null);
+
                     foreach ($item['groups'] ?? [] as $sort => $groupSlug) {
                         $definition = self::GROUPS[$groupSlug];
                         ProductOptionGroup::firstOrCreate(
@@ -168,5 +190,25 @@ class MenuDemoSeeder extends Seeder
                 }
             });
         }
+    }
+
+    /**
+     * Copy a committed demo photo into public storage, in the folder the menu
+     * upload endpoint uses for this product. A photo already set is kept.
+     */
+    private function attachPhoto(Branch $branch, Product $product, ?string $file): void
+    {
+        if ($file === null || $product->image_path !== null) {
+            return;
+        }
+
+        $source = self::photoDirectory().DIRECTORY_SEPARATOR.$file;
+        if (! is_file($source)) {
+            return;
+        }
+
+        $path = "menus/{$branch->id}/{$product->id}/demo-{$file}";
+        Storage::disk('public')->put($path, file_get_contents($source));
+        $product->forceFill(['image_path' => $path])->save();
     }
 }

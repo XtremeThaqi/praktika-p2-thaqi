@@ -19,6 +19,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -51,6 +52,7 @@ class MenuArchitectureTest extends TestCase
 
     public function test_seeder_skips_missing_branches_and_existing_menu_namespaces(): void
     {
+        Storage::fake('public');
         $this->seed(MenuDemoSeeder::class);
         $this->assertDatabaseCount('branches', 0);
         $this->assertDatabaseCount('products', 0);
@@ -276,6 +278,7 @@ class MenuArchitectureTest extends TestCase
 
     public function test_menu_seeding_is_repeatable_preserves_edits_and_unrelated_data(): void
     {
+        Storage::fake('public');
         $this->seed(FoundationDemoSeeder::class);
         $before = [];
         foreach (['restaurants', 'branches', 'staff_memberships', 'audit_logs', 'users'] as $table) {
