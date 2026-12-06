@@ -1,4 +1,5 @@
 import { request } from './api'
+import type { AdminCategory } from './business-categories'
 import type { BranchReport } from './reports'
 import type { StaffMember, StaffRole } from './staff-roster'
 
@@ -11,6 +12,9 @@ type Data<T> = { data: T }
 type Page<T> = Data<T[]> & { meta: { current_page: number; last_page: number; total: number } }
 
 export const management = {
+  allCategories: async () => (await request<Data<AdminCategory[]>>('/api/admin/categories')).data,
+  createCategory: async (body: { name: string; slug: string; description: string | null }) => (await request<Data<AdminCategory>>('/api/admin/categories', { method: 'POST', body: JSON.stringify(body) })).data,
+  updateCategory: async (id: number, body: Partial<{ name: string; slug: string; description: string | null; is_active: boolean }>) => (await request<Data<AdminCategory>>(`/api/admin/categories/${id}`, { method: 'PATCH', body: JSON.stringify(body) })).data,
   categories: async () => (await request<Data<Category[]>>('/api/admin/business-categories')).data,
   restaurants: (query: URLSearchParams) => request<Page<Restaurant>>(`/api/admin/restaurants?${query}`),
   restaurant: async (id: number) => (await request<Data<Restaurant>>(`/api/admin/restaurants/${id}`)).data,

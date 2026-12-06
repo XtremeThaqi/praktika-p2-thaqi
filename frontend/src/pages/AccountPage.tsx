@@ -267,6 +267,7 @@ export function AccountPage() {
       <h2 id="branches-heading" className="font-display text-2xl text-sofra-teal">Your branches</h2>
       <p className="mt-1 text-sm text-sofra-muted">Branches you work at.</p>
       {user?.is_platform_admin && <Link className={buttonStyles({ variant: 'secondary', size: 'sm', className: 'mt-4' })} to="/admin/restaurants">Manage restaurants</Link>}
+      {user?.is_platform_admin && <Link className={buttonStyles({ variant: 'secondary', size: 'sm', className: 'mt-4 ml-3' })} to="/admin/categories">Restaurant types</Link>}
       {status === 'loading' && <p role="status" className="mt-5 text-sofra-muted">Loading your branches...</p>}
       {status === 'error' && <div role="alert" className="mt-5 rounded-sofra border border-sofra-error/30 bg-sofra-error-soft p-5 text-sm"><p className="text-sofra-error">{error}</p><button type="button" onClick={retryBranches} className={buttonStyles({ variant: 'secondary', size: 'sm', className: 'mt-3' })}>Try again</button></div>}
       {status === 'ready' && (branches.length ? <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{branches.map((branch) => <li key={branch.id} className="rounded-sofra border border-sofra-line bg-sofra-field p-5">

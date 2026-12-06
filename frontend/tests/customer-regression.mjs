@@ -49,6 +49,10 @@ let menuImage = '/fixtures/dish.svg'
 let menuSoldOut = false
 // When set, the restaurant has a second branch to switch to.
 let menuTwoBranches = false
+// When set, the signed-in profile is a platform administrator (C11).
+let adminMode = false
+let adminCategories = []
+const categoryRequests = []
 let notificationPath = '/orders/1'
 let currentOrder = null
 
@@ -230,7 +234,25 @@ async function installRoutes(context) {
 
     if (pathname.startsWith('/api/')) {
       if (pathname === '/api/auth/me') {
-        return authMode === 'signed-in' ? fulfillJson(route, { data: profile }) : fulfillJson(route, {}, 401)
+        return authMode === 'signed-in' ? fulfillJson(route, { data: { ...profile, is_platform_admin: adminMode } }) : fulfillJson(route, {}, 401)
+      }
+      if (pathname === '/api/admin/categories' || pathname.startsWith('/api/admin/categories/')) {
+        if (!adminMode) return fulfillJson(route, { message: 'Forbidden' }, 403)
+        const method = request.method()
+        const body = method === 'GET' ? null : JSON.parse(request.postData() || '{}')
+        categoryRequests.push({ method, pathname, body })
+        if (method === 'POST') {
+          const created = { id: 100 + adminCategories.length, name: body.name, slug: body.slug, description: body.description, is_active: true, restaurants_count: 0 }
+          adminCategories.push(created)
+          return fulfillJson(route, { data: created }, 201)
+        }
+        if (method === 'PATCH') {
+          const target = adminCategories.find((entry) => entry.id === Number(pathname.split('/').pop()))
+          Object.assign(target, body)
+          return fulfillJson(route, { data: target })
+        }
+        const sorted = [...adminCategories].sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.name.localeCompare(b.name))
+        return fulfillJson(route, { data: sorted })
       }
       if (pathname === '/api/notifications/unread-count') {
         return fulfillJson(route, { data: { unread_count: 1 } })
@@ -768,6 +790,49 @@ async function runBranchSwitching() {
   await page.setViewportSize({ width: 1280, height: 900 })
 }
 
+async function runAdminCategories() {
+  console.log('\n=== C11: administrator restaurant types ===')
+  adminCategories = [
+    { id: 1, name: 'Bakery', slug: 'bakery', description: 'Bread and pastries.', is_active: true, restaurants_count: 2 },
+    { id: 2, name: 'Pizzeria', slug: 'pizzeria', description: null, is_active: true, restaurants_count: 1 },
+    { id: 3, name: 'Archived', slug: 'archived', description: null, is_active: false, restaurants_count: 0 },
+  ]
+  await page.goto(`${FRONTEND}/admin/categories`, { waitUntil: 'networkidle' })
+  check('a customer sees the restricted message, not the types', (await page.getByText('You do not have access to this area.').count()) === 1 && (await page.getByText('Bread and pastries.').count()) === 0)
+  adminMode = true
+  for (const [width, height] of [[360, 740], [1280, 900]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto(`${FRONTEND}/admin/categories`, { waitUntil: 'networkidle' })
+    await page.getByRole('heading', { name: 'All types' }).waitFor({ timeout: 10000 })
+    const state = await page.evaluate(() => ({
+      names: [...document.querySelectorAll('main li h3')].map((node) => node.textContent),
+      summary: document.querySelector('main')?.textContent?.includes('2 active types · 1 inactive') ?? false,
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+    }))
+    check(`types are listed active first with a summary at ${width}px`, state.names.join(',') === 'Bakery,Pizzeria,Archived' && state.summary, JSON.stringify(state))
+    check(`the types page fits the screen at ${width}px`, state.overflow <= 0, `overflow ${state.overflow}px`)
+  }
+  const addForm = page.locator('form[aria-labelledby="add-type-title"]')
+  await addForm.getByRole('textbox', { name: /^Name/ }).fill('Bakery')
+  await addForm.getByRole('button', { name: 'Add type' }).click()
+  check('a duplicate name is caught before sending', (await addForm.getByText('Another type already has this name.').count()) === 1 && !categoryRequests.some((entry) => entry.method === 'POST'))
+  await addForm.getByRole('textbox', { name: /^Name/ }).fill('Ëmbëlsira & Kafe')
+  check('the web address name follows the name', (await addForm.getByRole('textbox', { name: /^Web address name/ }).inputValue()) === 'embelsira-kafe')
+  await addForm.getByRole('button', { name: 'Add type' }).click()
+  await page.getByText('Ëmbëlsira & Kafe added.').waitFor({ timeout: 10000 })
+  const posted = categoryRequests.find((entry) => entry.method === 'POST')?.body
+  check('adding a type sends only name, slug and description', JSON.stringify(posted) === JSON.stringify({ name: 'Ëmbëlsira & Kafe', slug: 'embelsira-kafe', description: null }), JSON.stringify(posted))
+  await page.locator('main li', { hasText: 'Bakery' }).getByRole('button', { name: 'Deactivate' }).click()
+  const dialog = page.getByRole('dialog')
+  check('deactivating explains that restaurants keep the type', ((await dialog.textContent()) ?? '').includes('2 restaurants keep this type'))
+  await dialog.getByRole('button', { name: 'Deactivate' }).click()
+  await page.getByText('Bakery is inactive.').waitFor({ timeout: 10000 })
+  const patched = categoryRequests.find((entry) => entry.method === 'PATCH')
+  check('deactivating sends is_active false for that type only', patched?.pathname === '/api/admin/categories/1' && JSON.stringify(patched.body) === '{"is_active":false}', JSON.stringify(patched))
+  adminMode = false
+  await page.setViewportSize({ width: 1280, height: 900 })
+}
+
 try {
   await runHeroRegression()
   await runPaymentMatrix()
@@ -779,6 +844,7 @@ try {
   await runDirectoryFilters()
   await runSoldOut()
   await runBranchSwitching()
+  await runAdminCategories()
 } catch (error) {
   fail('harness error', error instanceof Error ? `${error.message}\n${error.stack ?? ''}` : String(error))
 } finally {
