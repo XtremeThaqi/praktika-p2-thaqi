@@ -18,6 +18,7 @@ use App\Models\StaffMembership;
 use App\Models\User;
 use App\Support\OpeningSchedule;
 use Carbon\Carbon;
+use Database\Seeders\FoundationDemoSeeder;
 use Database\Seeders\MenuDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -78,6 +79,76 @@ class DemoDataSeederTest extends TestCase
         Storage::fake('public');
         $this->artisan('sofra:demo-seed')->assertSuccessful();
         $this->assertSame($withPhoto->count(), Product::whereNotNull('image_path')->count());
+    }
+
+    public function test_every_demo_restaurant_and_dish_has_its_own_short_description_and_keeps_its_demo_label(): void
+    {
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+
+        $restaurants = FoundationDemoSeeder::demoRestaurants()->get();
+        $this->assertCount(5, $restaurants);
+        $this->assertCount(5, $restaurants->pluck('description')->unique());
+        foreach ($restaurants as $restaurant) {
+            $this->assertStringStartsWith('Demo ', $restaurant->name);
+            $this->assertLessThanOrEqual(120, mb_strlen($restaurant->description));
+        }
+
+        $products = Product::where('slug', 'like', 'demo-menu-item-%')->with('branch')->get();
+        $this->assertCount(36, $products);
+        foreach ($products->groupBy('branch_id') as $branchProducts) {
+            $this->assertCount($branchProducts->count(), $branchProducts->pluck('description')->unique(), 'Each dish on a menu has its own description.');
+        }
+        foreach ($products as $product) {
+            $this->assertStringStartsWith('Demo ', $product->name);
+            $this->assertNotSame('', trim((string) $product->description));
+            $this->assertLessThanOrEqual(120, mb_strlen($product->description));
+        }
+
+        $texts = collect([
+            Restaurant::pluck('description'), Product::pluck('description'),
+            DB::table('menu_categories')->pluck('description'), Branch::pluck('pickup_instructions'),
+        ])->flatten()->filter()->implode(PHP_EOL);
+        foreach (['development', 'testing', 'demonstration', 'Fictional demo item', 'require restaurant verification'] as $wording) {
+            $this->assertStringNotContainsString($wording, $texts);
+        }
+    }
+
+    public function test_a_database_seeded_with_the_old_wording_gets_the_new_copy_but_keeps_edits(): void
+    {
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+        Restaurant::query()->update(['description' => FoundationDemoSeeder::LEGACY_RESTAURANT_DESCRIPTION]);
+        Product::query()->update(['description' => 'Fictional demo item for the Sofra demonstration. Ingredients and allergens require restaurant verification.']);
+        DB::table('menu_categories')->update(['description' => 'Fictional menu for development and demonstration.']);
+        $edited = Product::where('slug', 'demo-menu-item-0')->firstOrFail();
+        $edited->forceFill(['description' => 'Our own words for this dish.'])->save();
+        $editedRestaurant = Restaurant::where('slug', 'demo-kafe-panorama')->firstOrFail();
+        $editedRestaurant->forceFill(['description' => 'A cafe description the owner wrote.'])->save();
+
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+
+        $this->assertSame(0, Restaurant::where('description', FoundationDemoSeeder::LEGACY_RESTAURANT_DESCRIPTION)->count());
+        $this->assertSame(0, Product::where('description', 'like', 'Fictional demo item%')->count());
+        $this->assertSame(0, DB::table('menu_categories')->where('description', 'like', 'Fictional menu%')->count());
+        $this->assertSame('Our own words for this dish.', $edited->fresh()->description);
+        $this->assertSame('A cafe description the owner wrote.', $editedRestaurant->fresh()->description);
+        $this->assertCount(5, FoundationDemoSeeder::demoRestaurants()->get(), 'An edited description does not stop a restaurant being recognised as demo data.');
+    }
+
+    public function test_a_restaurant_that_only_shares_a_demo_slug_is_never_treated_as_demo_data(): void
+    {
+        $category = BusinessCategory::factory()->create(['slug' => 'pizzeria', 'name' => 'Pizzeria']);
+        $owner = Restaurant::factory()->create(['business_category_id' => $category->id, 'slug' => 'demo-pizzeria-ardhi', 'contact_email' => 'owner@example.com', 'description' => FoundationDemoSeeder::LEGACY_RESTAURANT_DESCRIPTION]);
+        $before = $owner->fresh()->toJson();
+
+        try {
+            $this->artisan('sofra:demo-seed')->run();
+            $this->fail('The seeder must refuse a reserved slug that belongs to someone else.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('belongs to a non-demo record', $exception->getMessage());
+        }
+        $this->assertSame(0, FoundationDemoSeeder::demoRestaurants()->count());
+        $this->assertSame($before, $owner->fresh()->toJson(), 'Even the old demo wording does not make it demo data.');
+        $this->assertSame(0, Product::count());
     }
 
     public function test_committed_demo_photos_are_small_and_credited(): void

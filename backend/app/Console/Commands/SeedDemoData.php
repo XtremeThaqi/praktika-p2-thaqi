@@ -57,8 +57,8 @@ class SeedDemoData extends Command
         $this->info('Fictional Sofra demo data is ready.');
         $this->table(['Record', 'Count'], [
             ['Business categories', BusinessCategory::count()],
-            ['Published demo restaurants', Restaurant::where('status', Restaurant::STATUS_APPROVED)->where('description', FoundationDemoSeeder::RESTAURANT_DESCRIPTION)->count()],
-            ['Demo restaurants', Restaurant::where('description', FoundationDemoSeeder::RESTAURANT_DESCRIPTION)->count()],
+            ['Published demo restaurants', FoundationDemoSeeder::demoRestaurants()->where('status', Restaurant::STATUS_APPROVED)->count()],
+            ['Demo restaurants', FoundationDemoSeeder::demoRestaurants()->count()],
             ['Demo branches', Branch::where('address_line_1', 'like', FoundationDemoSeeder::BRANCH_ADDRESS_PREFIX.'%')->count()],
             ['Opening-hour rows', OpeningHour::whereHas('branch', fn ($query) => $query->where('address_line_1', 'like', FoundationDemoSeeder::BRANCH_ADDRESS_PREFIX.'%'))->count()],
             ['Demo users', User::where('email', 'like', '%@demo.sofra.invalid')->count()],
