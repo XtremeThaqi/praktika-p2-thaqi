@@ -1,5 +1,37 @@
 # Sofra acceptance-test matrix
 
+## Final verification — 6 December 2026
+
+Run on `main` after the last feature merge (#38), on the final code.
+
+| Suite | Command | Result |
+| --- | --- | --- |
+| Backend, SQLite | `php artisan test` | **318 passed, 5 skipped** (MariaDB-only tests), 2,704 assertions |
+| Backend, MariaDB (`praktika_p2_test`) | `php vendor/bin/phpunit -c phpunit.mariadb.xml` | **318 passed, 0 skipped**, 2,752 assertions |
+| Frontend unit tests | `npm test` | **154 passed, 0 failed** |
+| Frontend lint, types, build | `npm run lint`, `npx tsc -b`, `npm run build` | 0 warnings, 0 errors; types pass; build passes (main bundle 487.88 kB, gzip 147.43 kB, no size warning) |
+| Playwright regression (mocked API) | `node tests/customer-regression.mjs` | **133 of 133 checks passed** |
+| CI on every merged pull request | GitHub Actions: backend (SQLite), backend-mariadb, frontend | All green for #31–#38 |
+
+**T01–T18 evidence today.** Every backend test method and frontend test file named in the table below was checked to still exist (none were missing or renamed). The ten backend classes the table cites (`BranchReportsTest`, `CartQuoteTest`, `ChannelAuthorizationTest`, `MariaDbOrderConcurrencyTest`, `OrderBroadcastingTest`, `OrderManagementTest`, `OrderPlacementTest`, `PickupHandoverTest`, `PublicMenuTest`, `SecurityHardeningTest`) were then run on their own:
+
+- SQLite: **106 passed, 4 skipped** (the MariaDB concurrency tests behind T06, T12 and T13), 1,174 assertions.
+- MariaDB: **106 passed, 0 skipped**, 1,218 assertions, so T06, T12 and T13 run with real concurrent workers.
+- The six frontend unit files the table cites (`cart-domain`, `money`, `order-workflow`, `pickup`, `realtime-auth`, `realtime-state`): **34 passed, 0 failed**. `tests/realtime-harness.mjs` is the manual browser harness for T07 and T10. It is not a unit test file and is not part of `npm test`.
+
+All 18 scenarios pass. T07 and T10 also passed in a real browser (Day 24), T17 passed a physical restart (Day 21), and the physical three-device demonstration was completed on 2 December 2026. These manual runs are recorded below.
+
+Features merged since the 2 December run add their own tests without changing any T01–T18 rule:
+- sold-out labels (`PublicMenuTest`, #32);
+- staff management (`StaffMembershipByEmailTest`, `StaffManagementGuaranteesTest`, #33);
+- branch switching (`PublicBranchSwitchTest`, #34);
+- restaurant types (`BusinessCategoryManagementTest`, #35);
+- account suspension (`AdminUserManagementTest`, plus a suspended-account case in `ChannelAuthorizationTest`, #36);
+- the branch overview (`BranchOverviewTest`, #37);
+- the platform overview (`AdminOverviewTest`, #38).
+
+The suspended-account channel test strengthens T11: a suspended account can no longer join any private channel it could join before.
+
 ## Day 24 retest addendum
 
 T07 and T10 were verified in a real Chromium browser. The earlier `auth_failed_419` was a client-side URL defect, not CSRF: `frontend/src/lib/realtime.ts` passed an absolute URL into the shared `request()` helper, which already prefixes the API base, producing `http://127.0.0.1:8000http://127.0.0.1:8000/api/broadcasting/auth`. Fetch rejected that invalid URL before any request, so the private channel never authorized even though the transport showed `Connected`. After the relative-path fix, order #19 moved `Pending → Accepted` through the real manager UI, the customer received `.OrderStateChanged` and updated in 641 ms without a reload, and `private-orders.22` returned 403 with no order data. T10 then passed on fresh order #25: the manager accepted it while the customer browser was offline, the offline customer stayed on `Pending` with no event or order read, and after connectivity returned the transport reconnected in 153 ms, one authoritative read returned `accepted`/`status_version 2`, and the UI showed `Accepted` in 481 ms without a reload, with no stale revert, indicator flap, reconnect loop or duplicate refresh. The physical three-device demonstration was completed on 2026-12-02 across three devices; no video recording was saved.
@@ -36,7 +68,7 @@ Environment key:
 
 ## Verification summary
 
-Current verification run — 2026-12-02:
+Earlier verification run — 2026-12-02 (kept for the record; the current totals are in **Final verification** at the top):
 
 - Backend SQLite suite: `php artisan test --compact` — **204 passed, 3 skipped, 1,918 assertions**. All channel authorization tests pass with the `/api/broadcasting/auth` route under `auth:sanctum` middleware. The three skips are the MariaDB-only concurrency tests under SQLite.
 - Backend full MariaDB suite: `php vendor/bin/phpunit -c phpunit.mariadb.xml` — **207 passed, 0 skipped, 1,951 assertions**. MariaDB `ChannelAuthorizationTest`: **7 passed, 28 assertions**. (Historical: the Day 18 MariaDB concurrency-only run was OK, 3 tests, 33 assertions; retained as a historical record.)
@@ -57,7 +89,7 @@ The full evidence and method are in [the final acceptance report](final-acceptan
 4. **Checkout - Day 21 blocked, fixed and browser-verified on Day 24.** At the Day 21 rehearsal the cart stopped at quote review and had no checkout control, so that run used a seeded pending order. The path now exists and was verified in a real browser (order #23 on Day 23; order #25 on Day 24, created through cart → quote → **Place order** → `/orders/25`). Physical-device checkout remains part of the three-device demonstration.
 5. **Physical three-device demonstration - completed.** The three-device run was executed on 2026-12-02: checkout, order acceptance, kitchen preparation, pickup handover, realtime updates (T07: 641 ms live update, foreign channel 403; T10: 153 ms transport reconnect, one authoritative read, 481 ms UI update), and offline-to-online recovery all verified across three devices. No video recording was saved. The script in [the demo runbook](demo-runbook.md) was executed and the demonstration was signed off.
 
-## Manual checks still outstanding
+## Manual checks (all completed)
 
 The executable three-device script is in [the demo runbook](demo-runbook.md). Do not mark any item complete without real browser/device evidence.
 
