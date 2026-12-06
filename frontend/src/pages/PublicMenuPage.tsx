@@ -8,6 +8,7 @@ import {
   phoneHref,
   publicMenu,
   soldOutCount,
+  type PublicBranchLink,
   type PublicCategory,
   type PublicMenu,
   type PublicProduct,
@@ -212,6 +213,35 @@ function ProductCard({ product, onOpen }: { product: PublicProduct; onOpen: () =
   )
 }
 
+/** Other locations of the same restaurant, shown in the hero when there is more than one. */
+function BranchSwitcher({ restaurantName, branches, currentId }: { restaurantName: string; branches: PublicBranchLink[]; currentId: number }) {
+  if (branches.length < 2) return null
+  return (
+    <nav aria-labelledby="branch-switcher-title" className="mt-7 border-t border-sofra-on-teal/20 pt-5">
+      <p id="branch-switcher-title" className="text-xs font-semibold uppercase tracking-[0.14em] text-sofra-on-teal-muted">
+        {branches.length} locations<span className="sr-only"> of {restaurantName}</span>
+      </p>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {branches.map((branch) => {
+          const current = branch.id === currentId
+          const status = branch.open_now === true ? 'open now' : branch.open_now === false ? 'closed now' : null
+          const content = <>
+            {branch.open_now !== null && <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${branch.open_now ? (current ? 'bg-sofra-success' : 'bg-sofra-saffron') : current ? 'border border-sofra-teal' : 'border border-sofra-on-teal-muted'}`} />}
+            <span className="font-semibold">{branch.name}</span>
+            <span className={current ? 'text-sofra-teal/80' : 'text-sofra-on-teal-muted'}>{branch.city}</span>
+            {status && <span className="sr-only">, {status}</span>}
+          </>
+          return <li key={branch.id}>
+            {current
+              ? <span aria-current="page" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-sofra-on-teal bg-sofra-on-teal px-4 text-sm text-sofra-teal">{content}<span className="sr-only"> (this menu)</span></span>
+              : <Link to={`/menu/${branch.id}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-sofra-on-teal/40 px-4 text-sm text-sofra-on-teal transition-colors duration-200 hover:border-sofra-on-teal hover:bg-sofra-on-teal/10">{content}</Link>}
+          </li>
+        })}
+      </ul>
+    </nav>
+  )
+}
+
 function EmptyMenu() {
   return <EmptyState
     title="No dishes to order right now"
@@ -363,6 +393,7 @@ function MenuContent({ branchId }: { branchId: number }) {
             {phone && <li><a href={`tel:${phoneHref(phone)}`} className="underline decoration-sofra-on-teal-muted/60 underline-offset-4 transition-colors duration-200 hover:text-sofra-on-teal">{phone}</a></li>}
             <li className="tabular-nums">{dishes} {dishes === 1 ? 'dish' : 'dishes'}{soldOut > 0 && ` · ${soldOut} sold out`} · prices in EUR</li>
           </ul>
+          <BranchSwitcher restaurantName={menu.restaurant.name} branches={menu.restaurant.branches ?? []} currentId={menu.branch.id} />
         </div>
       </section>
 

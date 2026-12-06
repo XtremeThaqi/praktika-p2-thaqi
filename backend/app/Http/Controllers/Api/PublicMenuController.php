@@ -238,7 +238,10 @@ class PublicMenuController extends Controller
 
         return response()->json([
             'data' => [
-                'restaurant' => $branch->restaurant->only(['id', 'name', 'slug', 'description']),
+                'restaurant' => [
+                    ...$branch->restaurant->only(['id', 'name', 'slug', 'description']),
+                    'branches' => $this->restaurantBranches($branch),
+                ],
                 'branch' => [
                     'id' => $branch->id,
                     'name' => $branch->name,
@@ -259,6 +262,40 @@ class PublicMenuController extends Controller
                 'categories' => $publicCategories,
             ],
         ]);
+    }
+
+    /**
+     * The restaurant's branches a customer can switch between: the ones discovery
+     * would list, plus the branch being viewed. Only public fields are returned.
+     *
+     * @return list<array{id: int, name: string, slug: string, city: string, open_now: bool|null}>
+     */
+    private function restaurantBranches(Branch $current): array
+    {
+        $schedule = app(OpeningSchedule::class);
+        $now = now();
+
+        $branches = $this->filteredBranches([])
+            ->where('branches.restaurant_id', $current->restaurant_id)
+            ->select('branches.id', 'branches.name', 'branches.slug', 'branches.city', 'branches.timezone')
+            ->with('openingHours')
+            ->get();
+        if (! $branches->contains('id', $current->id)) {
+            // The viewed branch is already known to be public, even with no dishes left today.
+            $branches->push($current);
+        }
+
+        return $branches
+            ->sortBy(fn (Branch $branch) => [$branch->name, $branch->id])
+            ->map(fn (Branch $branch) => [
+                'id' => $branch->id,
+                'name' => $branch->name,
+                'slug' => $branch->slug,
+                'city' => $branch->city,
+                'open_now' => $schedule->isOpenAt($branch->openingHours, $branch->timezone, $now),
+            ])
+            ->values()
+            ->all();
     }
 
     private function availableProducts(Builder $query): Builder

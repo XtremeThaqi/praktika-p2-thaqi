@@ -88,7 +88,10 @@ Prices and choice modifiers are **integer euro cents**. The API never submits or
       "id": 3,
       "name": "Demo Furra Drita",
       "slug": "demo-furra-drita",
-      "description": "Fictional restaurant for Sofra development and testing."
+      "description": "Fictional restaurant for Sofra development and testing.",
+      "branches": [
+        { "id": 4, "name": "Qendër", "slug": "qender", "city": "Lipjan", "open_now": true }
+      ]
     },
     "branch": {
       "id": 4,
@@ -141,6 +144,10 @@ Prices and choice modifiers are **integer euro cents**. The API never submits or
   }
 }
 ```
+
+## Restaurant branches
+
+`restaurant.branches` lists the restaurant's branches a customer can switch between, sorted by name. These are the branches discovery would list (active, approved restaurant, at least one dish that can be ordered), plus the branch being viewed. Each has `id`, `name`, `slug`, `city` and `open_now` (`true`, `false`, or `null` when the hours are unknown, as on `GET /api/public/branches`). The menu page shows them as location links when there is more than one.
 
 ## Published-data filtering
 
