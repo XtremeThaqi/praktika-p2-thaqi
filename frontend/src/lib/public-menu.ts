@@ -60,6 +60,8 @@ export type PublicProduct = {
   price_cents: number
   prep_minutes: number
   image_url: string | null
+  /** false: sold out. Listed and labelled, but it cannot be added to the cart. */
+  is_available: boolean
   groups: PublicGroup[]
 }
 
@@ -127,8 +129,18 @@ export function hourRange(hour: PublicOpeningHour): string {
   return `${hour.opens_at}–${hour.closes_at}${hour.closes_next_day ? ' next day' : ''}`
 }
 
+/** Sold out unless the API says otherwise: only an explicit false counts as sold out. */
+export function isSoldOut(product: Pick<PublicProduct, 'is_available'>): boolean {
+  return product.is_available === false
+}
+
+/** Dishes that can be ordered now; sold-out dishes are counted separately. */
 export function dishCount(menu: PublicMenu): number {
-  return menu.categories.reduce((total, category) => total + category.products.length, 0)
+  return menu.categories.reduce((total, category) => total + category.products.filter((product) => !isSoldOut(product)).length, 0)
+}
+
+export function soldOutCount(menu: PublicMenu): number {
+  return menu.categories.reduce((total, category) => total + category.products.filter(isSoldOut).length, 0)
 }
 
 /** A dialable tel: value: digits and a leading plus only. */
