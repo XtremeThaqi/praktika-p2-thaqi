@@ -128,7 +128,7 @@ class PublicMenuTest extends TestCase
             ->assertJsonPath('data.branch.opening_hours.0.opens_at', '09:00');
 
         $data = $response->json('data');
-        $this->assertSame(['id', 'name', 'slug', 'description'], array_keys($data['restaurant']));
+        $this->assertSame(['id', 'name', 'slug', 'description', 'branches'], array_keys($data['restaurant']));
         $this->assertSame(
             ['id', 'name', 'slug', 'address_line_1', 'address_line_2', 'city', 'postal_code', 'contact_phone', 'timezone', 'opening_hours'],
             array_keys($data['branch'])

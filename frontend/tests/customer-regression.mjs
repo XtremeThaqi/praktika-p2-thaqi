@@ -47,6 +47,8 @@ let authMode = 'signed-in'
 let menuImage = '/fixtures/dish.svg'
 // When set, the menu fixture also lists a sold-out dish (is_available: false).
 let menuSoldOut = false
+// When set, the restaurant has a second branch to switch to.
+let menuTwoBranches = false
 let notificationPath = '/orders/1'
 let currentOrder = null
 
@@ -82,13 +84,17 @@ function orderFixture(overrides = {}) {
   }
 }
 
-function menuFixture(imageUrl) {
+function menuFixture(imageUrl, branchId = 1) {
+  const branches = [
+    { id: 1, name: 'Lipjan Counter', slug: 'lipjan-counter', city: 'Lipjan', open_now: true },
+    { id: 2, name: 'Station Counter', slug: 'station-counter', city: 'Prishtinë', open_now: false },
+  ]
   return {
     data: {
-      restaurant: { id: 1, name: 'Demo Kitchen', slug: 'demo-kitchen', description: 'A calm test kitchen.' },
+      restaurant: { id: 1, name: 'Demo Kitchen', slug: 'demo-kitchen', description: 'A calm test kitchen.', branches: menuTwoBranches ? branches : [branches[0]] },
       branch: {
-        id: 1,
-        name: 'Lipjan Counter',
+        id: menuTwoBranches ? branchId : 1,
+        name: menuTwoBranches && branchId === 2 ? 'Station Counter' : 'Lipjan Counter',
         slug: 'lipjan-counter',
         address_line_1: 'Rruga Demo 1',
         address_line_2: null,
@@ -256,7 +262,7 @@ async function installRoutes(context) {
         return fulfillJson(route, { data: { data: currentOrder ? [currentOrder] : [] }, meta: { current_page: 1, last_page: 1, total: currentOrder ? 1 : 0 } })
       }
       if (/^\/api\/public\/branches\/\d+\/menu$/.test(pathname)) {
-        return fulfillJson(route, menuFixture(menuImage))
+        return fulfillJson(route, menuFixture(menuImage, Number(pathname.split('/')[4])))
       }
       if (pathname === '/api/public/branches') {
         return fulfillJson(route, directoryResponse(url.searchParams))
@@ -724,6 +730,44 @@ async function runSoldOut() {
   await page.setViewportSize({ width: 1280, height: 900 })
 }
 
+async function runBranchSwitching() {
+  console.log('\n=== C10: switching branch on the restaurant page ===')
+  menuImage = '/fixtures/dish.svg'
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await gotoMenu()
+  check('a single-branch restaurant shows no location switcher', (await page.locator('nav[aria-labelledby="branch-switcher-title"]').count()) === 0)
+  menuTwoBranches = true
+  for (const [width, height] of [[360, 740], [1280, 900]]) {
+    await page.setViewportSize({ width, height })
+    await gotoMenu()
+    const state = await page.evaluate(() => {
+      const nav = document.querySelector('nav[aria-labelledby="branch-switcher-title"]')
+      const current = nav?.querySelector('[aria-current="page"]')
+      const link = nav?.querySelector('a[href="/menu/2"]')
+      const rect = nav?.getBoundingClientRect()
+      return {
+        title: nav?.querySelector('#branch-switcher-title')?.textContent ?? '',
+        current: current?.textContent ?? '',
+        link: link?.textContent ?? '',
+        tapHeight: link?.getBoundingClientRect().height ?? 0,
+        fits: rect ? rect.right <= window.innerWidth + 0.5 : false,
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      }
+    })
+    check(`the switcher names both locations at ${width}px`, state.title.startsWith('2 locations') && state.current.includes('Lipjan Counter') && state.link.includes('Station Counter'), JSON.stringify(state))
+    check(`the other location says it is closed to screen readers at ${width}px`, state.link.includes('closed now') && state.current.includes('open now'), JSON.stringify(state))
+    check(`location links are at least 44px tall and fit at ${width}px`, state.tapHeight >= 44 && state.fits && state.overflow <= 0, JSON.stringify(state))
+  }
+  await page.locator('nav[aria-labelledby="branch-switcher-title"] a[href="/menu/2"]').click()
+  await page.waitForFunction(() => location.pathname === '/menu/2' && document.querySelector('nav[aria-labelledby="branch-switcher-title"] [aria-current="page"]')?.textContent?.includes('Station Counter'), null, { timeout: 10000 })
+  check('choosing a location opens that branch menu', (await page.locator('main section p').first().textContent())?.includes('Station Counter') === true)
+  await page.goBack({ waitUntil: 'networkidle' })
+  await page.waitForFunction(() => location.pathname === '/menu/1', null, { timeout: 10000 })
+  check('Back returns to the first location', (await page.locator('main section p').first().textContent())?.includes('Lipjan Counter') === true)
+  menuTwoBranches = false
+  await page.setViewportSize({ width: 1280, height: 900 })
+}
+
 try {
   await runHeroRegression()
   await runPaymentMatrix()
@@ -734,6 +778,7 @@ try {
   await runHoursPresentation()
   await runDirectoryFilters()
   await runSoldOut()
+  await runBranchSwitching()
 } catch (error) {
   fail('harness error', error instanceof Error ? `${error.message}\n${error.stack ?? ''}` : String(error))
 } finally {
