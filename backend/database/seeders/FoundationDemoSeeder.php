@@ -232,8 +232,8 @@ class FoundationDemoSeeder extends Seeder
             );
         }
 
-        // Menu seeding is optional; when it has already created the demo station,
-        // scope the demo kitchen user so station isolation can be demonstrated.
+        // Menu seeding is optional; when it has already created the main station
+        // ("Pizza oven"), scope the demo kitchen user so station isolation can be demonstrated.
         $demoStation = Station::where('branch_id', $pizzeriaCenter->id)->where('slug', 'demo-menu-kitchen')->first();
         if ($demoStation) {
             StaffMembership::where('user_id', User::where('email', 'kitchen@demo.sofra.invalid')->firstOrFail()->id)

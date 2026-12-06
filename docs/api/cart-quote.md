@@ -11,7 +11,7 @@
 On success, `data` contains the branch name, `valid`, `subtotal_cents`, and ordered `lines`. Each line echoes its ID and quantity and reports `valid`, a customer-facing `reason` when invalid, current product name/image, selected choice names and modifiers, `unit_price_cents`, and `line_total_cents`. An invalid line has null monetary fields. If any line is invalid, the entire quote's `subtotal_cents` is null. Prices are integer euro cents from the database, multiplied by validated quantities. Totals over 2,147,483,647 cents are invalid.
 
 ```json
-{"data":{"branch":{"id":4,"name":"Qendër","restaurant_name":"Demo Furra Drita"},"lines":[{"id":"line_1","product_id":10,"quantity":2,"valid":true,"reason":null,"name":"Demo Cheese pastry","image_url":null,"choices":[{"id":19,"name":"Standard","price_delta_cents":0}],"unit_price_cents":250,"line_total_cents":500}],"valid":true,"subtotal_cents":500}}
+{"data":{"branch":{"id":4,"name":"Qendër","restaurant_name":"Demo Furra Drita"},"lines":[{"id":"line_1","product_id":10,"quantity":2,"valid":true,"reason":null,"name":"Cheese pastry","image_url":null,"choices":[{"id":19,"name":"Standard","price_delta_cents":0}],"unit_price_cents":250,"line_total_cents":500}],"valid":true,"subtotal_cents":500}}
 ```
 
 An unpublished restaurant or suspended branch returns `404`. A branch with pickup ordering disabled returns `409`. Unknown and cross-branch products, unavailable products/categories/choices, changed option limits and invalid configurations are reported on their respective lines without exposing manager-only data. Products and their option relationships are loaded in one batched query. The caller's note is validated but neither returned nor stored.

@@ -112,7 +112,7 @@ The demo dataset contains only fictional records marked in the database:
   | Demo Kuzhina Lisi (traditional) | Mon–Sat 12:00–22:00, closed Sunday |
 
   On a weekday at 10:00 three branches are open, at 15:00 five, at 21:00 four, and after 23:00 only the fast-food branch. Scheduled demo orders always use slots inside the branch's hours. Hours a manager has edited are kept when the demo is seeded again.
-- 36 persisted products, 12 option groups and required/optional choices. Six products are deliberately unavailable/sold out.
+- 36 persisted products on a menu called "Menu", 12 option groups (Portion and Extras) with required and optional choices, and 12 preparation stations that fit each kitchen: Pizza oven; Grill, Stove and Salads; Bakery and Coffee bar; Grill, Fryer and Drinks; Coffee bar and Pastry counter. Six products are deliberately unavailable/sold out.
 - Six fictional `.invalid` accounts (one platform administrator, three staff, two customers), 14 staff memberships across the restaurants, and 18 persisted demonstration orders covering pending, accepted, preparing, ready, completed, cancelled, rejected, immediate, scheduled and overdue preparation.
 - Real edge-case records for a closed branch, a fully reserved pickup slot and consumed pickup codes.
 
@@ -131,7 +131,7 @@ Order times are relative to the moment you seed, not fixed dates: ASAP orders ar
 
 The full three-device script is in the [demo runbook](docs/demo-runbook.md). During the Day 21 single-machine rehearsal, T17 passed while T07 and T10 failed. Subsequent Day 24 browser verification passed T07 and T10, and the physical three-device demonstration was completed on 2026-12-02. No video recording was saved. See the [final acceptance report](docs/final-acceptance-report.md).
 
-Every demo restaurant and dish has a short fictional description. Names keep the `Demo` prefix, and the footer on every page says the data is demo data. Most available demo dishes have a food photo. The 12 CC0 photos from Wikimedia Commons are committed in `backend/database/seeders/assets/demo-photos/` (sources and authors in its `CREDITS.md`); `sofra:demo-seed` copies them to the public disk and sets `image_path`, so they come back after every rebuild. Run `php artisan storage:link` once so they display. A photo a manager uploaded is never replaced.
+Every demo restaurant and dish has a short fictional description. Dishes have ordinary names ("Margherita", "Cheese pastry"); restaurant names keep the `Demo` prefix, and the footer on every page says the data is demo data, so it stays labelled as simulated. Most available demo dishes have a food photo. The 12 CC0 photos from Wikimedia Commons are committed in `backend/database/seeders/assets/demo-photos/` (sources and authors in its `CREDITS.md`); `sofra:demo-seed` copies them to the public disk and sets `image_path`, so they come back after every rebuild. Run `php artisan storage:link` once so they display. A photo a manager uploaded is never replaced.
 
 `php artisan db:seed` still runs only the small foundation seeder for schema/database tests. It is not the complete demonstration dataset; use `sofra:demo-seed` for the demo.
 

@@ -288,7 +288,7 @@ class MenuArchitectureTest extends TestCase
         $product = Product::firstOrFail();
         $product->update(['price_cents' => 1234]);
         $this->seed(MenuDemoSeeder::class);
-        foreach (['menu_categories' => 6, 'stations' => 6, 'products' => 36, 'option_groups' => 12, 'option_choices' => 36, 'product_option_groups' => 30] as $table => $count) {
+        foreach (['menu_categories' => 6, 'stations' => 12, 'products' => 36, 'option_groups' => 12, 'option_choices' => 36, 'product_option_groups' => 30] as $table => $count) {
             $this->assertDatabaseCount($table, $count);
         }
         $this->assertSame(1234, $product->fresh()->price_cents);
