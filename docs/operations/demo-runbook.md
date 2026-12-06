@@ -1,6 +1,6 @@
 # Sofra three-device demonstration runbook
 
-Source: `docs/Projekti-02-Platforma-e-porosive-ne-restorante.pdf`, page 14 (final three-device demonstration) and page 11 (demo data minimums).
+Source: `docs/project/Projekti-02.pdf`, page 14 (final three-device demonstration) and page 11 (demo data minimums).
 
 This runbook is intentionally written for three physical devices or three separate browser profiles. It never contains a password, `.env` value or administrator credential. All account passwords are chosen interactively on the demonstration machine.
 
@@ -15,7 +15,7 @@ The final flow is the complete pickup-order lifecycle:
 5. Kitchen marks the order ready; pickup staff verifies the QR/manual code and hands it over.
 6. An unauthorized action and a repeated handover are rejected; the order stays completed with one completion history entry.
 
-Day 21 outcome: **T07 failed**, **T10 failed**, **T17 passed** on a single machine; checkout was blocked. **Day 24 update:** checkout is implemented and browser-verified, T07 passes (641 ms live update, foreign channel 403) and T10 passes (offline accept then one authoritative refresh, UI updated 481 ms after reconnect). The physical three-device demonstration and its video remain **pending**. See [the final acceptance report](final-acceptance-report.md). Do not mark a manual check complete from an automated test run, and do not present the single-machine rehearsal as the three-device demonstration.
+Day 21 outcome: **T07 failed**, **T10 failed**, **T17 passed** on a single machine; checkout was blocked. **Day 24 update:** checkout is implemented and browser-verified, T07 passes (641 ms live update, foreign channel 403) and T10 passes (offline accept then one authoritative refresh, UI updated 481 ms after reconnect). The physical three-device demonstration and its video remain **pending**. See [the final acceptance report](../testing/final-acceptance-report.md). Do not mark a manual check complete from an automated test run, and do not present the single-machine rehearsal as the three-device demonstration.
 
 ## 2. Before the demonstration
 
@@ -32,7 +32,7 @@ php artisan migrate
 php artisan storage:link
 ```
 
-Configure the local database and the matching `FRONTEND_ORIGINS`, `SANCTUM_STATEFUL_DOMAINS` and Reverb variables in `backend/.env` and `frontend/.env`. See the README for the exact local sequence. Never use `migrate:fresh` against `praktika_p2`.
+Configure the local database and the matching `FRONTEND_ORIGINS`, `SANCTUM_STATEFUL_DOMAINS` and Reverb variables in `backend/.env` and `frontend/.env`. See [setup.md](setup.md) for the exact local sequence. Never use `migrate:fresh` against `praktika_p2`.
 
 ### 2.2 Load the fictional demo dataset
 
