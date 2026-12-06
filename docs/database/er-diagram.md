@@ -1,6 +1,6 @@
-# Sofra relational model
+# ER diagram
 
-This is the complete product-level ER design. **Day 2 implemented `users`, `business_categories`, `restaurants`, `branches`, and `staff_memberships`; Day 3 implemented `audit_logs`; Day 4 implemented `opening_hours` and branch pickup configuration; Day 5 implemented the menu tables; Day 10 implemented `pickup_slots`, `orders`, `order_items`, `order_item_options`, `order_status_history`, `payments` and `idempotency_keys`.** Laravel's existing framework tables remain in the database but are omitted from this product diagram. Remaining entities are later-phase design commitments.
+All of Sofra's own tables and how they connect. Laravel's framework tables (sessions, cache, jobs) are left out. `PK` is the primary key, `FK` a foreign key and `UK` a unique key.
 
 ```mermaid
 erDiagram
@@ -261,6 +261,10 @@ erDiagram
     }
 ```
 
-`UK` denotes a unique key. Additional compound unique keys, indexes, nullable relationships, and deletion rules are specified in [schema-design.md](schema-design.md). In particular, branch slugs are unique **within a restaurant** and staff memberships are unique **per user and branch**.
+Notes:
 
-Day 5 uses composite `(id, branch_id)` parent keys to enforce product/category/station and product/group ownership. Assignment limits belong to the product/group pivot. See [menu-architecture.md](menu-architecture.md) for implemented columns, indexes and price rules.
+- Every table in the diagram exists in the database. `ITEM_PREPARATION_STATUSES` is stored as `order_item_preparation_events`, with `from_status` and `to_status` columns.
+- Branch slugs are unique within a restaurant, and a user has at most one staff membership per branch.
+- Menu tables use composite `(id, branch_id)` keys, so a product can only point to a category, station or option group of the same branch.
+
+Keys, indexes and delete rules are in [schema-design.md](schema-design.md); the menu tables are in [menu-architecture.md](menu-architecture.md).

@@ -9,6 +9,7 @@ Back to the [project README](../README.md).
 - [public-menu.md](api/public-menu.md)
 - [cart-quote.md](api/cart-quote.md)
 - [customer-orders.md](api/customer-orders.md)
+- [staff-orders.md](api/staff-orders.md)
 - [pickup-handover.md](api/pickup-handover.md)
 - [branch-reports.md](api/branch-reports.md)
 

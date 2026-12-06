@@ -1,95 +1,73 @@
 # Customer orders API
 
-Signed-in customers read their own orders through these routes. All are under `/api`, need an authenticated session (`401` otherwise), and use the standard JSON error envelope. A customer only ever sees orders they placed: another customer's order ID returns `404`, so its existence is not confirmed, and the list contains only the caller's orders.
+All routes are under `/api` and need a signed-in customer (`401` otherwise). A customer only ever sees their own orders; someone else's order returns `404`, so its existence isn't even confirmed.
 
-| Method | Path | Purpose |
+| Method | Path | What it does |
 | --- | --- | --- |
-| `GET` | `/api/orders` | The caller's orders, newest first, 20 per page |
-| `GET` | `/api/orders/{order}` | One of the caller's orders, for tracking |
-| `POST` | `/api/orders/{order}/cancel` | Cancel one of the caller's pending orders; returns the same shape as the detail route. `409` once the order is no longer pending (for example, the restaurant accepted it first); nothing changes |
+| GET | `/api/public/branches/{branch}/pickup-slots?date=YYYY-MM-DD` | Free pickup slots for a day. Public. |
+| POST | `/api/orders` | Place an order |
+| GET | `/api/orders` | Your orders, newest first, 20 per page |
+| GET | `/api/orders/{order}` | One order, for the tracking page |
+| POST | `/api/orders/{order}/cancel` | Cancel while the order is still `pending`; `409` once the restaurant has accepted it |
+| GET | `/api/orders/{order}/pickup-code` | The QR / manual pickup code, see [pickup-handover.md](pickup-handover.md) |
+| GET | `/api/notifications` | Your notifications, 20 per page |
+| GET | `/api/notifications/unread-count` | `{ "unread_count": 2 }` |
+| PATCH | `/api/notifications/{notification}/read` | Mark one as read |
 
-Placing an order (`POST /api/orders`) is not covered here. The pickup code (`GET /api/orders/{order}/pickup-code`) is described in [pickup handover](pickup-handover.md).
+## Pickup slots
 
-The customer projection never includes staff identities, payment amounts or records, station assignments, pickup tokens or other internal fulfillment fields.
+Each slot has `starts_at`, `ends_at` and `remaining` places. Slots come from the branch's opening hours and pickup settings. Past times and days beyond `advance_booking_days` return an empty list.
 
-## Order list
+## Placing an order
 
-`GET /api/orders?page=2` returns a Laravel paginator in `data` (`data.data`, `data.current_page`, `data.last_page`, `data.total` and the usual links). Each order has the fields below, except the branch's detail-only fields.
+The request needs an `Idempotency-Key` header. Sending the same key again returns the same order instead of creating a second one.
 
-The list makes a fixed number of database queries per page, however many orders it holds: branches, restaurants, items with options, payments and both histories are eager loaded.
+```json
+{
+  "branch_id": 1,
+  "pickup_mode": "scheduled",
+  "scheduled_slot_start": "2026-12-06T18:00:00+01:00",
+  "expected_total_cents": 1030,
+  "lines": [{ "product_id": 10, "choice_ids": [19, 20], "quantity": 1, "note": "" }]
+}
+```
 
-## Order detail
+- `pickup_mode` is `asap` or `scheduled`. A scheduled order needs exactly one `scheduled_slot_start`.
+- 1 to 20 lines, quantity 1–20, each choice at most once.
+- The server works out the price itself. If it differs from `expected_total_cents`, the answer is `409 price_changed` with the new total, so the customer can confirm it.
+- Other `409` codes: `closed` (no ASAP orders right now), `cart_invalid` (an item is unavailable), `slot_unavailable`, `slot_full`, `idempotency_conflict`.
 
-`GET /api/orders/{order}`:
+The order starts as `pending` and is paid at the counter.
+
+## The order
 
 ```json
 {
   "data": {
     "id": 32,
-    "branch_id": 1,
     "restaurant": { "id": 1, "name": "Demo Pizzeria Ardhi" },
-    "branch": {
-      "id": 1,
-      "name": "Qendër",
-      "city": "Lipjan",
-      "timezone": "Europe/Belgrade",
-      "pickup_instructions": "Fictional demo pickup point. Present your pickup code at the counter.",
-      "address_line_1": "Rruga Demo 1",
-      "address_line_2": null,
-      "postal_code": null,
-      "contact_phone": null,
-      "opening_hours": [
-        { "weekday": 1, "opens_at": "00:00", "closes_at": "23:59", "closes_next_day": false }
-      ]
-    },
-    "pickup_mode": "asap",
-    "requested_pickup_at_utc": null,
-    "estimated_ready_at_utc": null,
-    "preparation_started_at_utc": null,
-    "capacity_released_at_utc": null,
+    "branch": { "id": 1, "name": "Qendër", "city": "Lipjan", "timezone": "Europe/Belgrade", "pickup_instructions": "…", "address_line_1": "Rruga Demo 1", "opening_hours": [] },
     "status": "pending",
     "status_version": 1,
     "can_cancel": true,
+    "pickup_mode": "asap",
+    "requested_pickup_at_utc": null,
+    "estimated_ready_at_utc": null,
     "total_cents": 350,
     "payment": { "status": "unpaid" },
     "server_time_utc": "2026-12-05T21:00:00+00:00",
-    "created_at": "2026-12-05T20:55:01+00:00",
-    "items": [
-      {
-        "id": 51,
-        "product_name_snapshot": "Demo Garlic bread",
-        "quantity": 1,
-        "unit_price_cents": 350,
-        "line_total_cents": 350,
-        "note": null,
-        "options": []
-      }
-    ],
-    "status_history": [
-      { "version": 1, "from_status": null, "to_status": "pending", "reason": null, "changed_at_utc": "2026-12-05T20:55:01+00:00" }
-    ],
+    "items": [{ "id": 51, "product_name_snapshot": "Garlic bread", "quantity": 1, "unit_price_cents": 350, "line_total_cents": 350, "note": null, "options": [] }],
+    "status_history": [{ "version": 1, "from_status": null, "to_status": "pending", "reason": null, "changed_at_utc": "2026-12-05T20:55:01+00:00" }],
     "ready_time_history": []
   }
 }
 ```
 
-### Field notes
+The list returns the same fields, except the branch's address, phone and opening hours. Item names and prices are copies from when the order was placed. Staff names, station details and the pickup code are never included.
 
-| Field | In list | In detail | Notes |
-| --- | --- | --- | --- |
-| `restaurant` | yes | yes | `{ id, name }` of the branch's restaurant, or `null` if the branch is missing. |
-| `can_cancel` | yes | yes | `true` while the customer may still cancel. Computed from the same rule the cancel route enforces (`OrderWorkflow::CUSTOMER_CANCELLABLE_STATUSES`, today only `pending`). Added in Phase 6a. |
-| `branch.id`, `name`, `city`, `timezone`, `pickup_instructions` | yes | yes | Unchanged. `pickup_instructions` is `null` when none are saved. |
-| `branch.address_line_1`, `address_line_2`, `postal_code` | no | yes | `null` when missing or blank. |
-| `branch.contact_phone` | no | yes | `null` when missing or blank. Never filled in. |
-| `branch.opening_hours` | no | yes | The branch's saved hours, sorted by `weekday` (1 = Monday … 7 = Sunday) then `opens_at`. Times are `HH:MM` in `branch.timezone`; `closes_next_day` marks a shift that ends after midnight. `null` when the branch has no saved hours. These are the branch's current hours, not a snapshot from when the order was placed. |
+Statuses: `pending` → `accepted` → `preparing` → `ready` → `completed`, or `rejected` / `cancelled`.
 
-All other fields are unchanged. `restaurant` and the branch fields above were added in Phase 5b; no existing field was renamed or removed.
+## Live updates
 
-## Live notifications
-
-Customer notifications (`order_ready`, `deadline_changed`) are still saved to the database and read through `/api/notifications` as before. Since Phase 6a each one is also broadcast on the customer's private channel `private-users.{userId}`.
-
-- Authorization (`POST /api/broadcasting/auth`): a signed-in user may join only their own `users.{id}` channel; another user's channel is `403`, a guest is `401`.
-- Event: Laravel's `Illuminate\Notifications\Events\BroadcastNotificationCreated` (Echo's `.notification()` listener). The payload is the saved notification's data (`kind`, `title`, `message`, `order_id`, `tracking_path`, and `estimated_ready_at_utc` for deadline changes) plus the notification `id` and `type`.
-- A failed broadcast never fails the order change or loses the saved notification: the publisher logs it. Clients should treat the broadcast as a prompt and read the unread count from the API.
+- Order changes are broadcast on the private channel `private-orders.{orderId}`. Only the customer who placed the order can join it; `POST /api/broadcasting/auth` checks this.
+- Notifications ("Ready for pickup", "Pickup time changed") are saved first and then pushed on `private-users.{userId}`. A user can only join their own channel (`403` for someone else's, `401` for a guest). If the push fails, the notification is still saved and the order change still happens.
