@@ -10,6 +10,7 @@ use App\Models\Restaurant;
 use App\Models\StaffMembership;
 use App\Models\Station;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
@@ -33,7 +34,45 @@ class FoundationDemoSeeder extends Seeder
         'demo-kuzhina-lisi/qender' => [1 => ['12:00', '22:00', false], 2 => ['12:00', '22:00', false], 3 => ['12:00', '22:00', false], 4 => ['12:00', '22:00', false], 5 => ['12:00', '22:00', false], 6 => ['12:00', '22:00', false], 7 => null],
     ];
 
-    public const RESTAURANT_DESCRIPTION = 'Fictional restaurant for Sofra development and testing.';
+    /** The description the demo restaurants had before they got their own; replaced on the next run. */
+    public const LEGACY_RESTAURANT_DESCRIPTION = 'Fictional restaurant for Sofra development and testing.';
+
+    private const LEGACY_PICKUP_INSTRUCTIONS = 'Fictional demo pickup point. Present your pickup code at the counter.';
+
+    public const PICKUP_INSTRUCTIONS = 'Show your pickup code at the counter and pay when you collect.';
+
+    /**
+     * Fictional restaurants. Each is recognised as ours by its reserved
+     * slug together with its slug@demo.sofra.invalid contact address.
+     *
+     * @var array<int, array{slug: string, name: string, category: string, description: string}>
+     */
+    public const RESTAURANTS = [
+        ['slug' => 'demo-pizzeria-ardhi', 'name' => 'Demo Pizzeria Ardhi', 'category' => 'pizzeria', 'description' => 'Wood-fired pizzas on slow-proved dough, with bright tomato sauce and a blistered crust.'],
+        ['slug' => 'demo-kuzhina-lisi', 'name' => 'Demo Kuzhina Lisi', 'category' => 'traditional-restaurant', 'description' => 'Home-style cooking: clay-pot bean stew, stuffed peppers and fresh salads.'],
+        ['slug' => 'demo-furra-drita', 'name' => 'Demo Furra Drita', 'category' => 'bakery', 'description' => 'A neighbourhood bakery with flaky pastries, butter croissants and coffee from early morning.'],
+        ['slug' => 'demo-laboratori-i-shpejte', 'name' => 'Demo Laboratori i Shpejtë', 'category' => 'fast-food', 'description' => 'Juicy burgers, crisp fries and quick bites, cooked to order until late.'],
+        ['slug' => 'demo-kafe-panorama', 'name' => 'Demo Kafe Panorama', 'category' => 'cafe', 'description' => 'Espresso, creamy cappuccino and something sweet, from breakfast to early evening.'],
+    ];
+
+    /**
+     * The demo restaurants this seeder created.
+     *
+     * @return Builder<Restaurant>
+     */
+    public static function demoRestaurants(): Builder
+    {
+        return Restaurant::query()->where(function (Builder $query) {
+            foreach (array_column(self::RESTAURANTS, 'slug') as $slug) {
+                $query->orWhere(fn (Builder $pair) => $pair->where('slug', $slug)->where('contact_email', self::contactEmail($slug)));
+            }
+        });
+    }
+
+    public static function contactEmail(string $slug): string
+    {
+        return $slug.'@demo.sofra.invalid';
+    }
 
     public const BRANCH_ADDRESS_PREFIX = 'Rruga Demo ';
 
@@ -52,27 +91,24 @@ class FoundationDemoSeeder extends Seeder
             BusinessCategory::firstOrCreate(['slug' => $slug], ['name' => $name]);
         }
 
-        $restaurants = [
-            ['slug' => 'demo-pizzeria-ardhi', 'name' => 'Demo Pizzeria Ardhi', 'category' => 'pizzeria'],
-            ['slug' => 'demo-kuzhina-lisi', 'name' => 'Demo Kuzhina Lisi', 'category' => 'traditional-restaurant'],
-            ['slug' => 'demo-furra-drita', 'name' => 'Demo Furra Drita', 'category' => 'bakery'],
-            ['slug' => 'demo-laboratori-i-shpejte', 'name' => 'Demo Laboratori i Shpejtë', 'category' => 'fast-food'],
-            ['slug' => 'demo-kafe-panorama', 'name' => 'Demo Kafe Panorama', 'category' => 'cafe'],
-        ];
-
-        foreach ($restaurants as $data) {
+        foreach (self::RESTAURANTS as $data) {
             $restaurant = Restaurant::firstOrCreate(
                 ['slug' => $data['slug']],
                 [
                     'name' => $data['name'],
                     'business_category_id' => BusinessCategory::where('slug', $data['category'])->firstOrFail()->id,
-                    'description' => self::RESTAURANT_DESCRIPTION,
-                    'contact_email' => $data['slug'].'@demo.sofra.invalid',
+                    'description' => $data['description'],
+                    'contact_email' => self::contactEmail($data['slug']),
                 ],
             );
 
-            if ($restaurant->description !== self::RESTAURANT_DESCRIPTION) {
+            if ($restaurant->contact_email !== self::contactEmail($data['slug'])) {
                 throw new \RuntimeException("The reserved demo restaurant slug {$data['slug']} belongs to a non-demo record.");
+            }
+
+            // Databases seeded before the demo copy was written get it now; an edited description is kept.
+            if ($restaurant->description === self::LEGACY_RESTAURANT_DESCRIPTION) {
+                $restaurant->forceFill(['description' => $data['description']])->save();
             }
 
             // Publish only our own fictional records. A manually created record that
@@ -106,7 +142,7 @@ class FoundationDemoSeeder extends Seeder
                     'address_line_1' => $data['address'],
                     'city' => $data['city'] ?? 'Lipjan',
                     'contact_email' => $data['restaurant'].'-'.$data['slug'].'@demo.sofra.invalid',
-                    'pickup_instructions' => 'Fictional demo pickup point. Present your pickup code at the counter.',
+                    'pickup_instructions' => self::PICKUP_INSTRUCTIONS,
                 ],
             );
 
@@ -123,6 +159,9 @@ class FoundationDemoSeeder extends Seeder
             }
 
             if ($this->isDemoBranch($branch)) {
+                if ($branch->pickup_instructions === self::LEGACY_PICKUP_INSTRUCTIONS) {
+                    $branch->forceFill(['pickup_instructions' => self::PICKUP_INSTRUCTIONS])->save();
+                }
                 // Databases seeded before the second city was added move the branch on the next run.
                 $city = $data['city'] ?? 'Lipjan';
                 if ($branch->city !== $city) {

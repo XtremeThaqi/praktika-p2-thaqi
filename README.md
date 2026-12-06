@@ -131,7 +131,7 @@ Order times are relative to the moment you seed, not fixed dates: ASAP orders ar
 
 The full three-device script is in the [demo runbook](docs/demo-runbook.md). During the Day 21 single-machine rehearsal, T17 passed while T07 and T10 failed. Subsequent Day 24 browser verification passed T07 and T10, and the physical three-device demonstration was completed on 2026-12-02. No video recording was saved. See the [final acceptance report](docs/final-acceptance-report.md).
 
-Most available demo dishes have a food photo. The 12 CC0 photos from Wikimedia Commons are committed in `backend/database/seeders/assets/demo-photos/` (sources and authors in its `CREDITS.md`); `sofra:demo-seed` copies them to the public disk and sets `image_path`, so they come back after every rebuild. Run `php artisan storage:link` once so they display. A photo a manager uploaded is never replaced.
+Every demo restaurant and dish has a short fictional description. Names keep the `Demo` prefix, and the footer on every page says the data is demo data. Most available demo dishes have a food photo. The 12 CC0 photos from Wikimedia Commons are committed in `backend/database/seeders/assets/demo-photos/` (sources and authors in its `CREDITS.md`); `sofra:demo-seed` copies them to the public disk and sets `image_path`, so they come back after every rebuild. Run `php artisan storage:link` once so they display. A photo a manager uploaded is never replaced.
 
 `php artisan db:seed` still runs only the small foundation seeder for schema/database tests. It is not the complete demonstration dataset; use `sofra:demo-seed` for the demo.
 
