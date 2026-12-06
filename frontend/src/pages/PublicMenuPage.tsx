@@ -61,6 +61,7 @@ function MenuStatus({ notFound, error, onRetry }: { notFound: boolean; error: st
     <main id="public-main" tabIndex={-1} className="flex-1 outline-none">
       <div className="sofra-container py-16 sm:py-24">
         <EmptyState
+          as="h1"
           title={notFound ? 'This menu isn’t available' : 'We couldn’t load this menu'}
           description={notFound
             ? 'This restaurant may not be taking orders right now, or the link may be out of date.'

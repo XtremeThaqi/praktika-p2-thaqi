@@ -150,7 +150,7 @@ export function ManagerOrdersPage() {
   }
 
   if (!Number.isInteger(id) || id < 1) return <main className="sofra-container flex-1 py-14"><PageHeader title="Branch not found" description="Choose a branch from your account to open its orders." /></main>
-  if (!canManage) return <main className="sofra-container flex-1 py-14"><EmptyState title="You don’t have manager access to this branch." description="Ask the restaurant administrator for manager access, or choose another branch from your account." /></main>
+  if (!canManage) return <main className="sofra-container flex-1 py-14"><EmptyState as="h1" title="You don’t have manager access to this branch." description="Ask the restaurant administrator for manager access, or choose another branch from your account." /></main>
 
   const serverNow = now + clockOffset
   const initialDeadline = action ? suggestedEstimatedReadyLocal(action.order.requested_pickup_at_utc, branch?.default_prep_minutes ?? 20, serverNow) : ''

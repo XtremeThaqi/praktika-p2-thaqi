@@ -106,7 +106,7 @@ export function AdminUsersPage() {
   }
 
   if (!isAdmin) {
-    return <main className="sofra-container flex-1 py-14"><EmptyState eyebrow="Restricted workspace" title="User accounts" description="You do not have access to this area." action={<Link to="/account" className={ui.secondary}>Back to account</Link>} /></main>
+    return <main className="sofra-container flex-1 py-14"><EmptyState as="h1" eyebrow="Restricted workspace" title="User accounts" description="You do not have access to this area." action={<Link to="/account" className={ui.secondary}>Back to account</Link>} /></main>
   }
 
   const navItems = [
