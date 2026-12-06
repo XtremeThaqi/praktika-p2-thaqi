@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '../components/ui/Button'
 import { buttonStyles } from '../components/ui/buttonStyles'
 import { PlateIllustration, ProductMedia } from '../components/ProductMedia'
-import { RestaurantRow, RestaurantRowSkeleton } from '../components/RestaurantCard'
+import { RestaurantCard, RestaurantCardSkeleton } from '../components/RestaurantCard'
 import { featuredDishes } from '../lib/featured-dishes'
 import {
   euro,
@@ -268,9 +268,9 @@ export function HomePage() {
         <div className="mt-6 sm:mt-8">
           {state === 'loading' && <>
             <p className="sr-only" role="status">Loading restaurants...</p>
-            <div className="grid divide-y divide-sofra-line overflow-hidden rounded-sofra border border-sofra-line bg-sofra-field shadow-sofra-sm lg:grid-cols-2 lg:divide-y-0">
-              {Array.from({ length: 4 }, (_, index) => <RestaurantRowSkeleton key={index} />)}
-            </div>
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 3 }, (_, index) => <li key={index}><RestaurantCardSkeleton /></li>)}
+            </ul>
           </>}
 
           {state === 'error' && <div role="alert" className="rounded-sofra border border-sofra-line bg-sofra-field p-6 sm:p-8">
@@ -285,8 +285,8 @@ export function HomePage() {
             <Button className="mt-5" size="sm" variant="secondary" onClick={retry}>Check again</Button>
           </div>}
 
-          {state === 'ready' && discovery.branches.length > 0 && <ul className="grid overflow-hidden rounded-sofra border border-sofra-line bg-sofra-field shadow-sofra-sm lg:grid-cols-2">
-            {discovery.branches.map((branch, index) => <li key={branch.id} className={`border-sofra-line ${index > 0 ? 'border-t' : ''} ${index === 1 ? 'lg:border-t-0' : ''} ${index % 2 === 1 ? 'lg:border-l' : ''}`}><RestaurantRow branch={branch} /></li>)}
+          {state === 'ready' && discovery.branches.length > 0 && <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {discovery.branches.map((branch) => <li key={branch.id}><RestaurantCard branch={branch} /></li>)}
           </ul>}
         </div>
       </section>
