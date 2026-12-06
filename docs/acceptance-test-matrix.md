@@ -11,6 +11,7 @@ Run on `main` after the last feature merge (#38), on the final code.
 | Frontend unit tests | `npm test` | **154 passed, 0 failed** |
 | Frontend lint, types, build | `npm run lint`, `npx tsc -b`, `npm run build` | 0 warnings, 0 errors; types pass; build passes (main bundle 487.88 kB, gzip 147.43 kB, no size warning) |
 | Playwright regression (mocked API) | `node tests/customer-regression.mjs` | **133 of 133 checks passed** |
+| Backend formatting | `php vendor/bin/pint --test` | Passes (formatting fixed in #40) |
 | CI on every merged pull request | GitHub Actions: backend (SQLite), backend-mariadb, frontend | All green for #31–#38 |
 
 **T01–T18 evidence today.** Every backend test method and frontend test file named in the table below was checked to still exist (none were missing or renamed). The ten backend classes the table cites (`BranchReportsTest`, `CartQuoteTest`, `ChannelAuthorizationTest`, `MariaDbOrderConcurrencyTest`, `OrderBroadcastingTest`, `OrderManagementTest`, `OrderPlacementTest`, `PickupHandoverTest`, `PublicMenuTest`, `SecurityHardeningTest`) were then run on their own:
@@ -75,7 +76,7 @@ Earlier verification run — 2026-12-02 (kept for the record; the current totals
 - Frontend suite: `npm test` — **41 passed, 0 failed** (includes `realtime-auth.test.mjs`).
 - Frontend lint/build: `npm run lint` — **0 warnings, 0 errors; 58 files checked**; `npm run build` — **passed** (TypeScript + Vite; one non-blocking chunk-size warning, main JS 636.43 kB, gzip 179.76 kB).
 - Repository hygiene: `git diff --check` — **passed**, with only existing LF/CRLF conversion warnings for `realtime.ts` and `CartPage.tsx`.
-- Repository-wide `php vendor/bin/pint --test` still fails on **8 pre-existing tracked files** (`OrderController.php`, `IdempotencyKey.php`, `OrderItemOption.php`, `PickupSlot.php`, `create_ordering_tables.php`, `MariaDbOrderConcurrencyTest.php`, `OrderPlacementTest.php`, `MariaDbSlotWorker.php`), all verified unchanged from `HEAD`; two additional failing files are untracked local inspection scripts. No auto-fixes applied. See `docs/final-acceptance-report.md`.
+- (Fixed on 6 December in #40; `pint --test` now passes.) Repository-wide `php vendor/bin/pint --test` still fails on **8 pre-existing tracked files** (`OrderController.php`, `IdempotencyKey.php`, `OrderItemOption.php`, `PickupSlot.php`, `create_ordering_tables.php`, `MariaDbOrderConcurrencyTest.php`, `OrderPlacementTest.php`, `MariaDbSlotWorker.php`), all verified unchanged from `HEAD`; two additional failing files are untracked local inspection scripts. No auto-fixes applied. See `docs/final-acceptance-report.md`.
 
 The SQLite and MariaDB results are separate; the SQLite result is not replaced by the MariaDB result.
 
