@@ -4,14 +4,14 @@ Sofra is a restaurant pickup ordering platform for Project 02 of the Shkolla Dig
 
 ## Screenshots
 
-All screenshots use the fictional demo data from `php artisan sofra:demo-seed` (`Demo …` restaurants, `@demo.sofra.invalid` accounts). They were taken on 6 December 2026 at 1280 px wide, one at 390 px.
+All screenshots use the fictional demo data from `php artisan sofra:demo-seed` (`Demo …` restaurants, `@demo.sofra.invalid` accounts). They were retaken on 6 December 2026 from a freshly rebuilt demo database, at 1280 px wide, one at 390 px. The one late order is the seeded overdue example; the food photos are the CC0 demo photos listed in `backend/database/seeders/assets/demo-photos/CREDITS.md`.
 
 | | |
 | --- | --- |
-| ![Home page with restaurant search and the list of restaurants](docs/screenshots/home.png) **Home**: search and every restaurant | ![Restaurant discovery with category, city and open-now filters](docs/screenshots/discovery.png) **Discovery**: filters by type, city and opening hours |
-| ![Demo Pizzeria Ardhi menu with branch switcher and a sold-out dish count](docs/screenshots/menu.png) **Menu**: branch switcher, opening hours, sold-out dishes labelled | ![Cart with two dishes, pay at the counter and a pickup time choice](docs/screenshots/cart.png) **Cart**: server-priced total, ASAP or a set time, pay at pickup |
+| ![Home page with restaurant search and a featured dish with its photo](docs/screenshots/home.png) **Home**: search and a featured dish with a photo | ![Restaurant discovery with category, city and open-now filters](docs/screenshots/discovery.png) **Discovery**: filters by type, city and opening hours |
+| ![Demo Pizzeria Ardhi menu with dish photos, descriptions and the branch switcher](docs/screenshots/menu.png) **Menu**: dish photos and descriptions, branch switcher, opening hours | ![Cart with two dishes, pay at the counter and a pickup time choice](docs/screenshots/cart.png) **Cart**: server-priced total, ASAP or a set time, pay at pickup |
 | ![Order tracking showing Preparing, the timeline and the ready time](docs/screenshots/tracking.png) **Tracking**: status first, ready time, hidden pickup code | ![The same tracking page on a 390 px phone screen](docs/screenshots/tracking-mobile.png) **Tracking on a phone** (390 px) |
-| ![Kitchen queue with an overdue order and live updates connected](docs/screenshots/kitchen.png) **Kitchen**: station items, overdue warning, live updates | ![Pickup counter with code verification and ready orders](docs/screenshots/pickup.png) **Pickup counter**: verify the code, record payment, hand over |
+| ![Kitchen cards with large order numbers, one late order and live updates connected](docs/screenshots/kitchen.png) **Kitchen**: earliest deadline first, "Late by" once, one next step per order | ![Pickup counter with the code field first and ready orders below](docs/screenshots/pickup.png) **Pickup counter**: code field first, ready orders below, payment before handover |
 | ![Branch overview with waiting, kitchen, ready, late and collected counts](docs/screenshots/manager-overview.png) **Manager overview** (Përmbledhja): what needs attention now | ![Branch staff screen with the add-by-email form and the people with access](docs/screenshots/staff.png) **Staff**: add by email, roles and stations, audited |
 | ![Platform overview with counts for restaurants, branches, orders, accounts and types](docs/screenshots/admin-overview.png) **Admin overview**: counts, each linking to its screen | |
 
