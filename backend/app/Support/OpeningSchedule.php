@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\OpeningHour;
 use Carbon\CarbonInterface;
 use Illuminate\Validation\ValidationException;
 
@@ -42,7 +43,7 @@ class OpeningSchedule
      * covers opens_at up to (not including) closes_at, an overnight shift runs
      * into the next day, and a same-day close of 23:59 lasts until midnight.
      *
-     * @param  iterable<array{weekday: int, opens_at: string, closes_at: string, closes_next_day: bool}|\App\Models\OpeningHour>  $hours
+     * @param  iterable<array{weekday: int, opens_at: string, closes_at: string, closes_next_day: bool}|OpeningHour>  $hours
      */
     public function isOpenAt(iterable $hours, ?string $timezone, CarbonInterface $now): ?bool
     {

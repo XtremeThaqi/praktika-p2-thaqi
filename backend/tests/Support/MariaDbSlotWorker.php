@@ -20,15 +20,27 @@ try {
     $query = $pdo->prepare('SELECT reserved_count, capacity FROM pickup_slots WHERE id = ? FOR UPDATE');
     $query->execute([(int) $slotId]);
     $slot = $query->fetch(PDO::FETCH_ASSOC);
-    if (! $slot) { throw new RuntimeException('Pickup slot was not found.'); }
-    if ((int) $holdSeconds > 0) { file_put_contents($directory.DIRECTORY_SEPARATOR.$marker, 'locked'); sleep((int) $holdSeconds); }
+    if (! $slot) {
+        throw new RuntimeException('Pickup slot was not found.');
+    }
+    if ((int) $holdSeconds > 0) {
+        file_put_contents($directory.DIRECTORY_SEPARATOR.$marker, 'locked');
+        sleep((int) $holdSeconds);
+    }
     if ((int) $slot['reserved_count'] >= (int) $slot['capacity']) {
-        $pdo->rollBack(); file_put_contents($directory.DIRECTORY_SEPARATOR.$marker.'-result', 'full'); exit(0);
+        $pdo->rollBack();
+        file_put_contents($directory.DIRECTORY_SEPARATOR.$marker.'-result', 'full');
+        exit(0);
     }
     $update = $pdo->prepare('UPDATE pickup_slots SET reserved_count = ? WHERE id = ?');
     $update->execute([(int) $slot['reserved_count'] + 1, (int) $slotId]);
-    $pdo->commit(); file_put_contents($directory.DIRECTORY_SEPARATOR.$marker.'-result', 'reserved'); exit(0);
+    $pdo->commit();
+    file_put_contents($directory.DIRECTORY_SEPARATOR.$marker.'-result', 'reserved');
+    exit(0);
 } catch (Throwable $exception) {
-    if (isset($pdo) && $pdo->inTransaction()) { $pdo->rollBack(); }
-    file_put_contents($directory.DIRECTORY_SEPARATOR.$marker.'-result', get_class($exception)); exit(1);
+    if (isset($pdo) && $pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    file_put_contents($directory.DIRECTORY_SEPARATOR.$marker.'-result', get_class($exception));
+    exit(1);
 }
