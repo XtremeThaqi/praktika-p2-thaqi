@@ -15,7 +15,7 @@ import { chromium } from 'playwright'
  *   SOFRA_SCENARIO (t07 | t10, default t07)
  *   SOFRA_ORDER_ID (default 19), SOFRA_STAFF_BRANCH_ID (default 4)
  *   SOFRA_OTHER_ORDER_ID (default 22) for the T07 negative authorization check
- *   SOFRA_PRODUCT_NAME (default "Demo Cheese pastry") used by T10 checkout
+ *   SOFRA_PRODUCT_NAME (default "Cheese pastry") used by T10 checkout
  *   SOFRA_FRONTEND (default http://127.0.0.1:5173)
  *   SOFRA_API (default http://127.0.0.1:8000)
  *
@@ -29,7 +29,7 @@ const SCENARIO = (process.env.SOFRA_SCENARIO || 't07').toLowerCase()
 const ORDER_ID = Number(process.env.SOFRA_ORDER_ID || 19)
 const OTHER_ORDER_ID = Number(process.env.SOFRA_OTHER_ORDER_ID || 22)
 const BRANCH_ID = Number(process.env.SOFRA_STAFF_BRANCH_ID || 4)
-const PRODUCT_NAME = process.env.SOFRA_PRODUCT_NAME || 'Demo Cheese pastry'
+const PRODUCT_NAME = process.env.SOFRA_PRODUCT_NAME || 'Cheese pastry'
 const RECOVERY_TIMEOUT_MS = 30_000
 
 const required = ['SOFRA_CUSTOMER_EMAIL', 'SOFRA_CUSTOMER_PASSWORD', 'SOFRA_STAFF_EMAIL', 'SOFRA_STAFF_PASSWORD']

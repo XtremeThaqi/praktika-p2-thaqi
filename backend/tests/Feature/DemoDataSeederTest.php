@@ -58,9 +58,9 @@ class DemoDataSeederTest extends TestCase
                 Storage::disk('public')->get($product->image_path),
             );
         }
-        $this->assertSame('Demo Cappuccino', Product::whereHas('branch.restaurant', fn ($query) => $query->where('slug', 'demo-kafe-panorama'))->where('slug', 'demo-menu-item-1')->value('name'));
+        $this->assertSame('Cappuccino', Product::whereHas('branch.restaurant', fn ($query) => $query->where('slug', 'demo-kafe-panorama'))->where('slug', 'demo-menu-item-1')->value('name'));
 
-        $margherita = $withPhoto->first(fn (Product $product) => $product->name === 'Demo Margherita');
+        $margherita = $withPhoto->first(fn (Product $product) => $product->name === 'Margherita');
         $menu = $this->getJson("/api/public/branches/{$margherita->branch_id}/menu")->assertOk()->json('data');
         $urls = collect($menu['categories'])->flatMap(fn ($category) => $category['products'])->pluck('image_url', 'id');
         $this->assertStringEndsWith($margherita->image_path, $urls[$margherita->id]);
@@ -81,7 +81,7 @@ class DemoDataSeederTest extends TestCase
         $this->assertSame($withPhoto->count(), Product::whereNotNull('image_path')->count());
     }
 
-    public function test_every_demo_restaurant_and_dish_has_its_own_short_description_and_keeps_its_demo_label(): void
+    public function test_every_demo_restaurant_keeps_its_demo_label_and_every_dish_has_its_own_short_description(): void
     {
         $this->artisan('sofra:demo-seed')->assertSuccessful();
 
@@ -99,7 +99,6 @@ class DemoDataSeederTest extends TestCase
             $this->assertCount($branchProducts->count(), $branchProducts->pluck('description')->unique(), 'Each dish on a menu has its own description.');
         }
         foreach ($products as $product) {
-            $this->assertStringStartsWith('Demo ', $product->name);
             $this->assertNotSame('', trim((string) $product->description));
             $this->assertLessThanOrEqual(120, mb_strlen($product->description));
         }
@@ -132,6 +131,75 @@ class DemoDataSeederTest extends TestCase
         $this->assertSame('Our own words for this dish.', $edited->fresh()->description);
         $this->assertSame('A cafe description the owner wrote.', $editedRestaurant->fresh()->description);
         $this->assertCount(5, FoundationDemoSeeder::demoRestaurants()->get(), 'An edited description does not stop a restaurant being recognised as demo data.');
+    }
+
+    public function test_dishes_menus_and_stations_have_natural_names_and_each_dish_has_a_fitting_station(): void
+    {
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+
+        $products = Product::where('slug', 'like', 'demo-menu-item-%')->with(['branch.restaurant', 'station', 'menuCategory'])->get();
+        $this->assertCount(36, $products);
+        foreach ($products as $product) {
+            $this->assertStringStartsNotWith('Demo', $product->name);
+            $this->assertStringNotContainsString('sold out', $product->name);
+            $this->assertSame('Menu', $product->menuCategory->name);
+            $this->assertSame($product->branch_id, $product->station->branch_id);
+        }
+        $this->assertSame(['Extras', 'Portion'], OptionGroup::where('slug', 'like', 'demo-menu-%')->distinct()->orderBy('name')->pluck('name')->all());
+
+        $stationOf = fn (string $restaurant, string $dish) => $products
+            ->first(fn (Product $product) => $product->branch->restaurant->slug === $restaurant && $product->name === $dish)
+            ->station->name;
+        $this->assertSame('Pizza oven', $stationOf('demo-pizzeria-ardhi', 'Margherita'));
+        $this->assertSame('Pizza oven', $stationOf('demo-pizzeria-ardhi', 'Garlic bread'));
+        $this->assertSame('Grill', $stationOf('demo-kuzhina-lisi', 'Chicken plate'));
+        $this->assertSame('Stove', $stationOf('demo-kuzhina-lisi', 'Traditional bean stew'));
+        $this->assertSame('Salads', $stationOf('demo-kuzhina-lisi', 'House salad'));
+        $this->assertSame('Bakery', $stationOf('demo-furra-drita', 'Cheese pastry'));
+        $this->assertSame('Coffee bar', $stationOf('demo-furra-drita', 'Espresso'));
+        $this->assertSame('Grill', $stationOf('demo-laboratori-i-shpejte', 'Classic burger'));
+        $this->assertSame('Fryer', $stationOf('demo-laboratori-i-shpejte', 'Fries'));
+        $this->assertSame('Drinks', $stationOf('demo-laboratori-i-shpejte', 'Milkshake'));
+        $this->assertSame('Coffee bar', $stationOf('demo-kafe-panorama', 'Cappuccino'));
+        $this->assertSame('Pastry counter', $stationOf('demo-kafe-panorama', 'Croissant'));
+
+        $this->assertSame(0, DB::table('stations')->where('name', 'like', 'Demo%')->count());
+        $this->assertSame(0, OrderItem::where('product_name_snapshot', 'like', 'Demo%')->orWhere('station_name_snapshot', 'like', 'Demo%')->count());
+        $this->assertGreaterThan(0, OrderItem::count());
+    }
+
+    public function test_a_database_seeded_with_the_old_demo_names_is_renamed_but_keeps_edits(): void
+    {
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+        $natural = Product::where('slug', 'like', 'demo-menu-item-%')->pluck('name', 'id');
+        $stationNames = Product::where('slug', 'like', 'demo-menu-item-%')->with('station')->get()->mapWithKeys(fn (Product $product) => [$product->id => $product->station->name]);
+
+        // Recreate the old state: "Demo X" names, the "Demo menu — fictional" category
+        // and one "Demo preparation" station per branch holding every dish.
+        DB::table('menu_categories')->where('slug', 'demo-menu-selection')->update(['name' => 'Demo menu — fictional']);
+        OptionGroup::where('slug', 'demo-menu-portion')->update(['name' => 'Demo portion']);
+        OptionGroup::where('slug', 'demo-menu-extras')->update(['name' => 'Demo extras']);
+        foreach (Product::where('slug', 'like', 'demo-menu-item-%')->get() as $product) {
+            $main = DB::table('stations')->where('branch_id', $product->branch_id)->where('slug', 'demo-menu-kitchen')->value('id');
+            $product->forceFill(['name' => 'Demo '.$product->name.($product->is_available ? '' : ' (sold out)'), 'station_id' => $main])->save();
+        }
+        DB::table('stations')->where('slug', 'demo-menu-kitchen')->update(['name' => 'Demo preparation']);
+        $edited = Product::where('slug', 'demo-menu-item-0')->firstOrFail();
+        $edited->forceFill(['name' => 'Our house special'])->save();
+
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+
+        $this->assertSame(['Menu'], DB::table('menu_categories')->where('slug', 'demo-menu-selection')->distinct()->pluck('name')->all());
+        $this->assertSame(0, OptionGroup::where('name', 'like', 'Demo%')->count());
+        $this->assertSame(0, DB::table('stations')->where('name', 'Demo preparation')->count());
+        $this->assertSame('Our house special', $edited->fresh()->name);
+        foreach (Product::where('slug', 'like', 'demo-menu-item-%')->whereKeyNot($edited->id)->get() as $product) {
+            $this->assertSame($natural[$product->id], $product->name);
+            $this->assertSame('Menu', $product->menuCategory->name);
+        }
+        foreach (Product::where('slug', 'like', 'demo-menu-item-%')->with('station')->get() as $product) {
+            $this->assertSame($stationNames[$product->id], $product->station->name, 'Every dish moves from the old station to its own one.');
+        }
     }
 
     public function test_a_restaurant_that_only_shares_a_demo_slug_is_never_treated_as_demo_data(): void

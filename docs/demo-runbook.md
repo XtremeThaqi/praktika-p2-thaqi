@@ -104,8 +104,8 @@ Use the main branch printed by `sofra:demo-seed` (Demo Pizzeria Ardhi / Qendër)
 | --- | --- |
 | Device | Device 1 — Customer |
 | Account | `customer-one@demo.sofra.invalid` |
-| Route | `/menu` → select **Demo Pizzeria Ardhi / Qendër** → `/menu/{branchId}` → product **Demo Margherita** |
-| Expected | The public menu lists the fictional products. Opening **Demo Margherita** shows a required **Demo portion** choice and an optional **Demo extras** group. Choosing **Standard** and **Extra cheese** updates the price. Adding to the cart shows the correct total. |
+| Route | `/menu` → select **Demo Pizzeria Ardhi / Qendër** → `/menu/{branchId}` → product **Margherita** |
+| Expected | The public menu lists the fictional products. Opening **Margherita** shows a required **Portion** choice and an optional **Extras** group. Choosing **Standard** and **Extra cheese** updates the price. Adding to the cart shows the correct total. |
 | Action | Add to cart, open `/cart`, choose immediate pickup, and submit the order. |
 | Expected result | The order is created once and the customer is taken to `/orders/{orderId}` with status **Pending**. The tracking page shows the pickup code and the status timeline. |
 | Evidence | Screenshot of the product dialog with both option groups, screenshot of the cart total, screenshot of the new tracking page. |
