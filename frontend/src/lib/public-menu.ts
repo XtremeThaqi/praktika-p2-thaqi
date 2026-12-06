@@ -31,6 +31,8 @@ export type PublicBranchSummary = {
   city: string
   restaurant: PublicRestaurant & { business_category?: { slug: string; name: string } | null }
   available_products_count: number
+  /** A photo of one of its dishes for the card; null when none has a photo. */
+  cover_image_url?: string | null
   /** The branch's own hours and timezone, so a card can say whether it is open. */
   timezone?: string
   opening_hours?: PublicOpeningHour[]
