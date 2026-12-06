@@ -4,6 +4,7 @@ import { Button } from '../components/ui/Button'
 import { buttonStyles } from '../components/ui/buttonStyles'
 import { PlateIllustration, ProductMedia } from '../components/ProductMedia'
 import { RestaurantRow, RestaurantRowSkeleton } from '../components/RestaurantCard'
+import { featuredDishes } from '../lib/featured-dishes'
 import {
   euro,
   publicMenu,
@@ -28,18 +29,6 @@ type Discovery = {
 }
 
 const emptyDiscovery: Discovery = { branches: [], total: 0, menus: [] }
-
-/** One dish per branch, preferring a dish that has a real photo. */
-function featuredFromMenus(menus: Discovery['menus']): FeaturedDish[] {
-  const picks: FeaturedDish[] = []
-  for (const { branch, menu } of menus) {
-    const entries = menu.categories.flatMap((category) => category.products.map((product) => ({ branch, category, product })))
-    const pick = entries.find((entry) => entry.product.image_url) ?? entries[0]
-    if (pick) picks.push(pick)
-    if (picks.length === 4) break
-  }
-  return picks
-}
 
 function DishCard({ dish }: { dish: FeaturedDish }) {
   return (
@@ -177,7 +166,7 @@ export function HomePage() {
     navigate(term ? `/menu?${new URLSearchParams({ search: term }).toString()}` : '/menu')
   }
 
-  const featured = featuredFromMenus(discovery.menus)
+  const featured: FeaturedDish[] = featuredDishes(discovery.menus)
   const spotlight = featured[0] ?? null
   const moreDishes = featured.slice(1)
   const total = discovery.total
