@@ -131,6 +131,7 @@ function MenuContent({ id }: { id: number }) {
   }
   const rows = section === 'products' ? products : section === 'categories' ? categories : section === 'stations' ? stations : groups
   const navItems = [
+    { label: 'Overview', to: `/manage/branches/${id}/overview` },
     { label: 'Branch', to: `/manage/branches/${id}` },
     { label: 'Orders', to: `/manage/branches/${id}/orders` },
     { label: 'Menu', to: `/manage/branches/${id}/menu`, active: true },
