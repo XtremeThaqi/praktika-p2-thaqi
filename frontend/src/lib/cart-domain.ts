@@ -110,8 +110,37 @@ export function removeLine(state: CartState, id: string): CartState {
   return { ...state, branch: lines.length ? state.branch : null, lines }
 }
 
+/**
+ * Put back a line the customer just removed (undo). It returns to its old position;
+ * if the same dish with the same options was added again meanwhile, the quantities
+ * merge, exactly as adding it would.
+ */
+export function restoreLine(state: CartState, branch: CartBranch, line: CartLine, index: number): CartState {
+  const restored = addLine(state, branch, line)
+  const at = restored.lines.findIndex((existing) => existing.id === line.id)
+  if (at < 0 || restored.lines.length === state.lines.length) return restored
+  const lines = restored.lines.filter((existing) => existing.id !== line.id)
+  lines.splice(Math.max(0, Math.min(index, lines.length)), 0, line)
+  return { ...restored, lines }
+}
+
 export function itemCount(state: CartState): number { return state.lines.reduce((total, line) => total + line.quantity, 0) }
 export function estimatedSubtotal(state: CartState): number { return state.lines.reduce((total, line) => total + line.snapshot.unitCents * line.quantity, 0) }
+
+/**
+ * A dish photo saved with a cart line is restored only when it is an uploaded
+ * menu image for that same branch and dish (/storage/menus/{branch}/{product}/…),
+ * so the cart keeps its photos while it is checked again but a value written
+ * into storage can never point the page at an arbitrary address.
+ */
+export function restoredImageUrl(value: unknown, branchId: number, productId: number): string | null {
+  if (typeof value !== 'string' || value.length > 2048) return null
+  let url: URL
+  try { url = new URL(value) } catch { return null }
+  if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username || url.password || url.search || url.hash) return null
+  const match = /^\/storage\/menus\/(\d+)\/(\d+)\/[A-Za-z0-9_-]{1,100}\.(?:jpe?g|png|webp)$/.exec(url.pathname)
+  return match && Number(match[1]) === branchId && Number(match[2]) === productId ? url.href : null
+}
 
 function restoredLine(value: unknown, branchId: number): CartLine | null {
   if (!value || typeof value !== 'object') return null
@@ -128,7 +157,7 @@ function restoredLine(value: unknown, branchId: number): CartLine | null {
     || !Number.isSafeInteger(view.unitCents) || (view.unitCents as number) < 0 || (view.unitCents as number) > 2_147_483_647
     || (view.imageUrl !== null && (typeof view.imageUrl !== 'string' || view.imageUrl.length > 2048))) return null
   try {
-    return { id: row.id, branchId, productId: row.productId as number, choiceIds: canonicalChoices(row.choiceIds as number[]), quantity: row.quantity as number, note: row.note.trim(), snapshot: { name: view.name, choiceNames: view.choiceNames, imageUrl: null, unitCents: view.unitCents as number } }
+    return { id: row.id, branchId, productId: row.productId as number, choiceIds: canonicalChoices(row.choiceIds as number[]), quantity: row.quantity as number, note: row.note.trim(), snapshot: { name: view.name, choiceNames: view.choiceNames, imageUrl: restoredImageUrl(view.imageUrl, branchId, row.productId as number), unitCents: view.unitCents as number } }
   } catch { return null }
 }
 

@@ -14,6 +14,24 @@ use Illuminate\Support\Str;
 
 class FoundationDemoSeeder extends Seeder
 {
+    /**
+     * Fictional, varied opening hours (branch timezone, Europe/Belgrade) so
+     * "Open now" changes the directory through the day: a bakery that opens
+     * early, a cafe with daytime hours, pizzerias into the evening, a fast-food
+     * branch past midnight and a traditional kitchen closed on Sundays.
+     *
+     * @var array<string, array<int, array{string, string, bool}|null>>
+     */
+    private const OPENING_HOURS = [
+        'demo-furra-drita/qender' => [1 => ['06:00', '15:00', false], 2 => ['06:00', '15:00', false], 3 => ['06:00', '15:00', false], 4 => ['06:00', '15:00', false], 5 => ['06:00', '15:00', false], 6 => ['06:00', '15:00', false], 7 => ['07:00', '13:00', false]],
+        'demo-kafe-panorama/qender' => [1 => ['07:30', '19:00', false], 2 => ['07:30', '19:00', false], 3 => ['07:30', '19:00', false], 4 => ['07:30', '19:00', false], 5 => ['07:30', '19:00', false], 6 => ['09:00', '19:00', false], 7 => ['09:00', '19:00', false]],
+        'demo-kafe-panorama/oborr' => [1 => ['07:30', '19:00', false], 2 => ['07:30', '19:00', false], 3 => ['07:30', '19:00', false], 4 => ['07:30', '19:00', false], 5 => ['07:30', '19:00', false], 6 => ['09:00', '19:00', false], 7 => ['09:00', '19:00', false]],
+        'demo-pizzeria-ardhi/qender' => [1 => ['11:00', '23:00', false], 2 => ['11:00', '23:00', false], 3 => ['11:00', '23:00', false], 4 => ['11:00', '23:00', false], 5 => ['11:00', '23:00', false], 6 => ['11:00', '23:00', false], 7 => ['11:00', '23:00', false]],
+        'demo-pizzeria-ardhi/stacion' => [1 => ['12:00', '22:00', false], 2 => ['12:00', '22:00', false], 3 => ['12:00', '22:00', false], 4 => ['12:00', '22:00', false], 5 => ['12:00', '22:00', false], 6 => ['12:00', '22:00', false], 7 => ['12:00', '22:00', false]],
+        'demo-laboratori-i-shpejte/qender' => [1 => ['10:00', '01:00', true], 2 => ['10:00', '01:00', true], 3 => ['10:00', '01:00', true], 4 => ['10:00', '01:00', true], 5 => ['10:00', '01:00', true], 6 => ['10:00', '01:00', true], 7 => ['10:00', '01:00', true]],
+        'demo-kuzhina-lisi/qender' => [1 => ['12:00', '22:00', false], 2 => ['12:00', '22:00', false], 3 => ['12:00', '22:00', false], 4 => ['12:00', '22:00', false], 5 => ['12:00', '22:00', false], 6 => ['12:00', '22:00', false], 7 => null],
+    ];
+
     public const RESTAURANT_DESCRIPTION = 'Fictional restaurant for Sofra development and testing.';
 
     public const BRANCH_ADDRESS_PREFIX = 'Rruga Demo ';
@@ -69,7 +87,8 @@ class FoundationDemoSeeder extends Seeder
 
         $branches = [
             ['restaurant' => 'demo-pizzeria-ardhi', 'slug' => 'qender', 'name' => 'Qendër', 'address' => 'Rruga Demo 1'],
-            ['restaurant' => 'demo-pizzeria-ardhi', 'slug' => 'stacion', 'name' => 'Stacion', 'address' => 'Rruga Demo 2'],
+            // One branch sits in a second fictional-data city so the directory's city filter has a choice to offer.
+            ['restaurant' => 'demo-pizzeria-ardhi', 'slug' => 'stacion', 'name' => 'Stacion', 'address' => 'Rruga Demo 2', 'city' => 'Prishtinë'],
             ['restaurant' => 'demo-kuzhina-lisi', 'slug' => 'qender', 'name' => 'Qendër', 'address' => 'Rruga Demo 3'],
             ['restaurant' => 'demo-furra-drita', 'slug' => 'qender', 'name' => 'Qendër', 'address' => 'Rruga Demo 4'],
             ['restaurant' => 'demo-laboratori-i-shpejte', 'slug' => 'qender', 'name' => 'Qendër', 'address' => 'Rruga Demo 5'],
@@ -84,7 +103,7 @@ class FoundationDemoSeeder extends Seeder
                 [
                     'name' => $data['name'],
                     'address_line_1' => $data['address'],
-                    'city' => 'Lipjan',
+                    'city' => $data['city'] ?? 'Lipjan',
                     'contact_email' => $data['restaurant'].'-'.$data['slug'].'@demo.sofra.invalid',
                     'pickup_instructions' => 'Fictional demo pickup point. Present your pickup code at the counter.',
                 ],
@@ -103,12 +122,17 @@ class FoundationDemoSeeder extends Seeder
             }
 
             if ($this->isDemoBranch($branch)) {
+                // Databases seeded before the second city was added move the branch on the next run.
+                $city = $data['city'] ?? 'Lipjan';
+                if ($branch->city !== $city) {
+                    $branch->forceFill(['city' => $city])->save();
+                }
                 // Some local PHP builds do not ship the Europe/Pristina alias.
                 // Europe/Belgrade has the same offset and DST rules.
                 if (! in_array($branch->timezone, timezone_identifiers_list(), true)) {
                     $branch->forceFill(['timezone' => 'Europe/Belgrade'])->save();
                 }
-                $this->ensureOpeningHours($branch);
+                $this->ensureOpeningHours($branch, self::OPENING_HOURS[$data['restaurant'].'/'.$data['slug']]);
             }
         }
 
@@ -184,19 +208,26 @@ class FoundationDemoSeeder extends Seeder
             && str_starts_with($branch->address_line_1, self::BRANCH_ADDRESS_PREFIX);
     }
 
-    private function ensureOpeningHours(Branch $branch): void
+    private function ensureOpeningHours(Branch $branch, array $schedule): void
     {
-        // Preserve manually configured hours. The demo only adds a full-day
-        // schedule when the branch has no hours at all.
-        if ($branch->openingHours()->exists()) {
+        // Preserve manually configured hours. The demo writes its schedule when the
+        // branch has no hours, or still has the round-the-clock set earlier demo
+        // versions generated (7 records of 00:00-23:59).
+        $existing = $branch->openingHours()->get();
+        $generated = $existing->count() === 7
+            && $existing->every(fn (OpeningHour $hour) => substr($hour->opens_at, 0, 5) === '00:00'
+                && substr($hour->closes_at, 0, 5) === '23:59' && ! $hour->closes_next_day);
+        if ($existing->isNotEmpty() && ! $generated) {
             return;
         }
 
-        for ($weekday = 1; $weekday <= 7; $weekday++) {
-            OpeningHour::firstOrCreate(
-                ['branch_id' => $branch->id, 'weekday' => $weekday, 'opens_at' => '00:00'],
-                ['closes_at' => '23:59', 'closes_next_day' => false],
-            );
+        $branch->openingHours()->delete();
+        foreach ($schedule as $weekday => $hours) {
+            if ($hours === null) {
+                continue;
+            }
+            [$opens, $closes, $nextDay] = $hours;
+            OpeningHour::create(['branch_id' => $branch->id, 'weekday' => $weekday, 'opens_at' => $opens, 'closes_at' => $closes, 'closes_next_day' => $nextDay]);
         }
     }
 }

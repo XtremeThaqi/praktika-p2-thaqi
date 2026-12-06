@@ -42,7 +42,7 @@ Returns up to 50 `ready` orders for the branch, ordered by estimated ready time 
     {
       "id": 42,
       "branch_id": 4,
-      "branch": { "id": 4, "name": "Qendër", "timezone": "Europe/Pristina" },
+      "branch": { "id": 4, "name": "Qendër", "timezone": "Europe/Belgrade" },
       "status": "ready",
       "status_version": 4,
       "pickup_mode": "asap",

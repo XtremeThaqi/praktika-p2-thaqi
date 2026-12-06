@@ -5,6 +5,7 @@ import {
   checkoutErrorGuidance,
   checkoutPayloadFingerprint,
   createIdempotencyKeyStore,
+  extraFieldMessages,
   toCheckoutFailure,
 } from '../src/lib/checkout.ts'
 
@@ -256,6 +257,19 @@ test('checkout failures map to user guidance and recovery actions', () => {
   }
 })
 
+test('server errors get friendly copy and keep the retry behavior', () => {
+  for (const status of [500, 502, 503]) {
+    const guidance = checkoutErrorGuidance({ status, code: null, message: 'Server Error', fields: {} })
+    assert.deepEqual(guidance, {
+      message: 'Something went wrong on our side. Your cart is saved, so you can try again in a moment.',
+      recovery: 'retry',
+      regenerateKey: false,
+    })
+  }
+  // Other statuses still pass the server's message through unchanged.
+  assert.equal(checkoutErrorGuidance({ status: 403, code: null, message: 'This branch is not taking orders.', fields: {} }).message, 'This branch is not taking orders.')
+})
+
 test('422 failures surface the first field message and keep the key', () => {
   const guidance = checkoutErrorGuidance({
     status: 422,
@@ -267,4 +281,10 @@ test('422 failures surface the first field message and keep the key', () => {
 
   const fallback = checkoutErrorGuidance({ status: 422, code: null, message: 'Check the form.', fields: {} })
   assert.deepEqual(fallback, { message: 'Check the form.', recovery: 'fix-fields', regenerateKey: false })
+})
+
+test('extra validation messages drop field keys and do not repeat the headline', () => {
+  const fields = { 'lines.0.note': ['Too long.'], 'lines.1.note': ['Too long.', 'Not allowed.'], pickup_mode: ['Choose a pickup time.'] }
+  assert.deepEqual(extraFieldMessages(fields, 'Too long.'), ['Not allowed.', 'Choose a pickup time.'])
+  assert.deepEqual(extraFieldMessages({}, 'Anything'), [])
 })

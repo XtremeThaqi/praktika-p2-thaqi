@@ -15,20 +15,33 @@ type Props = {
   fill?: boolean
 }
 
-function PlateGlyph() {
+/**
+ * An illustrated place setting in the Sofra palette: a plate seen from above
+ * with fork and knife. It stands in for a missing photo and never pretends to
+ * show the actual dish.
+ */
+export function PlateIllustration({ className = 'h-[62%] max-h-40 w-auto min-h-8' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 32 32" aria-hidden="true" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.1">
-      <circle cx="16" cy="16" r="10.5" />
-      <circle cx="16" cy="16" r="6.5" />
-      <path d="M16 5.5v20.5M5.5 16h21" opacity="0.28" />
+    <svg viewBox="0 0 120 80" aria-hidden="true" className={className} fill="none">
+      <path d="M22 18v16c0 3 2 5 4 5v25" stroke="var(--color-sofra-teal)" strokeWidth="2.2" strokeLinecap="round" opacity="0.55" />
+      <path d="M18 18v12M26 18v12" stroke="var(--color-sofra-teal)" strokeWidth="2.2" strokeLinecap="round" opacity="0.55" />
+      <path d="M98 64V18c-5 3-7 10-7 18 0 4 2 6 7 6" stroke="var(--color-sofra-teal)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" opacity="0.55" />
+      <circle cx="60" cy="40" r="27" fill="var(--color-sofra-paper)" stroke="var(--color-sofra-line-strong)" strokeWidth="1.5" />
+      <circle cx="60" cy="40" r="19" stroke="var(--color-sofra-line)" strokeWidth="1.5" />
+      <ellipse cx="51" cy="35" rx="9" ry="4.2" transform="rotate(-35 51 35)" fill="var(--color-sofra-teal)" opacity="0.35" />
+      <path d="M45 39.5 57 30.5" stroke="var(--color-sofra-teal)" strokeWidth="1" opacity="0.45" />
+      <circle cx="66" cy="44" r="7" fill="var(--color-sofra-paprika)" opacity="0.85" />
+      <circle cx="66" cy="44" r="4.2" stroke="var(--color-sofra-paper)" strokeWidth="1" opacity="0.7" />
+      <circle cx="57" cy="49" r="5.5" fill="var(--color-sofra-saffron)" />
+      <circle cx="70" cy="34.5" r="4" fill="var(--color-sofra-saffron)" opacity="0.8" />
     </svg>
   )
 }
 
 /**
  * Displays only real persisted product media. A missing or broken file falls
- * back to a neutral Sofra plate mark — never a stock photograph, a grey box or
- * a random initial letter.
+ * back to an illustrated place setting — never a stock photograph, a grey box
+ * or a random initial letter.
  */
 export function ProductMedia({ imageUrl, name, className = '', decorative = false, eager = false, fallback = true, fill = false }: Props) {
   const [attemptedUrl, setAttemptedUrl] = useState(imageUrl)
@@ -48,17 +61,17 @@ export function ProductMedia({ imageUrl, name, className = '', decorative = fals
     return (
       <span
         aria-hidden="true"
-        className={`${className} ${positioning} flex flex-col items-center justify-center gap-1.5 overflow-hidden bg-sofra-teal-soft text-sofra-teal/40`}
+        data-media-placeholder=""
+        className={`${className} ${positioning} flex items-center justify-center overflow-hidden bg-sofra-sand`}
       >
-        <PlateGlyph />
-        <span className="font-display text-[0.6rem] uppercase leading-none tracking-[0.24em] text-sofra-teal/45">Sofra</span>
+        <PlateIllustration />
       </span>
     )
   }
 
   return (
-    <span className={`${className} ${positioning} block overflow-hidden bg-sofra-teal-soft/40`}>
-      {status === 'loading' && <span aria-hidden="true" className="absolute inset-0 motion-reduce:animate-none animate-pulse bg-sofra-teal-soft/60" />}
+    <span className={`${className} ${positioning} block overflow-hidden bg-sofra-sand`}>
+      {status === 'loading' && <span aria-hidden="true" className="absolute inset-0 motion-reduce:animate-none animate-pulse bg-sofra-ivory-deep" />}
       <img
         src={imageUrl}
         alt={decorative ? '' : name}

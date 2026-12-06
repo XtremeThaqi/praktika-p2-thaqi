@@ -23,8 +23,9 @@ class CartQuoteController extends Controller
             'lines.*' => ['required', 'array:id,product_id,choice_ids,quantity,note'],
             'lines.*.id' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{1,64}$/D', 'distinct'],
             'lines.*.product_id' => ['required', 'integer', 'min:1', $wholeNumber],
-            'lines.*.choice_ids' => ['present', 'array', 'max:60'],
-            'lines.*.choice_ids.*' => ['required', 'integer', 'min:1', 'distinct', $wholeNumber],
+            // Unique within one line only: two dishes may share an option group, so the same choice can appear on different lines.
+            'lines.*.choice_ids' => ['present', 'array', 'max:60', fn ($attribute, $value, $fail) => is_array($value) && count($value) !== count(array_unique($value, SORT_REGULAR)) ? $fail('Choose each option only once.') : null],
+            'lines.*.choice_ids.*' => ['required', 'integer', 'min:1', $wholeNumber],
             'lines.*.quantity' => ['required', 'integer', 'between:1,20', $wholeNumber],
             'lines.*.note' => ['sometimes', 'nullable', 'string', 'max:500'],
         ]);

@@ -1,10 +1,14 @@
 import type { CustomerOrderDetail, CustomerOrderItem, CustomerNotification } from './api'
 
+/**
+ * The one set of status names customers see: tracking, account cards, order
+ * activity and the progress steps all read from here.
+ */
 export const CUSTOMER_STATUS_LABELS: Record<string, string> = {
-  pending: 'Order placed',
+  pending: 'Placed',
   accepted: 'Accepted',
-  preparing: 'Being prepared',
-  ready: 'Ready for pickup',
+  preparing: 'Preparing',
+  ready: 'Ready',
   completed: 'Collected',
   rejected: 'Rejected',
   cancelled: 'Cancelled',
@@ -12,6 +16,42 @@ export const CUSTOMER_STATUS_LABELS: Record<string, string> = {
 
 export function customerStatusLabel(status: string): string {
   return CUSTOMER_STATUS_LABELS[status] ?? status
+}
+
+/**
+ * Heading and place line for an order card: the restaurant leads when the API
+ * provides it; otherwise the order number does, as before.
+ */
+export function orderCardTitle(order: Pick<CustomerOrderDetail, 'id' | 'restaurant' | 'branch'>): { title: string; place: string } {
+  const branch = order.branch ? `${order.branch.name}, ${order.branch.city}` : null
+  const restaurant = order.restaurant?.name?.trim()
+  if (restaurant) return { title: restaurant, place: [branch, `Order #${order.id}`].filter(Boolean).join(' · ') }
+  return { title: `Order #${order.id}`, place: branch ?? '' }
+}
+
+/** The four steps a customer sees for an order in progress. */
+export const ORDER_STEPS = [
+  CUSTOMER_STATUS_LABELS.pending,
+  CUSTOMER_STATUS_LABELS.accepted,
+  CUSTOMER_STATUS_LABELS.preparing,
+  CUSTOMER_STATUS_LABELS.ready,
+] as const
+
+/** Position of an in-progress order in ORDER_STEPS, or -1 for finished orders. */
+export function orderStepIndex(status: string): number {
+  return ({ pending: 0, accepted: 1, preparing: 2, ready: 3 } as Record<string, number>)[status] ?? -1
+}
+
+/** One line under the account greeting, from the real order statuses only. */
+export function accountSummary(orders: Array<Pick<CustomerOrderDetail, 'status'>>): string {
+  const ready = orders.filter((order) => order.status === 'ready').length
+  const active = orders.filter((order) => isActiveOrder(order.status)).length
+  if (ready === 1) return 'Your order is ready for pickup.'
+  if (ready > 1) return `${ready} orders are ready for pickup.`
+  if (active === 1) return 'You have one order in progress.'
+  if (active > 1) return `You have ${active} orders in progress.`
+  if (orders.length > 0) return 'Nothing in progress right now.'
+  return 'Your orders will appear here.'
 }
 
 export function isActiveOrder(status: string): boolean {
@@ -29,6 +69,24 @@ export function formatCustomerDateTime(iso: string | null | undefined, timeZone?
       timeStyle: 'short',
       ...(timeZone ? { timeZone } : {}),
     }).format(date)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Time only when the moment falls on the same calendar day (in the branch's
+ * timezone) as `now`, otherwise the full date and time.
+ */
+export function formatCustomerTimeOrDate(iso: string | null | undefined, timeZone?: string, now: Date = new Date()): string | null {
+  if (!iso) return null
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return null
+  try {
+    const zone = timeZone ? { timeZone } : {}
+    const day = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', ...zone })
+    if (day.format(date) !== day.format(now)) return formatCustomerDateTime(iso, timeZone)
+    return new Intl.DateTimeFormat(undefined, { timeStyle: 'short', ...zone }).format(date)
   } catch {
     return null
   }
@@ -140,4 +198,11 @@ export function groupCustomerOrders(orders: CustomerOrderDetail[]): CustomerOrde
     ...(active.length > 0 ? [{ key: 'active' as const, label: 'In progress', orders: active }] : []),
     ...(previous.length > 0 ? [{ key: 'previous' as const, label: 'Past orders', orders: previous }] : []),
   ]
+}
+
+const STAFF_ROLE_LABELS: Record<string, string> = { manager: 'Manager', kitchen: 'Kitchen', pickup: 'Pickup' }
+
+/** A staff role as people read it: "Manager", not "manager". Unknown roles are capitalized as they are. */
+export function staffRoleLabel(role: string): string {
+  return STAFF_ROLE_LABELS[role] ?? (role.charAt(0).toUpperCase() + role.slice(1))
 }

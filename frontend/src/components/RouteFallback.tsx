@@ -17,7 +17,7 @@ export function RouteFallback({ dark = false }: Props) {
       aria-live="polite"
       aria-busy="true"
     >
-      <span className="sr-only">Loading page…</span>
+      <span className="sr-only">Loading page...</span>
       <div aria-hidden="true" className="w-full max-w-2xl animate-pulse motion-reduce:animate-none">
         <span className={`block h-2.5 w-24 ${bar}`} />
         <span className={`mt-6 block h-10 w-3/4 ${bar}`} />

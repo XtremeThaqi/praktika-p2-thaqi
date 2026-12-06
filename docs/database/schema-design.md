@@ -63,7 +63,7 @@ Every branch-owned future table carries `branch_id` directly or reaches it throu
 
 All core FKs use `RESTRICT` rather than cascade. Future order/item/history/payment/token FKs must do the same. Delete operations should deactivate a restaurant, branch, product, category, or membership; historical records and snapshots remain. The eventual order workflow uses transactions, idempotency keys, status version checks or row locks, and post-commit event publication. Migrations must never reset the live `praktika_p2` database merely to apply a new schema.
 
-Amounts are integers in euro cents, including signed option deltas; totals are calculated by Laravel from stored product and option prices and copied into order snapshots. Never trust frontend totals or use floating-point money. Persist operational instants in UTC. Interpret branch opening hours in `branches.timezone` (`Europe/Pristina` initially) and convert displayed times to that zone. Store the requested pickup time separately from the confirmed `estimated_ready_at_utc`.
+Amounts are integers in euro cents, including signed option deltas; totals are calculated by Laravel from stored product and option prices and copied into order snapshots. Never trust frontend totals or use floating-point money. Persist operational instants in UTC. Interpret branch opening hours in `branches.timezone` (default `Europe/Belgrade`, the IANA zone Kosovo uses; any name must be a valid IANA timezone) and convert displayed times to that zone. Store the requested pickup time separately from the confirmed `estimated_ready_at_utc`.
 
 ## Migration and seed commands
 

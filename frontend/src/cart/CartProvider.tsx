@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  addLine, CART_STORAGE_KEY, editLine, emptyCart, itemCount, removeLine, restoreCart, updateQuantity,
+  addLine, CART_STORAGE_KEY, editLine, emptyCart, itemCount, removeLine, restoreCart, restoreLine, updateQuantity,
   type CartBranch, type CartLine, type CartState,
 } from '../lib/cart-domain'
 import { CartContext } from './context'
@@ -37,6 +37,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     edit(id: string, line: CartLine) { apply((state) => editLine(state, id, line)) },
     setQuantity(id: string, quantity: number) { apply((state) => updateQuantity(state, id, quantity)) },
     remove(id: string) { apply((state) => removeLine(state, id)) },
+    restore(branch: CartBranch, line: CartLine, index: number): boolean {
+      try { apply((state) => restoreLine(state, branch, line, index)); return true }
+      catch { return false }
+    },
     clear() { apply(() => emptyCart()) },
     acknowledgePrices(prices: Record<string, number>) {
       apply((state) => ({ ...state, lines: state.lines.map((line) => {

@@ -101,7 +101,7 @@ class ManagementTest extends TestCase
         $admin = $this->admin();
         $a = Restaurant::factory()->create();
         $b = Restaurant::factory()->create();
-        $this->actingAs($admin)->postJson("/api/admin/restaurants/{$a->id}/branches", $this->branchData())->assertCreated()->assertJsonPath('data.timezone', 'Europe/Pristina');
+        $this->actingAs($admin)->postJson("/api/admin/restaurants/{$a->id}/branches", $this->branchData())->assertCreated()->assertJsonPath('data.timezone', 'Europe/Belgrade');
         $this->actingAs($admin)->postJson("/api/admin/restaurants/{$a->id}/branches", $this->branchData())->assertUnprocessable();
         $this->actingAs($admin)->postJson("/api/admin/restaurants/{$b->id}/branches", $this->branchData())->assertCreated();
         $this->actingAs($admin)->getJson('/api/admin/branches?status=active')->assertJsonPath('meta.total', 2);

@@ -80,7 +80,12 @@ function attemptTransportReconnect(): void {
 
   lastReconnectAttemptAt = now
   try {
-    echo.connector.pusher?.connection?.connect()
+    const connection = echo.connector.pusher?.connection
+    // pusher-js ignores connect() while an attempt or its back-off is pending,
+    // so abandon that first: the new attempt starts now, not after the wait.
+    // Channels are re-joined automatically once it connects.
+    if (connection && connection.state !== 'connected') connection.disconnect()
+    connection?.connect()
   } catch {
     // pusher-js keeps its own retry schedule; a failed attempt is not fatal.
   }
@@ -156,12 +161,28 @@ export function getRealtimeState(): ConnectionState {
   return currentState()
 }
 
+const orderEventListeners = new Set<(event: OrderStateEvent) => void>()
+
+/**
+ * Hear every order event on channels this page already follows, without
+ * joining any channel. The notification bell uses it to re-check its count.
+ */
+export function onAnyOrderEvent(listener: (event: OrderStateEvent) => void): Unsubscribe {
+  orderEventListeners.add(listener)
+  return () => {
+    orderEventListeners.delete(listener)
+  }
+}
+
 const channelHub = createSubscriptionHub<OrderStateEvent>((channel, dispatch) => {
   const echo = ensureClient()
   if (!echo) return () => {}
 
   const subscription = echo.private(channel)
-  const handler = (payload: OrderStateEvent) => dispatch(payload)
+  const handler = (payload: OrderStateEvent) => {
+    dispatch(payload)
+    orderEventListeners.forEach((listener) => listener(payload))
+  }
   subscription.listen('.OrderStateChanged', handler)
 
   return () => {
@@ -181,4 +202,40 @@ export function subscribeToManagerOrders(branchId: number, listener: (event: Ord
 export function subscribeToKitchenOrders(branchId: number, stationId: number | null, listener: (event: OrderStateEvent) => void): Unsubscribe {
   const channel = stationId === null ? `branches.${branchId}.kitchen` : `stations.${stationId}`
   return channelHub(channel, listener)
+}
+
+/**
+ * Ask the transport to try again now (rate limited). The tracking page calls
+ * this on a timer while live updates are down, so recovery does not depend on
+ * the browser firing an online or visibility event.
+ */
+export function retryRealtimeConnection(): void {
+  attemptTransportReconnect()
+}
+
+export type UserNotificationEvent = {
+  id: string
+  type: string
+  kind?: string
+  title?: string
+  message?: string
+  order_id?: number | null
+  tracking_path?: string | null
+}
+
+const userNotificationHub = createSubscriptionHub<UserNotificationEvent>((channel, dispatch) => {
+  const echo = ensureClient()
+  if (!echo) return () => {}
+
+  const subscription = echo.private(channel)
+  subscription.notification((payload: UserNotificationEvent) => dispatch(payload))
+
+  return () => {
+    echo.leave(channel)
+  }
+})
+
+/** The signed-in customer's own notifications, pushed as they are saved. */
+export function subscribeToUserNotifications(userId: number, listener: (event: UserNotificationEvent) => void): Unsubscribe {
+  return userNotificationHub(`users.${userId}`, listener)
 }

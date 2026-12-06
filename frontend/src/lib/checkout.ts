@@ -228,7 +228,10 @@ export function checkoutErrorGuidance(failure: CheckoutFailure): CheckoutErrorGu
   return {
     message: failure.status === 0
       ? 'The server could not be reached. Your cart is saved; retry when the connection returns.'
-      : failure.message,
+      : failure.status >= 500
+        // Server errors carry framework text such as "Server Error"; never show that to customers.
+        ? 'Something went wrong on our side. Your cart is saved, so you can try again in a moment.'
+        : failure.message,
     recovery: 'retry',
     regenerateKey: false,
   }
@@ -257,4 +260,21 @@ export function formatPickupSlot(startsAt: string, endsAt: string, timeZone: str
   const end = new Date(endsAt)
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return ''
   return `${formatter.format(start)}–${formatter.format(end)}`
+}
+
+/**
+ * Extra validation messages to show under the headline, without the API's
+ * field keys ("lines.0.note") and without repeating the headline itself.
+ */
+export function extraFieldMessages(fields: Record<string, string[]>, headline: string): string[] {
+  const seen = new Set([headline])
+  const messages: string[] = []
+  for (const list of Object.values(fields)) {
+    for (const message of list) {
+      if (seen.has(message)) continue
+      seen.add(message)
+      messages.push(message)
+    }
+  }
+  return messages
 }

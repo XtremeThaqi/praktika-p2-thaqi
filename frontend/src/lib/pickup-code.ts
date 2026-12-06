@@ -43,7 +43,7 @@ export function canConfirmPickupHandover(order: PickupOrder): boolean {
 }
 
 export function pickupCodeMessage(code: PickupCode | null): string {
-  if (!code) return 'Loading your pickup code…'
+  if (!code) return 'Loading your pickup code...'
   if (code.available && code.code) return 'Show this code at the pickup point. Staff will scan or type it before handing over your order.'
   if (code.used) return 'This pickup code was used for the completed handover and can no longer be shown.'
   if (code.status === 'completed') return 'This order is complete. The pickup code is no longer active.'
