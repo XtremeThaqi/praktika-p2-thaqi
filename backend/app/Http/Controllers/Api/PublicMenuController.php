@@ -9,6 +9,7 @@ use App\Models\MenuCategory;
 use App\Models\OptionGroup;
 use App\Models\Product;
 use App\Models\Restaurant;
+use App\Support\OpeningSchedule;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,8 @@ class PublicMenuController extends Controller
      * Publicly discoverable branches with at least one published, available product.
      *
      * Optional filters: search (restaurant, branch, city or dish), category (an
-     * active business category slug), city (exact) and sort (name, dishes).
+     * active business category slug), city (exact), open_now (only branches open
+     * at this moment by their own hours and timezone) and sort (name, dishes).
      * meta.filters lists every category and city that has a discoverable branch,
      * each counted under the other active filters, so a choice never leads to
      * a surprise empty page.
@@ -33,14 +35,33 @@ class PublicMenuController extends Controller
             'category' => ['sometimes', 'string', 'max:120', 'regex:/^[a-z0-9-]+$/'],
             'city' => ['sometimes', 'string', 'max:120'],
             'sort' => ['sometimes', 'string', Rule::in(['name', 'dishes'])],
+            'open_now' => ['sometimes', 'boolean'],
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'between:1,24'],
         ]);
         $filters = array_map(fn ($value) => is_string($value) ? trim($value) : $value, $filters);
+        $schedule = app(OpeningSchedule::class);
+        $now = now();
+        if ($request->boolean('open_now')) {
+            // Opening hours are evaluated in PHP (per-branch timezone, overnight shifts),
+            // so the open branches are found first and the page is a plain whereIn:
+            // pagination totals stay exact.
+            $filters['open_ids'] = $this->filteredBranches([])
+                ->select('branches.id', 'branches.timezone')
+                ->with('openingHours')
+                ->get()
+                ->filter(fn (Branch $branch) => $schedule->isOpenAt($branch->openingHours, $branch->timezone, $now) === true)
+                ->pluck('id')
+                ->all();
+        }
 
         $query = $this->filteredBranches($filters)
             ->select('branches.*')
-            ->with(['restaurant:id,name,slug,description,business_category_id', 'restaurant.businessCategory:id,name,slug,is_active'])
+            ->with([
+                'restaurant:id,name,slug,description,business_category_id',
+                'restaurant.businessCategory:id,name,slug,is_active',
+                'openingHours' => fn ($hours) => $hours->orderBy('weekday')->orderBy('opens_at'),
+            ])
             ->withCount(['products as available_products_count' => fn (Builder $products) => $this->availableProducts($products)]);
 
         if (($filters['sort'] ?? 'name') === 'dishes') {
@@ -67,6 +88,15 @@ class PublicMenuController extends Controller
                         : null,
                 ],
                 'available_products_count' => $branch->available_products_count,
+                'timezone' => $branch->timezone,
+                'opening_hours' => $branch->openingHours->map(fn ($hour) => [
+                    'weekday' => $hour->weekday,
+                    'opens_at' => substr($hour->opens_at, 0, 5),
+                    'closes_at' => substr($hour->closes_at, 0, 5),
+                    'closes_next_day' => $hour->closes_next_day,
+                ])->values(),
+                // True or false from the branch's own hours; null when they are not known.
+                'open_now' => $schedule->isOpenAt($branch->openingHours, $branch->timezone, $now),
             ])->values(),
             'meta' => [
                 'current_page' => $page->currentPage(),
@@ -117,6 +147,10 @@ class PublicMenuController extends Controller
 
         if (! empty($filters['city']) && ! in_array('city', $except, true)) {
             $query->where('branches.city', $filters['city']);
+        }
+
+        if (isset($filters['open_ids'])) {
+            $query->whereIn('branches.id', $filters['open_ids']);
         }
 
         return $query;

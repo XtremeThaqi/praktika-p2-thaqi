@@ -9,6 +9,8 @@ export type DiscoveryFilters = {
   search: string
   category: string
   city: string
+  /** Only branches open at this moment, by their own hours. */
+  openNow: boolean
   sort: DiscoverySort
   page: number
 }
@@ -21,7 +23,7 @@ export const SORT_LABELS: Record<DiscoverySort, string> = { name: 'A–Z', dishe
 
 const CATEGORY_PATTERN = /^[a-z0-9-]{1,120}$/
 
-export const emptyFilters: DiscoveryFilters = { search: '', category: '', city: '', sort: 'name', page: 1 }
+export const emptyFilters: DiscoveryFilters = { search: '', category: '', city: '', openNow: false, sort: 'name', page: 1 }
 
 /** Reads filters from a URL, dropping anything the API would refuse. */
 export function readFilters(params: URLSearchParams): DiscoveryFilters {
@@ -32,6 +34,7 @@ export function readFilters(params: URLSearchParams): DiscoveryFilters {
     search: (params.get('search') ?? '').trim().slice(0, 100),
     category: CATEGORY_PATTERN.test(category) ? category : '',
     city: (params.get('city') ?? '').trim().slice(0, 120),
+    openNow: params.get('open_now') === '1',
     sort: sort === 'dishes' ? 'dishes' : 'name',
     page: Number.isInteger(page) && page > 0 ? page : 1,
   }
@@ -43,6 +46,7 @@ export function filtersToParams(filters: DiscoveryFilters): URLSearchParams {
   if (filters.search) params.set('search', filters.search)
   if (filters.category) params.set('category', filters.category)
   if (filters.city) params.set('city', filters.city)
+  if (filters.openNow) params.set('open_now', '1')
   if (filters.sort !== 'name') params.set('sort', filters.sort)
   if (filters.page > 1) params.set('page', String(filters.page))
   return params
@@ -58,7 +62,7 @@ export function filtersToApiParams(filters: DiscoveryFilters, perPage: number): 
 
 /** Any filter other than the sort order is narrowing the list. */
 export function hasNarrowingFilters(filters: DiscoveryFilters): boolean {
-  return Boolean(filters.search || filters.category || filters.city)
+  return Boolean(filters.search || filters.category || filters.city || filters.openNow)
 }
 
 /** Applying a change always returns to the first page, unless the change is the page. */
@@ -66,13 +70,14 @@ export function withFilter(filters: DiscoveryFilters, change: Partial<DiscoveryF
   return { ...filters, page: 1, ...change }
 }
 
-/** "4 restaurants", "1 pizzeria in Ferizaj", "2 restaurants for “garlic”". */
+/** "4 restaurants", "2 restaurants · Pizzeria in Ferizaj", "3 restaurants · open now for “garlic”". */
 export function resultsLabel(total: number, filters: DiscoveryFilters, options: FilterOptions): string {
   const category = options.categories.find((option) => option.slug === filters.category)
   const noun = total === 1 ? 'restaurant' : 'restaurants'
   const parts = [`${total} ${noun}`]
   if (category) parts.push(category.name)
   if (filters.city) parts.push(`in ${filters.city}`)
+  if (filters.openNow) parts.push(parts.length > 1 ? '· open now' : 'open now')
   const head = parts.length > 1 ? `${parts[0]} · ${parts.slice(1).join(' ')}` : parts[0]
   return filters.search ? `${head} for “${filters.search}”` : head
 }
@@ -84,6 +89,7 @@ export function noResultsMessage(filters: DiscoveryFilters, options: FilterOptio
   const noun = category ? category.toLowerCase() : 'restaurant'
   const where = filters.city ? ` in ${filters.city}` : ''
   const matching = filters.search ? ` matching “${filters.search}”` : ''
+  if (filters.openNow) return `No ${noun}${where}${matching} is open right now.`
   return `No ${noun}${where}${matching} is taking orders right now.`
 }
 

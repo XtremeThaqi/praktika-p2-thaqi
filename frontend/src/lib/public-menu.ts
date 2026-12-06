@@ -19,6 +19,11 @@ export type PublicBranchSummary = {
   city: string
   restaurant: PublicRestaurant & { business_category?: { slug: string; name: string } | null }
   available_products_count: number
+  /** The branch's own hours and timezone, so a card can say whether it is open. */
+  timezone?: string
+  opening_hours?: PublicOpeningHour[]
+  /** The server's answer at request time; null when the hours are not known. */
+  open_now?: boolean | null
 }
 
 export type PublicOpeningHour = {
