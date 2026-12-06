@@ -19,52 +19,59 @@ class MenuDemoSeeder extends Seeder
 
     private const CATEGORY_NAME = 'Demo menu — fictional';
 
+    private const CATEGORY_DESCRIPTION = 'Made to order and ready for pickup at the counter.';
+
+    /** Texts from before the demo copy was written; replaced on the next run, edits are kept. */
+    private const LEGACY_CATEGORY_DESCRIPTION = 'Fictional menu for development and demonstration.';
+
+    private const LEGACY_PRODUCT_DESCRIPTION = 'Fictional demo item for the Sofra demonstration. Ingredients and allergens require restaurant verification.';
+
     /**
      * Fictional product catalogue. Slugs 0-2 are the original Day 5 records and
      * keep their existing names, prices and option assignments.
      *
-     * @var array<string, array<int, array{slug: string, name: string, price: int, prep: int, available?: bool, groups?: array<int, string>}>>
+     * @var array<string, array<int, array{slug: string, name: string, description: string, price: int, prep: int, available?: bool, groups?: array<int, string>}>>
      */
     private const MENUS = [
         'demo-pizzeria-ardhi' => [
-            ['slug' => 'demo-menu-item-0', 'name' => 'Demo Margherita', 'price' => 800, 'prep' => 10, 'groups' => ['portion', 'extras']],
-            ['slug' => 'demo-menu-item-1', 'name' => 'Demo Pepperoni', 'price' => 950, 'prep' => 12, 'groups' => ['portion', 'extras']],
-            ['slug' => 'demo-menu-item-2', 'name' => 'Demo Vegetarian pizza', 'price' => 900, 'prep' => 15],
-            ['slug' => 'demo-menu-item-3', 'name' => 'Demo Four cheese', 'price' => 1050, 'prep' => 14, 'groups' => ['portion', 'extras']],
-            ['slug' => 'demo-menu-item-4', 'name' => 'Demo Garlic bread', 'price' => 350, 'prep' => 5],
-            ['slug' => 'demo-menu-item-5', 'name' => 'Demo Seasonal pizza (sold out)', 'price' => 1100, 'prep' => 18, 'available' => false, 'groups' => ['portion']],
+            ['slug' => 'demo-menu-item-0', 'name' => 'Demo Margherita', 'description' => 'Bright tomato sauce, melting mozzarella and fresh basil on a thin, blistered crust.', 'price' => 800, 'prep' => 10, 'groups' => ['portion', 'extras']],
+            ['slug' => 'demo-menu-item-1', 'name' => 'Demo Pepperoni', 'description' => 'Spicy pepperoni that crisps at the edges over tomato and mozzarella.', 'price' => 950, 'prep' => 12, 'groups' => ['portion', 'extras']],
+            ['slug' => 'demo-menu-item-2', 'name' => 'Demo Vegetarian pizza', 'description' => 'Peppers, mushrooms, olives and sweet onion over tomato and mozzarella.', 'price' => 900, 'prep' => 15],
+            ['slug' => 'demo-menu-item-3', 'name' => 'Demo Four cheese', 'description' => 'Mozzarella, gorgonzola, parmesan and a mild white cheese, rich and golden.', 'price' => 1050, 'prep' => 14, 'groups' => ['portion', 'extras']],
+            ['slug' => 'demo-menu-item-4', 'name' => 'Demo Garlic bread', 'description' => 'Warm bread from the pizza oven, brushed with garlic butter and parsley.', 'price' => 350, 'prep' => 5],
+            ['slug' => 'demo-menu-item-5', 'name' => 'Demo Seasonal pizza (sold out)', 'description' => 'The chef’s changing pizza, made with what the market brings this week.', 'price' => 1100, 'prep' => 18, 'available' => false, 'groups' => ['portion']],
         ],
         'demo-kuzhina-lisi' => [
-            ['slug' => 'demo-menu-item-0', 'name' => 'Demo Grilled vegetables', 'price' => 650, 'prep' => 10],
-            ['slug' => 'demo-menu-item-1', 'name' => 'Demo Traditional bean stew', 'price' => 550, 'prep' => 15],
-            ['slug' => 'demo-menu-item-2', 'name' => 'Demo Chicken plate', 'price' => 850, 'prep' => 18],
-            ['slug' => 'demo-menu-item-3', 'name' => 'Demo Stuffed pepper', 'price' => 700, 'prep' => 20, 'groups' => ['portion', 'extras']],
-            ['slug' => 'demo-menu-item-4', 'name' => 'Demo House salad', 'price' => 450, 'prep' => 7],
-            ['slug' => 'demo-menu-item-5', 'name' => 'Demo Seasonal stew (sold out)', 'price' => 600, 'prep' => 25, 'available' => false, 'groups' => ['portion']],
+            ['slug' => 'demo-menu-item-0', 'name' => 'Demo Grilled vegetables', 'description' => 'Courgette, aubergine and peppers from the grill, finished with olive oil and herbs.', 'price' => 650, 'prep' => 10],
+            ['slug' => 'demo-menu-item-1', 'name' => 'Demo Traditional bean stew', 'description' => 'White beans baked slowly in a clay pot with onion, paprika and dried peppers.', 'price' => 550, 'prep' => 15],
+            ['slug' => 'demo-menu-item-2', 'name' => 'Demo Chicken plate', 'description' => 'Grilled chicken with roasted potatoes, salad and a creamy yoghurt sauce.', 'price' => 850, 'prep' => 18],
+            ['slug' => 'demo-menu-item-3', 'name' => 'Demo Stuffed pepper', 'description' => 'Sweet peppers filled with seasoned rice and minced meat, baked in tomato sauce.', 'price' => 700, 'prep' => 20, 'groups' => ['portion', 'extras']],
+            ['slug' => 'demo-menu-item-4', 'name' => 'Demo House salad', 'description' => 'Tomato, cucumber, onion and pepper under a snow of grated white cheese.', 'price' => 450, 'prep' => 7],
+            ['slug' => 'demo-menu-item-5', 'name' => 'Demo Seasonal stew (sold out)', 'description' => 'A slow-cooked stew that changes with the season.', 'price' => 600, 'prep' => 25, 'available' => false, 'groups' => ['portion']],
         ],
         'demo-furra-drita' => [
-            ['slug' => 'demo-menu-item-0', 'name' => 'Demo Cheese pastry', 'price' => 250, 'prep' => 5],
-            ['slug' => 'demo-menu-item-1', 'name' => 'Demo Spinach pastry', 'price' => 230, 'prep' => 5],
-            ['slug' => 'demo-menu-item-2', 'name' => 'Demo Espresso', 'price' => 150, 'prep' => 3],
-            ['slug' => 'demo-menu-item-3', 'name' => 'Demo Butter croissant', 'price' => 220, 'prep' => 6, 'groups' => ['portion', 'extras']],
-            ['slug' => 'demo-menu-item-4', 'name' => 'Demo Fruit tart', 'price' => 320, 'prep' => 8],
-            ['slug' => 'demo-menu-item-5', 'name' => 'Demo Burek (sold out)', 'price' => 300, 'prep' => 12, 'available' => false, 'groups' => ['portion']],
+            ['slug' => 'demo-menu-item-0', 'name' => 'Demo Cheese pastry', 'description' => 'Flaky layers of hand-stretched dough filled with salty white cheese, baked golden.', 'price' => 250, 'prep' => 5],
+            ['slug' => 'demo-menu-item-1', 'name' => 'Demo Spinach pastry', 'description' => 'Crisp layered pastry with spinach, white cheese and a little spring onion.', 'price' => 230, 'prep' => 5],
+            ['slug' => 'demo-menu-item-2', 'name' => 'Demo Espresso', 'description' => 'A short, intense shot with a thick hazelnut crema.', 'price' => 150, 'prep' => 3],
+            ['slug' => 'demo-menu-item-3', 'name' => 'Demo Butter croissant', 'description' => 'Light, buttery layers under a crackling golden crust.', 'price' => 220, 'prep' => 6, 'groups' => ['portion', 'extras']],
+            ['slug' => 'demo-menu-item-4', 'name' => 'Demo Fruit tart', 'description' => 'Crisp pastry with vanilla cream and fresh strawberries.', 'price' => 320, 'prep' => 8],
+            ['slug' => 'demo-menu-item-5', 'name' => 'Demo Burek (sold out)', 'description' => 'The big round pie of the day, baked at dawn and gone by noon.', 'price' => 300, 'prep' => 12, 'available' => false, 'groups' => ['portion']],
         ],
         'demo-laboratori-i-shpejte' => [
-            ['slug' => 'demo-menu-item-0', 'name' => 'Demo Classic burger', 'price' => 750, 'prep' => 12, 'groups' => ['portion', 'extras']],
-            ['slug' => 'demo-menu-item-1', 'name' => 'Demo Chicken burger', 'price' => 820, 'prep' => 14, 'groups' => ['portion', 'extras']],
-            ['slug' => 'demo-menu-item-2', 'name' => 'Demo Veggie burger', 'price' => 700, 'prep' => 12, 'groups' => ['portion', 'extras']],
-            ['slug' => 'demo-menu-item-3', 'name' => 'Demo Fries', 'price' => 250, 'prep' => 6],
-            ['slug' => 'demo-menu-item-4', 'name' => 'Demo Onion rings', 'price' => 300, 'prep' => 7],
-            ['slug' => 'demo-menu-item-5', 'name' => 'Demo Milkshake (sold out)', 'price' => 420, 'prep' => 4, 'available' => false, 'groups' => ['portion']],
+            ['slug' => 'demo-menu-item-0', 'name' => 'Demo Classic burger', 'description' => 'Juicy beef patty, melted cheese, lettuce, tomato and house sauce in a soft bun.', 'price' => 750, 'prep' => 12, 'groups' => ['portion', 'extras']],
+            ['slug' => 'demo-menu-item-1', 'name' => 'Demo Chicken burger', 'description' => 'Crispy chicken fillet with crunchy slaw and a smoky mayonnaise.', 'price' => 820, 'prep' => 14, 'groups' => ['portion', 'extras']],
+            ['slug' => 'demo-menu-item-2', 'name' => 'Demo Veggie burger', 'description' => 'A chickpea and vegetable patty with grilled onions and fresh herbs.', 'price' => 700, 'prep' => 12, 'groups' => ['portion', 'extras']],
+            ['slug' => 'demo-menu-item-3', 'name' => 'Demo Fries', 'description' => 'Golden and crisp outside, fluffy inside, with a pinch of sea salt.', 'price' => 250, 'prep' => 6],
+            ['slug' => 'demo-menu-item-4', 'name' => 'Demo Onion rings', 'description' => 'Thick-cut onion in a crunchy batter, with a dip on the side.', 'price' => 300, 'prep' => 7],
+            ['slug' => 'demo-menu-item-5', 'name' => 'Demo Milkshake (sold out)', 'description' => 'A thick vanilla shake, blended to order.', 'price' => 420, 'prep' => 4, 'available' => false, 'groups' => ['portion']],
         ],
         'demo-kafe-panorama' => [
-            ['slug' => 'demo-menu-item-0', 'name' => 'Demo Espresso', 'price' => 150, 'prep' => 3],
-            ['slug' => 'demo-menu-item-1', 'name' => 'Demo Cappuccino', 'price' => 180, 'prep' => 3],
-            ['slug' => 'demo-menu-item-2', 'name' => 'Demo Iced latte', 'price' => 280, 'prep' => 5, 'groups' => ['portion', 'extras']],
-            ['slug' => 'demo-menu-item-3', 'name' => 'Demo Lemonade', 'price' => 250, 'prep' => 4],
-            ['slug' => 'demo-menu-item-4', 'name' => 'Demo Croissant', 'price' => 220, 'prep' => 6],
-            ['slug' => 'demo-menu-item-5', 'name' => 'Demo Cake slice (sold out)', 'price' => 350, 'prep' => 5, 'available' => false, 'groups' => ['portion']],
+            ['slug' => 'demo-menu-item-0', 'name' => 'Demo Espresso', 'description' => 'A short, rich shot pulled from freshly ground beans.', 'price' => 150, 'prep' => 3],
+            ['slug' => 'demo-menu-item-1', 'name' => 'Demo Cappuccino', 'description' => 'Espresso under a soft cap of steamed milk foam.', 'price' => 180, 'prep' => 3],
+            ['slug' => 'demo-menu-item-2', 'name' => 'Demo Iced latte', 'description' => 'Espresso and cold milk over ice, smooth and refreshing.', 'price' => 280, 'prep' => 5, 'groups' => ['portion', 'extras']],
+            ['slug' => 'demo-menu-item-3', 'name' => 'Demo Lemonade', 'description' => 'Freshly squeezed lemons with a little mint and just enough sweetness.', 'price' => 250, 'prep' => 4],
+            ['slug' => 'demo-menu-item-4', 'name' => 'Demo Croissant', 'description' => 'Buttery and flaky, baked fresh every morning.', 'price' => 220, 'prep' => 6],
+            ['slug' => 'demo-menu-item-5', 'name' => 'Demo Cake slice (sold out)', 'description' => 'A generous slice of today’s cake.', 'price' => 350, 'prep' => 5, 'available' => false, 'groups' => ['portion']],
         ],
     ];
 
@@ -109,7 +116,7 @@ class MenuDemoSeeder extends Seeder
     {
         $branches = Branch::query()
             ->where('status', Branch::STATUS_ACTIVE)
-            ->whereHas('restaurant', fn ($query) => $query->where('description', FoundationDemoSeeder::RESTAURANT_DESCRIPTION))
+            ->whereIn('restaurant_id', FoundationDemoSeeder::demoRestaurants()->select('id'))
             ->with('restaurant')
             ->orderBy('id')
             ->get();
@@ -134,8 +141,11 @@ class MenuDemoSeeder extends Seeder
 
                 $category = MenuCategory::firstOrCreate(
                     ['branch_id' => $branch->id, 'slug' => self::CATEGORY_SLUG],
-                    ['name' => self::CATEGORY_NAME, 'description' => 'Fictional menu for development and demonstration.'],
+                    ['name' => self::CATEGORY_NAME, 'description' => self::CATEGORY_DESCRIPTION],
                 );
+                if ($category->description === self::LEGACY_CATEGORY_DESCRIPTION) {
+                    $category->forceFill(['description' => self::CATEGORY_DESCRIPTION])->save();
+                }
                 $station = Station::firstOrCreate(
                     ['branch_id' => $branch->id, 'slug' => 'demo-menu-kitchen'],
                     ['name' => 'Demo preparation'],
@@ -165,13 +175,17 @@ class MenuDemoSeeder extends Seeder
                             'menu_category_id' => $category->id,
                             'station_id' => $station->id,
                             'name' => $item['name'],
-                            'description' => 'Fictional demo item for the Sofra demonstration. Ingredients and allergens require restaurant verification.',
+                            'description' => $item['description'],
                             'price_cents' => $item['price'],
                             'prep_minutes' => $item['prep'],
                             'sort_order' => $index,
                             'is_available' => $item['available'] ?? true,
                         ],
                     );
+
+                    if ($product->description === self::LEGACY_PRODUCT_DESCRIPTION) {
+                        $product->forceFill(['description' => $item['description']])->save();
+                    }
 
                     $this->attachPhoto($branch, $product, self::PHOTOS[$branch->restaurant->slug][$item['slug']] ?? null);
 

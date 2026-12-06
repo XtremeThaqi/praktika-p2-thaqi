@@ -45,8 +45,9 @@ export function SiteFooter() {
       </div>
 
       <div className="border-t border-sofra-on-teal/20">
-        <div className="sofra-container flex flex-col gap-2 py-5 text-xs text-sofra-on-teal-muted sm:flex-row sm:items-center sm:justify-between">
+        <div className="sofra-container flex flex-col gap-2 py-5 text-xs text-sofra-on-teal-muted lg:flex-row lg:items-center lg:justify-between lg:gap-6">
           <span>© 2026 Sofra · Restaurant pickup ordering</span>
+          <span data-demo-note><span className="font-semibold text-sofra-on-teal">Demo data:</span> the restaurants, dishes, orders and accounts shown here are fictional.</span>
           <span>Prices and availability are published by each restaurant branch.</span>
         </div>
       </div>
