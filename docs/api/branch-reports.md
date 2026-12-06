@@ -37,12 +37,12 @@ Invalid or malformed dates and reversed ranges return `422` with `errors.from` o
     "branch": {
       "id": 4,
       "name": "Qendra",
-      "timezone": "Europe/Pristina"
+      "timezone": "Europe/Belgrade"
     },
     "range": {
       "from": "2026-11-13",
       "to": "2026-11-19",
-      "timezone": "Europe/Pristina",
+      "timezone": "Europe/Belgrade",
       "from_utc": "2026-11-12T23:00:00+00:00",
       "to_exclusive_utc": "2026-11-19T23:00:00+00:00"
     },
