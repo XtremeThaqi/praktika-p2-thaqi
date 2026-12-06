@@ -18,7 +18,7 @@ The API returns JSON for `/api/*`. Validation failures are 422, unauthenticated 
 | `GET /api/staff/branches` | Active staff or administrator | None | Authorized branch list with role |
 | `GET /api/staff/branches/{branch}/context` | Active membership in branch or administrator | None | Minimal branch identity and current role |
 | `GET /api/staff/branches/{branch}/memberships` | Branch manager or administrator | None | Branch membership list |
-| `POST /api/staff/branches/{branch}/memberships` | Branch manager or administrator | `user_id`, `role` | 201, assignment; reactivates an existing row |
+| `POST /api/staff/branches/{branch}/memberships` | Branch manager or administrator | `user_id` or `email` (exactly one), `role`, optional `station_id` for kitchen | 201, assignment; reactivates an existing row. Rate limited to 20 a minute per user |
 | `PATCH /api/staff/branches/{branch}/memberships/{membership}` | Branch manager or administrator | `role` and/or `is_active` | 200, updated membership |
 
 Public registration rejects **any** unexpected field, including `is_platform_admin`, `role`, `branch_id`, or `staff_memberships`; nothing is partially created. Email is trimmed and lowercased for both registration and login. Passwords must be at least 12 characters and are hashed by Laravel's `hashed` model cast. The safe profile contains ID, name, email, administrator flag, and active staff memberships with branch and restaurant names. Password hashes, tokens, and unrelated users are absent.
@@ -32,6 +32,7 @@ Authenticated users can update their own display name with `PATCH /api/auth/prof
 - Manager: active `manager` membership in a specific branch; can view its context and memberships, assign kitchen/pickup staff, change those roles, or deactivate/reactivate those memberships. Cannot edit their own membership, another manager, an administrator, another branch, or grant a manager/admin role.
 - Kitchen: active `kitchen` membership; can view only that branch's minimal staff context.
 - Pickup: active `pickup` membership; same limited context permission for that branch.
+- Adding by email: an unknown address, an administrator's address, the manager's own address and an existing manager all get the same `422` on `email` ("This person could not be added…"), so the form never tells a manager whether an address is registered or privileged. The manager's screen is `/manage/branches/{id}/staff`.
 - Platform administrator: `users.is_platform_admin=true`; can view all branches and provision/change manager memberships. There is no public administrator creation API.
 
 A user can have different roles in different branches. Inactive memberships grant nothing. `BranchPolicy` checks the branch from route model binding; `BranchAccess` scopes lists and profile context. Staff writes recheck the actor and target inside a transaction with row locks, preserve the unique `(user_id, branch_id)` row, and write an audit entry in the same transaction. Audit snapshots contain only user ID, role, and active state. CLI administrator provisioning writes an audit entry with a null actor. No API endpoint deletes audit records.

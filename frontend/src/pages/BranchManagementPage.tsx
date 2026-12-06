@@ -98,6 +98,7 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
     { label: 'Branch', to: `/manage/branches/${id}`, active: true },
     { label: 'Orders', to: `/manage/branches/${id}/orders` },
     { label: 'Menu', to: `/manage/branches/${id}/menu` },
+    { label: 'Staff', to: `/manage/branches/${id}/staff` },
     { label: 'Reports', to: `/manage/branches/${id}/reports` },
     { label: 'Account', to: '/account' },
   ]

@@ -157,6 +157,7 @@ export function ManagerOrdersPage() {
     { label: 'Branch', to: `/manage/branches/${id}` },
     { label: 'Orders', to: `/manage/branches/${id}/orders`, active: true },
     { label: 'Menu', to: `/manage/branches/${id}/menu` },
+    { label: 'Staff', to: `/manage/branches/${id}/staff` },
     { label: 'Reports', to: `/manage/branches/${id}/reports` },
     { label: 'Account', to: '/account' },
   ]
