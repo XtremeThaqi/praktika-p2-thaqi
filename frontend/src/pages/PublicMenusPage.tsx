@@ -32,19 +32,25 @@ const chipIdle = 'border-sofra-line bg-sofra-field text-sofra-ink hover:border-s
 const chipActive = 'border-sofra-teal bg-sofra-teal text-sofra-on-teal'
 const select = 'min-h-11 rounded-sofra-sm border border-sofra-field-border bg-sofra-field py-2 pl-3 pr-8 text-sm font-semibold text-sofra-ink transition-colors duration-200 hover:border-sofra-teal'
 
-/** Restaurant types as one row of chips: a thumb's reach, never more than one line tall on a phone. */
-function CategoryChips({ options, selected, loading, onSelect }: {
+/**
+ * "Open now" and the restaurant types as one row of chips: a thumb's reach,
+ * never more than one line tall on a phone. "Open now" is a separate toggle
+ * that combines with any type, so it sits apart, before a divider.
+ */
+function CategoryChips({ options, selected, loading, onSelect, openNow, onToggleOpenNow }: {
   options: FilterOptions['categories']
   selected: string
   loading: boolean
   onSelect: (slug: string) => void
+  openNow: boolean
+  onToggleOpenNow: () => void
 }) {
   const rowRef = useRef<HTMLDivElement>(null)
 
   // On a phone the row scrolls sideways; keep the chosen type in view, including on a shared link.
   useEffect(() => {
     const row = rowRef.current
-    const chip = row?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    const chip = row?.querySelector<HTMLElement>('[role="group"] [aria-pressed="true"]')
     if (!row || !chip || row.scrollWidth <= row.clientWidth) return
     row.scrollTo({ left: centeredScrollLeft(chip.offsetLeft, chip.clientWidth, row.clientWidth), behavior: 'auto' })
   }, [selected, options.length])
@@ -55,7 +61,14 @@ function CategoryChips({ options, selected, loading, onSelect }: {
       : null
   }
   return (
-    <div ref={rowRef} role="group" aria-label="Restaurant type" className="no-scrollbar relative -mx-5 flex gap-2 overflow-x-auto px-5 py-0.5 sm:-mx-8 sm:px-8 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
+    <div ref={rowRef} className="no-scrollbar relative -mx-5 flex items-start gap-2 overflow-x-auto px-5 py-0.5 sm:-mx-8 sm:px-8 lg:mx-0 lg:overflow-visible lg:px-0">
+      {/* Its own pressed look (green, like every open state) so it never reads as one of the type choices next to it. */}
+      <button type="button" aria-pressed={openNow} onClick={onToggleOpenNow} className={`${chip} ${openNow ? 'border-sofra-success bg-sofra-success-soft text-sofra-success ring-1 ring-inset ring-sofra-success' : chipIdle}`}>
+        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-sofra-success" />
+        Open now
+      </button>
+      <span aria-hidden="true" className="my-2 w-px shrink-0 self-stretch bg-sofra-line" />
+      <div role="group" aria-label="Restaurant type" className="flex shrink-0 gap-2 lg:min-w-0 lg:shrink lg:flex-wrap">
       <button type="button" aria-pressed={selected === ''} onClick={() => onSelect('')} className={`${chip} ${selected === '' ? chipActive : chipIdle}`}>All</button>
       {options.map((option) => {
         const active = option.slug === selected
@@ -72,6 +85,7 @@ function CategoryChips({ options, selected, loading, onSelect }: {
           <span className={`text-xs tabular-nums ${active ? 'text-sofra-on-teal-muted' : 'text-sofra-muted'}`}>{option.count}</span>
         </button>
       })}
+      </div>
     </div>
   )
 }
@@ -214,7 +228,7 @@ export function PublicMenusPage() {
       </section>
 
       <section className="sofra-container py-6 sm:py-10" aria-labelledby="results-heading">
-        <CategoryChips options={options.categories} selected={filters.category} loading={state === 'loading'} onSelect={(category) => apply(withFilter(filters, { category }))} />
+        <CategoryChips options={options.categories} selected={filters.category} loading={state === 'loading'} onSelect={(category) => apply(withFilter(filters, { category }))} openNow={filters.openNow} onToggleOpenNow={() => apply(withFilter(filters, { openNow: !filters.openNow }))} />
 
         {/* One row on a phone: the count wraps inside its own space. With a city choice too, the controls take a second row. */}
         <div className={`mt-4 flex items-center justify-between gap-x-4 gap-y-3 sm:mt-6 ${cityShown ? 'flex-wrap' : ''}`}>

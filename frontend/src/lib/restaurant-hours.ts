@@ -116,10 +116,19 @@ function toMinutes(value: string): number | null {
   return hour * 60 + minute
 }
 
+/** A shift's end in minutes after its opening day's midnight. A same-day close of 23:59 lasts until midnight. */
+function shiftEnd(hour: OpeningHour, closes: number): number {
+  if (hour.closes_next_day) return closes + 24 * 60
+  return closes === 23 * 60 + 59 ? 24 * 60 : closes
+}
+
 /**
  * Work out whether a branch is open from its saved records and timezone.
  * The result stays "unknown" rather than guessing when records are absent or
  * the timezone cannot be interpreted.
+ *
+ * The backend's OpeningSchedule::isOpenAt follows the same rules (the "open now"
+ * filter); tests/restaurant-hours-parity.test.mjs runs both against one set of cases.
  */
 export function openingState(hours: OpeningHour[], timeZone: string, now: Date = new Date()): OpeningState {
   if (hours.length === 0 || !timeZone) return { state: 'unknown', label: 'Hours not listed', closesAt: null }
@@ -138,7 +147,7 @@ export function openingState(hours: OpeningHour[], timeZone: string, now: Date =
     .filter((entry) => entry.hour.weekday === local.weekday)
     .sort((left, right) => left.opens - right.opens)
   for (const { hour, opens, closes } of todaysHours) {
-    const close = hour.closes_next_day ? closes + 24 * 60 : closes
+    const close = shiftEnd(hour, closes)
     if (local.minutes >= opens && local.minutes < close) {
       return { state: 'open', label: openLabel(hour), closesAt: hour.closes_at }
     }

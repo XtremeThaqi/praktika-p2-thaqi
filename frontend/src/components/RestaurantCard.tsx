@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import type { PublicBranchSummary } from '../lib/public-menu'
+import { openingState } from '../lib/restaurant-hours'
 
 function PinIcon() {
   return (
@@ -14,10 +15,24 @@ function dishCount(count: number) {
   return `${count} ${count === 1 ? 'dish' : 'dishes'}`
 }
 
+/** "Open now · until 17:00", "Open 24 hours" or "Closed now"; nothing when the hours are not known. */
+function OpenState({ branch }: { branch: PublicBranchSummary }) {
+  const hours = branch.opening_hours ?? []
+  const opening = hours.length > 0 && branch.timezone ? openingState(hours, branch.timezone) : null
+  if (!opening || opening.state === 'unknown') return null
+  const open = opening.state === 'open'
+  return (
+    <span className={`mt-2 inline-flex items-center gap-2 text-sm ${open ? 'font-semibold text-sofra-ink' : 'text-sofra-muted'}`}>
+      <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${open ? 'bg-sofra-success' : 'border border-sofra-muted'}`} />
+      {opening.label}
+    </span>
+  )
+}
+
 /**
  * One restaurant branch in a directory. Shows only what the public branch list
- * returns: business category, names, city, street address, description and dish
- * count. No hours, open status or imagery, because the list does not provide them.
+ * returns: business category, names, city, street address, whether it is open
+ * by its own hours, description and dish count. No imagery: the list has none.
  */
 export function RestaurantCard({ branch }: { branch: PublicBranchSummary }) {
   return (
@@ -33,6 +48,7 @@ export function RestaurantCard({ branch }: { branch: PublicBranchSummary }) {
         <PinIcon />
         <span className="min-w-0"><span className="font-medium">{branch.name}</span> · {branch.address_line_1}, {branch.city}</span>
       </span>
+      <OpenState branch={branch} />
       {branch.restaurant.description && <span className="mt-2 line-clamp-2 text-sm leading-6 text-sofra-muted">{branch.restaurant.description}</span>}
       <span aria-hidden="true" className="block min-h-4 flex-1" />
       <span className="flex items-center justify-between gap-3 text-sm">

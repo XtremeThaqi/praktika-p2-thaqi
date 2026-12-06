@@ -22,7 +22,7 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 | Requirement | Status | Where |
 | --- | --- | --- |
 | Visitor browses restaurants, branches and menus without an account | Done | `/`, `/menu`, `/menu/:id` |
-| Visitor searches and filters | Partly | Search, type, city and sort work; "open now" is still to come (see section 3) |
+| Visitor searches and filters | Done | Search, type, city, open now and sort on `/menu` |
 | Customer manages profile | Done | `AccountPage` (name; email is read-only) |
 | Customer creates and follows only their own orders | Done | `/api/orders` scoped to the user, `AccountPage`, `OrderTrackingPage` |
 | Customer cancels per the rules | Done | Pending only (`OrderWorkflow::CUSTOMER_CANCELLABLE_STATUSES`), `CancelOrderDialog` |
@@ -46,7 +46,7 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 | Requirement | Status | Where |
 | --- | --- | --- |
 | Home page search by restaurant or dish | Done | `HomePage` search goes to `/menu?search=` |
-| Filter by category, city and open branches | Partly | Category and city done (Phase 7, item 1): `category` and `city` on `GET /api/public/branches`, chips and a city choice on `/menu`. "Open now" is item 2 |
+| Filter by category, city and open branches | Done | `category`, `city` and `open_now` on `GET /api/public/branches` (Phase 7, items 1 and 2): chips, a city choice and an "Open now" toggle on `/menu`; cards say whether each branch is open |
 | Search, sort and pagination in the backend | Done | `search`, `sort` (`name`, `dishes`) and pagination are server-side; `PublicDiscoveryFilterTest` |
 | Profile shows hours, address, contact, menu, pickup instructions | Done | `PublicMenuPage` hero and `BranchPickupCard` (phone shown when the branch has one) |
 | Branch choice | Partly | Each branch is its own directory entry; a menu page doesn't link to the restaurant's other branches |
@@ -98,7 +98,7 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 | Requirement | Status | Where |
 | --- | --- | --- |
 | Wolt Kosova analysed with 3–5 examples; own name and identity | Done | `docs/design-system.md` |
-| Public pages: home, search and filters, restaurant profile, branch choice, menu, product detail | Partly | "Open now" filter and in-page branch choice still missing (see section 3) |
+| Public pages: home, search and filters, restaurant profile, branch choice, menu, product detail | Partly | In-page branch choice still missing (see section 3) |
 | Customer pages: sign-up/sign-in, cart, summary, time choice, tracking, history, profile | Done | `AuthPage`, `CartPage`, `OrderTrackingPage`, `AccountPage` |
 | Restaurant pages: overview, orders, kitchen, QR pickup, menu, stations, staff, hours, capacity | Partly | No staff screen and no separate overview page; the rest are built |
 | Admin pages: restaurant approval, categories, users, oversight | Partly | Restaurant approval only (see section 2) |
@@ -155,7 +155,7 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 
 All 18 are mapped to automated tests in `docs/acceptance-test-matrix.md`. T10
 (disconnect and return) is a frontend behaviour, checked live in Phases 5a and 6a.
-T01 now covers search, category, city, sort and pagination (`PublicDiscoveryFilterTest`).
+T01 now covers search, category, city, open now, sort and pagination (`PublicDiscoveryFilterTest`, `PublicOpenNowTest`).
 
 ## 11. Required version and reports
 
@@ -179,7 +179,7 @@ prediction, push and email, offers and loyalty, reviews, "I've arrived".
 
 ## Missing, in order of weight
 
-1. ~~Discovery filters: category, city and sort~~ (done in Phase 7, item 1). "Open now" remains: sections 2, 3 and 6.
+1. ~~Discovery filters: category, city, sort and open now~~ (done in Phase 7, items 1 and 2).
 2. Staff management screen for managers (the API is ready).
 3. Admin: user accounts, category editing, platform overview.
 4. Restaurant overview page and in-page branch switching.

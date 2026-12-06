@@ -1,0 +1,40 @@
+{
+  "description": "Shared 'open now' cases. Run by backend tests/Unit/OpeningScheduleTest.php (OpeningSchedule::isOpenAt) and frontend tests/restaurant-hours-parity.test.mjs (openingState), so both sides give the same answer. open: true, false, or null for unknown. 2026-11-18 is a Wednesday; Europe/Belgrade is UTC+1 in November and UTC+2 in July.",
+  "schedules": {
+    "wednesday_day": [{ "weekday": 3, "opens_at": "09:00", "closes_at": "17:00", "closes_next_day": false }],
+    "friday_late": [{ "weekday": 5, "opens_at": "18:00", "closes_at": "02:00", "closes_next_day": true }],
+    "sunday_late": [{ "weekday": 7, "opens_at": "20:00", "closes_at": "01:00", "closes_next_day": true }],
+    "wednesday_all_day": [{ "weekday": 3, "opens_at": "00:00", "closes_at": "23:59", "closes_next_day": false }],
+    "wednesday_split": [
+      { "weekday": 3, "opens_at": "08:00", "closes_at": "11:00", "closes_next_day": false },
+      { "weekday": 3, "opens_at": "15:00", "closes_at": "22:00", "closes_next_day": false }
+    ],
+    "malformed_only": [{ "weekday": 9, "opens_at": "25:00", "closes_at": "17:00", "closes_next_day": false }],
+    "none": []
+  },
+  "cases": [
+    { "name": "opens on the minute", "schedule": "wednesday_day", "timezone": "Europe/Belgrade", "now": "2026-11-18T08:00:00Z", "open": true },
+    { "name": "a minute before opening", "schedule": "wednesday_day", "timezone": "Europe/Belgrade", "now": "2026-11-18T07:59:00Z", "open": false },
+    { "name": "last minute before closing", "schedule": "wednesday_day", "timezone": "Europe/Belgrade", "now": "2026-11-18T15:59:00Z", "open": true },
+    { "name": "closed at the closing minute", "schedule": "wednesday_day", "timezone": "Europe/Belgrade", "now": "2026-11-18T16:00:00Z", "open": false },
+    { "name": "another weekday", "schedule": "wednesday_day", "timezone": "Europe/Belgrade", "now": "2026-11-19T09:00:00Z", "open": false },
+    { "name": "summer time moves the hours", "schedule": "wednesday_day", "timezone": "Europe/Belgrade", "now": "2026-07-15T07:00:00Z", "open": true },
+    { "name": "summer time, an hour earlier", "schedule": "wednesday_day", "timezone": "Europe/Belgrade", "now": "2026-07-15T06:59:00Z", "open": false },
+    { "name": "same moment in another timezone", "schedule": "wednesday_day", "timezone": "Europe/London", "now": "2026-11-18T08:30:00Z", "open": false },
+    { "name": "overnight shift, evening", "schedule": "friday_late", "timezone": "Europe/Belgrade", "now": "2026-11-20T22:30:00Z", "open": true },
+    { "name": "overnight shift, after midnight", "schedule": "friday_late", "timezone": "Europe/Belgrade", "now": "2026-11-21T00:30:00Z", "open": true },
+    { "name": "overnight shift, at its closing time", "schedule": "friday_late", "timezone": "Europe/Belgrade", "now": "2026-11-21T01:00:00Z", "open": false },
+    { "name": "overnight shift, before it starts", "schedule": "friday_late", "timezone": "Europe/Belgrade", "now": "2026-11-20T16:59:00Z", "open": false },
+    { "name": "Sunday night runs into Monday", "schedule": "sunday_late", "timezone": "Europe/Belgrade", "now": "2026-11-22T23:30:00Z", "open": true },
+    { "name": "Monday after the Sunday shift ends", "schedule": "sunday_late", "timezone": "Europe/Belgrade", "now": "2026-11-23T00:00:00Z", "open": false },
+    { "name": "all day, first minute", "schedule": "wednesday_all_day", "timezone": "Europe/Belgrade", "now": "2026-11-17T23:00:00Z", "open": true },
+    { "name": "all day, 23:59 is still open", "schedule": "wednesday_all_day", "timezone": "Europe/Belgrade", "now": "2026-11-18T22:59:00Z", "open": true },
+    { "name": "all day, next day not listed", "schedule": "wednesday_all_day", "timezone": "Europe/Belgrade", "now": "2026-11-18T23:00:00Z", "open": false },
+    { "name": "split day, between shifts", "schedule": "wednesday_split", "timezone": "Europe/Belgrade", "now": "2026-11-18T12:00:00Z", "open": false },
+    { "name": "split day, second shift", "schedule": "wednesday_split", "timezone": "Europe/Belgrade", "now": "2026-11-18T14:00:00Z", "open": true },
+    { "name": "no hours saved", "schedule": "none", "timezone": "Europe/Belgrade", "now": "2026-11-18T08:00:00Z", "open": null },
+    { "name": "only malformed hours", "schedule": "malformed_only", "timezone": "Europe/Belgrade", "now": "2026-11-18T08:00:00Z", "open": null },
+    { "name": "unknown timezone", "schedule": "wednesday_day", "timezone": "Europe/Pristina", "now": "2026-11-18T08:00:00Z", "open": null },
+    { "name": "empty timezone", "schedule": "wednesday_day", "timezone": "", "now": "2026-11-18T08:00:00Z", "open": null }
+  ]
+}

@@ -18,6 +18,7 @@ A branch is public only when its branch status is `active` and its restaurant st
 | `search` | Optional string, maximum 100 characters. Matches restaurant name, branch name, city, or the name of a dish the customer can order now (available, in an active category and not blocked by an unsatisfiable required choice). A branch with several matching dishes is listed once. `%` and `_` are treated literally. | None |
 | `category` | Optional business category slug (lowercase letters, digits, hyphens; maximum 120). Only active categories match; an unknown or inactive slug returns no results rather than an error, so old links still load. | None |
 | `city` | Optional string, maximum 120 characters. Exact match on the branch city. | None |
+| `open_now` | Optional boolean (`1` or `0`). With `1`, only branches open at the time of the request, by their own opening hours read in their own timezone (overnight shifts included). Branches whose hours are not known are left out. | Off |
 | `sort` | Optional: `name` (restaurant, then branch, then ID) or `dishes` (most available dishes first, then the `name` order). | `name` |
 | `page` | Optional integer, at least 1. | 1 |
 | `per_page` | Optional integer, 1–24. | 12 |
@@ -40,7 +41,12 @@ Only branches with at least one serviceable available product in an active categ
         "description": "Fictional restaurant for Sofra development and testing.",
         "business_category": { "slug": "bakery", "name": "Bakery" }
       },
-      "available_products_count": 3
+      "available_products_count": 3,
+      "timezone": "Europe/Belgrade",
+      "opening_hours": [
+        { "weekday": 1, "opens_at": "00:00", "closes_at": "23:59", "closes_next_day": false }
+      ],
+      "open_now": true
     }
   ],
   "meta": {
@@ -56,6 +62,8 @@ Only branches with at least one serviceable available product in an active categ
 ```
 
 `available_products_count` counts serviceable products in active categories, matching the dishes the menu can return. Empty, inactive and unavailable branches are omitted from both `data` and `meta.total`. Invalid parameters return `422`.
+
+`open_now` is `true` or `false` from the branch's saved hours at request time, and `null` when they cannot be known (no hours saved, or a timezone the server does not recognise). A shift covers its opening minute up to, not including, its closing minute; a same-day close of `23:59` lasts until midnight. `opening_hours` and `timezone` have the same shape as on the branch menu, so a client can show the same open or closed label. With `open_now=1` the open branches are found first, then paged, so `meta.total` and `last_page` count only open branches, and the `meta.filters` counts apply it too. The rules are shared with the frontend's `openingState` through `backend/tests/Fixtures/opening-hours-cases.json`, run by both test suites.
 
 `restaurant.business_category` is `null` when the restaurant has no active category. `meta.filters` lists every active category and every city that has at least one discoverable branch, sorted by name. Each `count` is the number of branches that option would return under the other active filters (search, plus city for categories, or category for cities), so an option can show `0` but never disappears while it is selected.
 

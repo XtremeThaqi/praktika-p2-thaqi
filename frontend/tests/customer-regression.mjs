@@ -128,6 +128,13 @@ function menuFixture(imageUrl) {
 const directoryCategories = { pizzeria: 'Pizzeria', bakery: 'Bakery', cafe: 'Cafe' }
 let singleCity = false
 const directoryRequests = []
+// Hours for the open-now checks, fixed relative to today in the branch timezone:
+// all day every day (open), only three days from now (closed), none (unknown).
+const harnessWeekday = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  .indexOf(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Belgrade', weekday: 'long' }).format(new Date())) + 1
+const allWeek = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, opens_at: '00:00', closes_at: '23:59', closes_next_day: false }))
+const laterThisWeek = [{ weekday: ((harnessWeekday + 2) % 7) + 1, opens_at: '09:00', closes_at: '17:00', closes_next_day: false }]
+const directoryHours = { Qendra: allWeek, Stacioni: allWeek, 'Beta Bakery': laterThisWeek, Sheshi: [] }
 function directoryBranches() {
   const rows = [
     ['Alpha Pizza', 'pizzeria', 'Qendra', 'Lipjan', 5],
@@ -143,6 +150,9 @@ function directoryBranches() {
     city: singleCity ? 'Lipjan' : city,
     restaurant: { id: 50 + index, name: restaurant, slug: restaurant.toLowerCase().replace(/\s+/g, '-'), description: 'Fictional restaurant for the regression harness.', business_category: { slug: category, name: directoryCategories[category] } },
     available_products_count: dishes,
+    timezone: 'Europe/Belgrade',
+    opening_hours: restaurant === 'Beta Bakery' ? directoryHours['Beta Bakery'] : directoryHours[name],
+    open_now: restaurant === 'Beta Bakery' ? false : name === 'Sheshi' ? null : true,
   }))
 }
 function directoryResponse(params) {
@@ -153,6 +163,7 @@ function directoryResponse(params) {
   const matches = (branch, except) => (!search || `${branch.restaurant.name} ${branch.name} ${branch.city}`.toLowerCase().includes(search))
     && (except === 'category' || !category || branch.restaurant.business_category.slug === category)
     && (except === 'city' || !city || branch.city === city)
+    && (params.get('open_now') !== '1' || branch.open_now === true)
   const all = directoryBranches()
   const data = all.filter((branch) => matches(branch))
   if (params.get('sort') === 'dishes') data.sort((a, b) => b.available_products_count - a.available_products_count)
@@ -625,6 +636,44 @@ async function runDirectoryFilters() {
   await settle('4 restaurants')
   check('no city choice when there is only one city', await page.getByLabel('City').count() === 0)
   singleCity = false
+
+  console.log('\n=== C08: open now ===')
+  const cardText = async (name) => (await page.locator('main ul li a', { hasText: name }).first().textContent()) ?? ''
+  check('an all-day branch says it is open 24 hours', (await cardText('Qendra')).includes('Open 24 hours'))
+  check('a branch closed today says so', (await cardText('Beta Bakery')).includes('Closed now'))
+  check('a branch without hours makes no claim', !/Open|Closed/.test(await cardText('Gamma Cafe')))
+
+  const openNow = page.getByRole('button', { name: 'Open now' })
+  const openRequest = page.waitForRequest((request) => request.url().includes('/api/public/branches') && request.url().includes('open_now=1'))
+  await openNow.click()
+  await settle('2 restaurants · open now')
+  check('open now filters through the URL and the API', new URL(page.url()).searchParams.get('open_now') === '1'
+    && new URL((await openRequest).url()).searchParams.get('open_now') === '1', page.url())
+  check('open now is a pressed toggle, apart from the type chips', await openNow.getAttribute('aria-pressed') === 'true'
+    && await page.locator('[role="group"][aria-label="Restaurant type"]').getByRole('button', { name: 'Open now' }).count() === 0)
+  check('only open branches remain', (await page.locator('main ul li a').count()) === 2)
+
+  await openNow.click()
+  await settle('4 restaurants')
+  check('open now turns off again', !new URL(page.url()).searchParams.has('open_now') && await openNow.getAttribute('aria-pressed') === 'false', page.url())
+
+  await page.goto(`${FRONTEND}/menu?open_now=1&category=bakery`, { waitUntil: 'networkidle' })
+  await settle('0 restaurants')
+  check('empty state says nothing of that kind is open', (await page.locator('main').textContent())?.includes('No bakery is open right now.') === true)
+
+  for (const [width, height] of [[390, 844], [360, 740]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto(`${FRONTEND}/menu?open_now=1`, { waitUntil: 'networkidle' })
+    await settle('2 restaurants · open now')
+    const layout = await page.evaluate(() => {
+      const row = document.querySelector('[role="group"][aria-label="Restaurant type"]')?.parentElement?.getBoundingClientRect()
+      const card = document.querySelector('main ul li a')?.getBoundingClientRect()
+      return { rowHeight: row?.height ?? 0, cardTop: card?.top ?? 9999, overflow: document.documentElement.scrollWidth - window.innerWidth }
+    })
+    check(`open now keeps the chip row to one line at ${width}px`, layout.rowHeight > 0 && layout.rowHeight < 56, `${Math.round(layout.rowHeight)}px tall`)
+    check(`with open now on, the first result is above the fold at ${width}x${height}`, layout.cardTop < height - 120 && layout.overflow <= 0, `card top ${Math.round(layout.cardTop)}px, overflow ${layout.overflow}px`)
+  }
+  await page.setViewportSize({ width: 1280, height: 900 })
 }
 
 try {
