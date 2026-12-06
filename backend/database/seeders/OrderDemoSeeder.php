@@ -333,7 +333,7 @@ class OrderDemoSeeder extends Seeder
                 $order->id,
                 $branch->id,
                 $manager,
-                'Demo fixture: this fictional item cannot be prepared for the requested pickup window.',
+                'Sorry, we can’t prepare this dish in time for your pickup.',
             );
 
             return;
@@ -352,7 +352,7 @@ class OrderDemoSeeder extends Seeder
                 $branch->id,
                 $manager,
                 true,
-                'Demo fixture: the branch cannot complete this order in the requested window.',
+                'Sorry, we can’t have your order ready at the time you chose.',
             );
 
             return;
@@ -370,7 +370,7 @@ class OrderDemoSeeder extends Seeder
                 $branch->id,
                 $manager,
                 $order->estimated_ready_at_utc->copy()->addMinutes($fixture['change_deadline_offset'])->utc(),
-                'Demo fixture: the kitchen queue is slightly longer than estimated.',
+                'The kitchen is a little busier than expected.',
             );
             $order = $order->fresh();
         }
@@ -681,7 +681,7 @@ class OrderDemoSeeder extends Seeder
             'changed_by' => $order->statusHistory()->where('to_status', Order::STATUS_PREPARING)->value('changed_by'),
             'previous_ready_at_utc' => $previousDeadline,
             'new_ready_at_utc' => $deadline,
-            'reason' => 'Demo fixture: the kitchen is running late; the deadline has already elapsed.',
+            'reason' => 'The kitchen is running behind.',
             'changed_at_utc' => $deadlineChangedAt,
         ]);
     }
