@@ -122,6 +122,32 @@ class ChannelAuthorizationTest extends TestCase
         $this->authorize($this->otherCustomer, "private-orders.{$this->orderId}")->assertForbidden();
     }
 
+    public function test_a_suspended_account_cannot_join_any_private_channel_it_could_join_before(): void
+    {
+        $joins = [
+            [$this->customer, "private-orders.{$this->orderId}"],
+            [$this->customer, "private-users.{$this->customer->id}"],
+            [$this->manager, "private-branches.{$this->branch->id}.orders"],
+            [$this->pickup, "private-branches.{$this->branch->id}.orders"],
+            [$this->kitchenAll, "private-branches.{$this->branch->id}.kitchen"],
+            [$this->kitchenGrill, "private-stations.{$this->grill->id}"],
+        ];
+        foreach ($joins as [$user, $channel]) {
+            $this->authorize($user, $channel)->assertOk();
+        }
+
+        foreach ([$this->customer, $this->manager, $this->pickup, $this->kitchenAll, $this->kitchenGrill] as $user) {
+            $user->forceFill(['suspended_at' => now()])->save();
+        }
+        foreach ($joins as [$user, $channel]) {
+            $this->authorize($user->fresh(), $channel)->assertUnauthorized()->assertJsonPath('code', 'account_suspended');
+        }
+
+        // Reactivating restores the same channels; nothing else changed.
+        $this->kitchenGrill->forceFill(['suspended_at' => null])->save();
+        $this->authorize($this->kitchenGrill->fresh(), "private-stations.{$this->grill->id}")->assertOk();
+    }
+
     public function test_a_guest_cannot_join_any_private_channel(): void
     {
         // Nothing in this test signs in, so these requests really are unauthenticated.
