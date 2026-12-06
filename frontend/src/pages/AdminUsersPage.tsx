@@ -10,12 +10,12 @@ import { StatusBadge } from '../components/ui/StatusBadge'
 import { accountKind, membershipLabels, resultsLabel, suspendBlockedReason, userQuery, type AdminUser, type UserFilters } from '../lib/admin-users'
 import { management } from '../lib/management'
 import { errorMessage, ui } from '../lib/management-ui'
+import { formatDate } from '../lib/time-format'
 
 const emptyFilters: UserFilters = { search: '', status: '', type: '', page: 1 }
 
-function formatDate(iso: string | null): string {
-  if (!iso) return 'unknown date'
-  return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso))
+function shortDate(iso: string | null): string {
+  return formatDate(iso) ?? 'unknown date'
 }
 
 function UserRow({ account, viewerId, busy, onSuspend, onReactivate }: { account: AdminUser; viewerId: number; busy: boolean; onSuspend: () => void; onReactivate: () => void }) {
@@ -39,7 +39,7 @@ function UserRow({ account, viewerId, busy, onSuspend, onReactivate }: { account
       {roles.map((role) => <li key={role}>{role}</li>)}
     </ul>}
     <p className="mt-3 text-xs leading-5 text-sofra-muted">
-      Joined {formatDate(account.created_at)}{suspended && <> · suspended {formatDate(account.suspended_at)}</>}
+      Joined {shortDate(account.created_at)}{suspended && <> · suspended {shortDate(account.suspended_at)}</>}
     </p>
     <div className="mt-4 flex flex-wrap items-center justify-end gap-3 border-t border-sofra-line pt-4">
       {suspended

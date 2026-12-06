@@ -255,6 +255,7 @@ export function formatPickupSlot(startsAt: string, endsAt: string, timeZone: str
     timeZone,
     hour: '2-digit',
     minute: '2-digit',
+    hourCycle: 'h23',
   })
   const start = new Date(startsAt)
   const end = new Date(endsAt)

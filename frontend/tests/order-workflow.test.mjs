@@ -71,7 +71,8 @@ test('converts datetime-local values to UTC and suggests a future deadline', () 
 })
 
 test('formats an absolute time in the branch timezone', () => {
-  assert.match(formatInZone('2026-11-19T12:00:00Z', 'UTC'), /2026/)
+  assert.equal(formatInZone('2026-11-19T12:00:00Z', 'Europe/Belgrade', new Date('2026-11-19T08:00:00Z')), '13:00')
+  assert.equal(formatInZone('2026-11-19T12:00:00Z', 'Europe/Belgrade', new Date('2026-11-21T08:00:00Z')), '19 Nov, 13:00')
   assert.equal(formatInZone(null, 'UTC'), 'Not set')
   assert.equal(formatInZone('invalid', 'UTC'), 'Not set')
 })
