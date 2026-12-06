@@ -157,7 +157,7 @@ export function RestaurantManagementPage() {
                     <span className="font-semibold">{restaurant.name}</span>
                     <StatusBadge tone={restaurantStatusTone(restaurant.status)}>{restaurant.status}</StatusBadge>
                   </span>
-                  <span className="mt-1 block text-sm text-sofra-muted">{restaurant.category?.name || 'Uncategorized'} · {restaurant.branches_count} branches</span>
+                  <span className="mt-1 block text-sm text-sofra-muted">{restaurant.category?.name || 'Uncategorized'} · {restaurant.branches_count} {restaurant.branches_count === 1 ? 'branch' : 'branches'}</span>
                 </button>
               </li>)}</ul>}
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-sofra-line pt-4 text-sm tabular-nums text-sofra-muted">
