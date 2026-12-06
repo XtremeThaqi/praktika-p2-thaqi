@@ -146,7 +146,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
 
       <aside aria-label="What your account does" className="mx-auto w-full max-w-md rounded-sofra-lg bg-sofra-teal p-6 text-sofra-on-teal sm:p-8 lg:col-start-1 lg:row-start-1 lg:max-w-none lg:p-10">
         <p className="font-display text-2xl leading-snug sm:text-3xl">Order ahead, pick it up when it’s ready.</p>
-        <p className="mt-3 max-w-prose leading-7 text-sofra-on-teal-muted">Restaurants in Lipjan prepare your order for pickup. Your account keeps track of it from the moment you order.</p>
+        <p className="mt-3 max-w-prose leading-7 text-sofra-on-teal-muted">Local restaurants prepare your order for pickup. Your account keeps track of it from the moment you order.</p>
         <ul className="mt-7 space-y-5">
           <Benefit title="Follow it live" icon={<svg viewBox="0 0 20 20" className="h-5 w-5" {...stroke}><circle cx="10" cy="10" r="7" /><path d="M10 6v4l2.5 1.5" /></svg>}>See when the restaurant accepts your order and starts preparing it.</Benefit>
           <Benefit title="Know when it’s ready" icon={<svg viewBox="0 0 20 20" className="h-5 w-5" {...stroke}><path d="M5.5 8a4.5 4.5 0 0 1 9 0c0 4 1.5 5 1.5 5H4s1.5-1 1.5-5ZM8.5 16a1.6 1.6 0 0 0 3 0" /></svg>}>You get a notification as soon as it can be collected.</Benefit>
