@@ -108,13 +108,13 @@ Prices and choice modifiers are **integer euro cents**. The API never submits or
     "categories": [
       {
         "id": 4,
-        "name": "Demo menu — fictional",
+        "name": "Menu",
         "slug": "demo-menu-selection",
         "description": "Made to order and ready for pickup at the counter.",
         "products": [
           {
             "id": 10,
-            "name": "Demo Cheese pastry",
+            "name": "Cheese pastry",
             "slug": "demo-menu-item-0",
             "description": "Flaky layers of hand-stretched dough filled with salty white cheese, baked golden.",
             "ingredients": null,
@@ -126,7 +126,7 @@ Prices and choice modifiers are **integer euro cents**. The API never submits or
             "groups": [
               {
                 "id": 7,
-                "name": "Demo portion",
+                "name": "Portion",
                 "slug": "demo-menu-portion",
                 "description": null,
                 "min_selections": 1,

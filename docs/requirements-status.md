@@ -150,7 +150,7 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 | Administrator, 2 customers, staff with different roles in 2 restaurants | Done | `admin@demo.sofra.invalid`, two customers and staff in all five restaurants are seeded with no usable password; `sofra:demo-passwords` sets one locally, so no credentials are stored in the repo |
 | 15 orders across statuses: now, scheduled, late, cancelled | Done | 18 orders (`OrderDemoSeeder`): pending, accepted, preparing, ready, completed, cancelled and rejected; ASAP and scheduled; one late. Times are relative to when the demo is seeded, so they stay right for a same-day demo |
 | Edge cases: closed branch, full slot, unavailable product, used code | Done | Suspended branch "Oborr (i mbyllur)" with pickup off; a slot with capacity 1 that is full; 6 unavailable dishes, shown as sold out; 3 used pickup codes from completed orders. Checked on a freshly rebuilt demo database on 6 December |
-| Simulated data labelled as demo; permitted images; no real personal data | Done | "Demo …" names, `.invalid` emails; no photos (fallback illustration) |
+| Simulated data labelled as demo; permitted images; no real personal data | Done | "Demo …" restaurant names and a "Demo data" note in every page footer, `.invalid` emails; dishes keep ordinary names; 12 CC0 food photos credited in `backend/database/seeders/assets/demo-photos/CREDITS.md` |
 
 ## 10. Test scenarios T01–T18
 
