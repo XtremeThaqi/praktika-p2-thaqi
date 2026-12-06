@@ -141,11 +141,11 @@ class PublicMenuTest extends TestCase
         $this->assertNull($data['categories'][0]['products'][1]['image_url']);
 
         $product = $data['categories'][0]['products'][0];
-        $this->assertSame(['id', 'name', 'slug', 'description', 'ingredients', 'allergens', 'price_cents', 'prep_minutes', 'image_url', 'groups'], array_keys($product));
+        $this->assertSame(['id', 'name', 'slug', 'description', 'ingredients', 'allergens', 'price_cents', 'prep_minutes', 'image_url', 'is_available', 'groups'], array_keys($product));
+        $this->assertTrue($product['is_available']);
         $this->assertArrayNotHasKey('image_path', $product);
         $this->assertArrayNotHasKey('branch_id', $product);
         $this->assertArrayNotHasKey('station_id', $product);
-        $this->assertArrayNotHasKey('is_available', $product);
 
         $group = $product['groups'][0];
         $this->assertSame(['id', 'name', 'slug', 'description', 'min_selections', 'max_selections', 'choices'], array_keys($group));
@@ -159,7 +159,7 @@ class PublicMenuTest extends TestCase
         $this->assertSame(900, $second->fresh()->price_cents);
     }
 
-    public function test_public_menu_excludes_inactive_unavailable_and_unserviceable_records(): void
+    public function test_public_menu_excludes_inactive_records_and_labels_sold_out_dishes(): void
     {
         $restaurant = $this->approvedRestaurant();
         $branch = $this->branch($restaurant);
@@ -197,8 +197,31 @@ class PublicMenuTest extends TestCase
         $this->product($branch, $emptyCategory, 'Unavailable only', 'unavailable-only', 0, ['is_available' => false]);
 
         $data = $this->getJson("/api/public/branches/{$branch->id}/menu")->assertOk()->json('data');
-        $this->assertSame([$published->id], array_column($data['categories'], 'id'));
-        $this->assertSame(['available-dish'], array_column($data['categories'][0]['products'], 'slug'));
+        // Inactive categories stay hidden; a category of sold-out dishes is still listed.
+        $this->assertSame([$published->id, $emptyCategory->id], array_column($data['categories'], 'id'));
+        $availability = array_column($data['categories'][0]['products'], 'is_available', 'slug');
+        ksort($availability);
+        // Unavailable dishes, and dishes whose required choice cannot be made, are sold out.
+        $this->assertSame([
+            'available-dish' => true,
+            'inactive-required' => false,
+            'too-few-choices' => false,
+            'unavailable-dish' => false,
+        ], $availability);
+        $this->assertSame(['unavailable-only' => false], array_column($data['categories'][1]['products'], 'is_available', 'slug'));
+        $this->assertNotContains('inactive-category-dish', array_column($data['categories'][0]['products'], 'slug'));
+
+        // Labelled is not orderable: the cart quote still refuses every sold-out dish.
+        $soldOut = collect($data['categories'])->flatMap(fn (array $category) => $category['products'])->where('is_available', false);
+        $this->assertCount(4, $soldOut);
+        foreach ($soldOut as $dish) {
+            $quote = $this->postJson("/api/public/branches/{$branch->id}/cart/quote", [
+                'lines' => [['id' => 'line-'.$dish['slug'], 'product_id' => $dish['id'], 'choice_ids' => [], 'quantity' => 1, 'note' => null]],
+            ])->assertOk();
+            $this->assertFalse($quote->json('data.valid'), $dish['slug'].' must not be quotable.');
+        }
+
+        $data['categories'][0]['products'] = array_values(array_filter($data['categories'][0]['products'], fn (array $dish) => $dish['slug'] === 'available-dish'));
 
         $product = $data['categories'][0]['products'][0];
         $this->assertSame([$optional->id], array_column($product['groups'], 'id'));

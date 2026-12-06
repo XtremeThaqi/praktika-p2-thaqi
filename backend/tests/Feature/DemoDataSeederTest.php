@@ -212,13 +212,14 @@ class DemoDataSeederTest extends TestCase
             ->pluck('id');
         $this->assertNotContains($closed->id, $listedBranchIds);
 
-        // The sold-out products must be hidden from the published menu and
+        // The sold-out products must be labelled on the published menu and
         // rejected by the public cart quote that reuses MenuPrice.
         $menu = $this->getJson("/api/public/branches/{$pizzeriaCenter->id}/menu")->assertOk();
-        $publishedSlugs = collect($menu->json('data.categories'))
+        $published = collect($menu->json('data.categories'))
             ->flatMap(fn (array $category) => $category['products'])
-            ->pluck('slug');
-        $this->assertNotContains('demo-menu-item-5', $publishedSlugs);
+            ->pluck('is_available', 'slug');
+        $this->assertFalse($published['demo-menu-item-5']);
+        $this->assertTrue($published->filter()->isNotEmpty());
 
         $soldOut = Product::where('branch_id', $pizzeriaCenter->id)->where('slug', 'demo-menu-item-5')->firstOrFail();
         $quote = $this->postJson("/api/public/branches/{$pizzeriaCenter->id}/cart/quote", [

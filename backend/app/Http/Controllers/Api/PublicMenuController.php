@@ -222,9 +222,10 @@ class PublicMenuController extends Controller
         $categories = MenuCategory::query()
             ->where('branch_id', $branch->id)
             ->where('is_active', true)
-            ->whereHas('products', fn (Builder $products) => $products->where('is_available', true))
+            // Sold-out dishes stay on the menu, labelled, so customers can see what the
+            // restaurant serves; a category is shown while it has any dish at all.
+            ->whereHas('products')
             ->with(['products' => fn ($products) => $products
-                ->where('is_available', true)
                 ->with(['optionGroups' => fn ($groups) => $groups
                     ->with(['choices' => fn ($choices) => $choices->where('is_available', true)])])])
             ->orderBy('sort_order')
@@ -233,7 +234,6 @@ class PublicMenuController extends Controller
 
         $publicCategories = $categories
             ->map(fn (MenuCategory $category) => $this->category($category))
-            ->filter(fn (array $category) => $category['products'] !== [])
             ->values();
 
         return response()->json([
@@ -288,19 +288,20 @@ class PublicMenuController extends Controller
             'description' => $category->description,
             'products' => $category->products
                 ->map(fn (Product $product) => $this->product($product))
-                ->filter()
                 ->values()
                 ->all(),
         ];
     }
 
-    private function product(Product $product): ?array
+    private function product(Product $product): array
     {
+        $serviceable = true;
         foreach ($product->optionGroups as $group) {
             if ($group->pivot->min_selections > 0
                 && (! $group->is_active || $group->choices->count() < $group->pivot->min_selections)) {
-                // A required customization cannot be satisfied, so the dish is not serviceable.
-                return null;
+                // A required customization cannot be satisfied, so the dish cannot be
+                // ordered today: it is shown as sold out, like an unavailable dish.
+                $serviceable = false;
             }
         }
 
@@ -314,6 +315,8 @@ class PublicMenuController extends Controller
             'price_cents' => $product->price_cents,
             'prep_minutes' => $product->prep_minutes,
             'image_url' => $product->image_path ? Storage::disk('public')->url($product->image_path) : null,
+            // false means sold out: listed and labelled, but the cart quote and order refuse it.
+            'is_available' => $product->is_available && $serviceable,
             'groups' => $product->optionGroups
                 ->filter(fn (OptionGroup $group) => $group->is_active
                     && $group->pivot->max_selections > 0

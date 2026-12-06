@@ -106,7 +106,7 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 | QR: random token unlike the public ID, no personal data, scanning alone doesn't close the order, no reuse | Done | `PickupToken`, `PickupHandoverTest` (T13) |
 | Works on phone, tablet and desktop; labelled forms with errors by the field; status in text, not just colour; visible keyboard focus | Done | Checked at 360–1440 px |
 | States: loading, empty menu, closed restaurant, network error, live disconnect, rejected order, overdue deadline | Done | Across `PublicMenuPage`, `CartPage`, `OrderTrackingPage` |
-| State: sold-out product | Partly | Unavailable dishes are hidden from the menu rather than labelled; the cart flags them |
+| State: sold-out product | Done | Sold-out dishes stay on the menu, labelled "Sold out", and cannot be opened or added; the header counts them; the cart and order still refuse them |
 | Double click blocked in the UI and the backend | Done | Disabled buttons; idempotency keys (T05) |
 
 ## 7. Technology and data
@@ -184,4 +184,4 @@ prediction, push and email, offers and loyalty, reviews, "I've arrived".
 3. Admin: user accounts, category editing, platform overview.
 4. Restaurant overview page and in-page branch switching.
 5. README screenshots.
-6. Sold-out dishes labelled on the menu instead of hidden.
+6. ~~Sold-out dishes labelled on the menu instead of hidden~~ (done).
