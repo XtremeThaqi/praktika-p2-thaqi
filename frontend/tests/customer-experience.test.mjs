@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { groupOpeningHours, hourRangeLabel, openingState } from '../src/lib/restaurant-hours.ts'
+import { groupOpeningHours, hasUnlistedWeekday, hourRangeLabel, needsTimeZoneNote, openingState } from '../src/lib/restaurant-hours.ts'
 import {
   accountSummary,
   customerStatusLabel,
@@ -33,11 +33,13 @@ test('opening hours consolidate only identical adjacent days', () => {
   const grouped = groupOpeningHours([...weekdays, ...weekend])
 
   assert.deepEqual(grouped.map((group) => group.label), ['Monday–Friday', 'Saturday and Sunday'])
+  assert.deepEqual(grouped.map((group) => group.shortLabel), ['Mon–Fri', 'Sat–Sun'])
   assert.equal(grouped[0].ranges, '09:00–18:00')
   assert.equal(grouped[1].ranges, '10:00–16:00')
 
   const everyDay = groupOpeningHours([1, 2, 3, 4, 5, 6, 7].map((day) => hours(day, '09:00', '23:00')))
   assert.deepEqual(everyDay.map((group) => group.label), ['Every day'])
+  assert.deepEqual(everyDay.map((group) => group.shortLabel), ['Every day'])
 
   // Different shifts are never merged into one label.
   const mixed = groupOpeningHours([
@@ -47,7 +49,17 @@ test('opening hours consolidate only identical adjacent days', () => {
     hours(1, '19:00', '23:00'),
   ])
   assert.deepEqual(mixed.map((group) => group.label), ['Monday', 'Tuesday', 'Wednesday'])
+  assert.deepEqual(mixed.map((group) => group.shortLabel), ['Mon', 'Tue', 'Wed'])
   assert.equal(mixed[0].ranges, '09:00–18:00, 19:00–23:00')
+})
+
+test('the closed-days and timezone notes appear only when they apply', () => {
+  assert.equal(hasUnlistedWeekday([1, 2, 3, 4, 5, 6, 7].map((day) => hours(day, '09:00', '18:00'))), false)
+  assert.equal(hasUnlistedWeekday([1, 2, 3, 4, 5, 6].map((day) => hours(day, '09:00', '18:00'))), true)
+  assert.equal(hasUnlistedWeekday([]), true)
+  assert.equal(needsTimeZoneNote('Europe/Belgrade', 'Europe/Belgrade'), false)
+  assert.equal(needsTimeZoneNote('Europe/Belgrade', 'America/New_York'), true)
+  assert.equal(needsTimeZoneNote('Europe/Belgrade', null), true)
 })
 
 test('overnight ranges are labelled and grouped', () => {
