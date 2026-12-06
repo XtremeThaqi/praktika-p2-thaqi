@@ -4,8 +4,10 @@ import { ApiError } from '../lib/api'
 import {
   dishCount,
   euro,
+  isSoldOut,
   phoneHref,
   publicMenu,
+  soldOutCount,
   type PublicCategory,
   type PublicMenu,
   type PublicProduct,
@@ -140,7 +142,39 @@ function MobileCategoryNav({ categories, activeCategory, onSelect }: {
   )
 }
 
+/** A sold-out dish stays in its place on the menu, labelled, and cannot be opened or added. */
+function SoldOutCard({ product }: { product: PublicProduct }) {
+  return (
+    <li>
+      <div
+        id={`menu-product-${product.id}`}
+        className="flex h-full w-full scroll-mt-[9rem] gap-4 rounded-sofra border border-dashed border-sofra-line bg-sofra-field/60 p-4 text-left lg:scroll-mt-24"
+      >
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="break-words font-display text-lg leading-snug text-sofra-ink sm:text-xl">{product.name}</span>
+          {product.description && <span className="mt-1.5 line-clamp-2 text-sm leading-6 text-sofra-muted">{product.description}</span>}
+          {product.allergens && <span className="mt-1.5 line-clamp-1 text-xs leading-5 text-sofra-muted">Allergens: {product.allergens}</span>}
+          <span aria-hidden="true" className="block min-h-3 flex-1" />
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="inline-flex items-center rounded-full border border-sofra-ink/70 px-2.5 py-0.5 text-xs font-semibold text-sofra-ink">Sold out</span>
+            <span className="text-sm tabular-nums text-sofra-muted">{euro(product.price_cents)}</span>
+          </span>
+        </span>
+        <span className="relative h-24 w-24 shrink-0 sm:h-28 sm:w-28">
+          <ProductMedia
+            imageUrl={product.image_url}
+            name={product.name}
+            decorative
+            className="h-full w-full overflow-hidden rounded-sofra-sm opacity-60 grayscale"
+          />
+        </span>
+      </div>
+    </li>
+  )
+}
+
 function ProductCard({ product, onOpen }: { product: PublicProduct; onOpen: () => void }) {
+  if (isSoldOut(product)) return <SoldOutCard product={product} />
   const customizable = product.groups.length > 0
   return (
     <li>
@@ -295,6 +329,7 @@ function MenuContent({ branchId }: { branchId: number }) {
   }
 
   const dishes = dishCount(menu)
+  const soldOut = soldOutCount(menu)
   const heroImage = menu.categories.flatMap((category) => category.products).find((product) => product.image_url)?.image_url ?? null
   const address = [menu.branch.address_line_1, menu.branch.address_line_2, menu.branch.city].filter(Boolean).join(', ')
   const opening = openingState(menu.branch.opening_hours, menu.branch.timezone)
@@ -326,7 +361,7 @@ function MenuContent({ branchId }: { branchId: number }) {
             </li>}
             <li>{address}</li>
             {phone && <li><a href={`tel:${phoneHref(phone)}`} className="underline decoration-sofra-on-teal-muted/60 underline-offset-4 transition-colors duration-200 hover:text-sofra-on-teal">{phone}</a></li>}
-            <li className="tabular-nums">{dishes} {dishes === 1 ? 'dish' : 'dishes'} · prices in EUR</li>
+            <li className="tabular-nums">{dishes} {dishes === 1 ? 'dish' : 'dishes'}{soldOut > 0 && ` · ${soldOut} sold out`} · prices in EUR</li>
           </ul>
         </div>
       </section>

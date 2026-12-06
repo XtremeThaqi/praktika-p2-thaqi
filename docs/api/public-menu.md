@@ -119,6 +119,7 @@ Prices and choice modifiers are **integer euro cents**. The API never submits or
             "price_cents": 250,
             "prep_minutes": 10,
             "image_url": null,
+            "is_available": true,
             "groups": [
               {
                 "id": 7,
@@ -145,12 +146,14 @@ Prices and choice modifiers are **integer euro cents**. The API never submits or
 
 The menu is built from persisted customer-facing records only:
 
-- Inactive categories are omitted.
-- Categories with no remaining available products are omitted.
-- Unavailable products are omitted.
+- Inactive categories are omitted, with their products.
+- Categories with no products are omitted. A category whose dishes are all sold out is still listed.
+- Sold-out products stay on the menu in their usual place with `"is_available": false`, so customers can see them. The menu labels them "Sold out" and they cannot be opened or added to the cart. The cart quote and order placement still refuse them.
 - Only available choices are returned.
 - Inactive option groups, groups with `max_selections = 0`, and groups with no available choices are omitted.
-- If a **required** group (`min_selections > 0`) is inactive or has fewer available choices than its minimum, the product is omitted because the requirement cannot be satisfied. Optional groups never hide a product, including when they are inactive or have no available choices.
+- If a **required** group (`min_selections > 0`) is inactive or has fewer available choices than its minimum, the requirement cannot be satisfied, so the product is returned as sold out (`"is_available": false`). Optional groups never affect a product, including when they are inactive or have no available choices.
+
+Search by dish name on `GET /api/public/branches` and `available_products_count` still match and count only dishes that can be ordered.
 
 Category, product, assigned group, group choice and opening-hour order follows persisted `sort_order` (or weekday) and then ID. The controller eager-loads restaurant, opening hours, category products, assigned groups and choices, so menu query count does not grow with the number of products; the feature test asserts a constant query count.
 
