@@ -134,6 +134,7 @@ function MenuContent({ id }: { id: number }) {
     { label: 'Branch', to: `/manage/branches/${id}` },
     { label: 'Orders', to: `/manage/branches/${id}/orders` },
     { label: 'Menu', to: `/manage/branches/${id}/menu`, active: true },
+    { label: 'Staff', to: `/manage/branches/${id}/staff` },
     { label: 'Reports', to: `/manage/branches/${id}/reports` },
     { label: 'Account', to: '/account' },
   ]

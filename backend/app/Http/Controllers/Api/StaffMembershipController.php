@@ -8,26 +8,53 @@ use App\Models\StaffMembership;
 use App\Models\User;
 use App\Support\StaffMembershipManager;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class StaffMembershipController extends Controller
 {
+    /**
+     * One answer for every address that cannot be added, so the form never tells
+     * a manager whether an email is registered, privileged or already a manager.
+     */
+    public const EMAIL_NOT_ADDED = 'This person could not be added. Check the email address, or ask them to create a Sofra account with it first.';
+
     public function store(Request $request, Branch $branch, StaffMembershipManager $manager): JsonResponse
     {
         Gate::authorize('manageMemberships', $branch);
-        $this->rejectUnexpected($request, ['user_id', 'role', 'station_id']);
+        $this->rejectUnexpected($request, ['user_id', 'email', 'role', 'station_id']);
 
         $roles = $this->assignableRoles($request);
         $data = $request->validate([
-            'user_id' => ['required', 'integer', 'exists:users,id'],
+            // Staff are added by account ID or by the email they registered with: exactly one.
+            'user_id' => ['required_without:email', 'prohibits:email', 'integer', 'exists:users,id'],
+            'email' => ['required_without:user_id', 'string', 'email:rfc', 'max:254'],
             'role' => ['required', 'string', Rule::in($roles)],
             'station_id' => ['sometimes', 'nullable', 'integer', Rule::exists('stations', 'id')->where('branch_id', $branch->id)],
         ]);
         if (($data['station_id'] ?? null) !== null && $data['role'] !== StaffMembership::ROLE_KITCHEN) {
             throw ValidationException::withMessages(['station_id' => 'Only kitchen staff can be assigned to a station.']);
+        }
+
+        if (array_key_exists('email', $data)) {
+            $actor = $request->user();
+            $target = User::whereRaw('lower(email) = ?', [Str::lower(trim($data['email']))])->first();
+            // Unknown, administrator and own addresses, and existing managers, all get
+            // the same validation answer rather than a 404 or 403 that would tell them apart.
+            if (! $target || (! $actor->is_platform_admin && ($target->is_platform_admin || $target->id === $actor->id))) {
+                throw ValidationException::withMessages(['email' => self::EMAIL_NOT_ADDED]);
+            }
+            try {
+                $membership = $manager->assign($actor, $branch, $target, $data['role'], $data['station_id'] ?? null);
+            } catch (AuthorizationException) {
+                throw ValidationException::withMessages(['email' => self::EMAIL_NOT_ADDED]);
+            }
+
+            return response()->json(['data' => $this->payload($membership)], 201);
         }
 
         $membership = $manager->assign(
