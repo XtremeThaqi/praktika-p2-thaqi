@@ -39,6 +39,21 @@ class AdminUserManagementTest extends TestCase
         $this->assertNull($user->fresh()->suspended_at);
     }
 
+    public function test_the_migration_rolls_back_and_reapplies_cleanly(): void
+    {
+        $user = User::factory()->create(['name' => 'Kept Account']);
+        $user->forceFill(['suspended_at' => now()])->save();
+        $migration = require database_path('migrations/2026_12_06_000002_add_suspended_at_to_users_table.php');
+
+        $migration->down();
+        $this->assertFalse(Schema::hasColumn('users', 'suspended_at'));
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'name' => 'Kept Account']);
+
+        $migration->up();
+        $this->assertTrue(Schema::hasColumn('users', 'suspended_at'));
+        $this->assertNull($user->fresh()->suspended_at, 'Reapplying leaves every account active.');
+    }
+
     public function test_an_administrator_lists_and_filters_accounts_without_private_fields(): void
     {
         $admin = $this->admin();
