@@ -266,6 +266,7 @@ export function AccountPage() {
     {staff && <section id="branches" className="mt-14 scroll-mt-24 border-t border-sofra-line pt-10" aria-labelledby="branches-heading" aria-busy={status === 'loading'}>
       <h2 id="branches-heading" className="font-display text-2xl text-sofra-teal">Your branches</h2>
       <p className="mt-1 text-sm text-sofra-muted">Branches you work at.</p>
+      {user?.is_platform_admin && <Link className={buttonStyles({ variant: 'secondary', size: 'sm', className: 'mt-4 mr-3' })} to="/admin/overview">Platform overview</Link>}
       {user?.is_platform_admin && <Link className={buttonStyles({ variant: 'secondary', size: 'sm', className: 'mt-4' })} to="/admin/restaurants">Manage restaurants</Link>}
       {user?.is_platform_admin && <Link className={buttonStyles({ variant: 'secondary', size: 'sm', className: 'mt-4 ml-3' })} to="/admin/categories">Restaurant types</Link>}
       {user?.is_platform_admin && <Link className={buttonStyles({ variant: 'secondary', size: 'sm', className: 'mt-4 ml-3' })} to="/admin/users">User accounts</Link>}
