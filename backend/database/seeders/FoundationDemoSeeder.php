@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\BusinessCategory;
 use App\Models\OpeningHour;
@@ -151,6 +152,8 @@ class FoundationDemoSeeder extends Seeder
             );
         }
 
+        $this->ensureAdministrator();
+
         $pizzeria = Restaurant::where('slug', 'demo-pizzeria-ardhi')->firstOrFail();
         $pizzeriaCenter = Branch::where('restaurant_id', $pizzeria->id)->where('slug', 'qender')->firstOrFail();
         $pizzeriaStation = Branch::where('restaurant_id', $pizzeria->id)->where('slug', 'stacion')->firstOrFail();
@@ -206,6 +209,40 @@ class FoundationDemoSeeder extends Seeder
     {
         return $branch->address_line_1 !== null
             && str_starts_with($branch->address_line_1, self::BRANCH_ADDRESS_PREFIX);
+    }
+
+    public const ADMIN_EMAIL = 'admin@demo.sofra.invalid';
+
+    /**
+     * The fictional platform administrator. Like the other demo accounts it has
+     * no usable password until sofra:demo-passwords sets one. Admin rights are
+     * granted only to the account this seeder creates, and that is audited the
+     * same way as sofra:admin-create.
+     */
+    private function ensureAdministrator(): void
+    {
+        $admin = User::firstOrCreate(
+            ['email' => self::ADMIN_EMAIL],
+            ['name' => 'Demo Administrator', 'password' => Str::random(48)],
+        );
+
+        if ($admin->wasRecentlyCreated) {
+            $admin->forceFill(['is_platform_admin' => true])->save();
+            AuditLog::create([
+                'actor_user_id' => null,
+                'subject_type' => 'user',
+                'subject_id' => $admin->id,
+                'action' => 'administrator_provisioned_demo',
+                'before_state' => null,
+                'after_state' => ['is_platform_admin' => true],
+            ]);
+
+            return;
+        }
+
+        if (! $admin->is_platform_admin) {
+            throw new \RuntimeException('The reserved demo administrator address '.self::ADMIN_EMAIL.' belongs to a non-administrator account.');
+        }
     }
 
     private function ensureOpeningHours(Branch $branch, array $schedule): void

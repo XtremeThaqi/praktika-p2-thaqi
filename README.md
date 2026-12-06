@@ -56,7 +56,7 @@ npm run dev -- --host 127.0.0.1 --port 5173
 
 Open `http://127.0.0.1:5173`. Register or sign in through the React UI. Use the same `127.0.0.1` hostname on both ports. The home page requests the health API; this only reports API availability. Use `php artisan migrate:status` for database connectivity.
 
-An administrator created through `php artisan sofra:admin-create` can open `/admin/restaurants` to create and review restaurants, approve or suspend them, and add branches. A user with an active manager membership can open an assigned branch from `/account` to update its profile, opening hours, pickup settings, and menu. The menu route is `/manage/branches/{id}/menu`. A manager can open `/manage/branches/{id}/reports` for branch-scoped order, revenue, product and preparation analytics over an inclusive date range in the branch timezone. Anyone can browse published menus at `/menu` and open a branch menu at `/menu/{id}` without an account. A user with an active kitchen membership can open `/kitchen/branches/{id}/orders`; a pickup membership opens `/pickup/branches/{id}` to verify the customer's QR/manual code, record payment and confirm handover. See the [management API contract](docs/api/restaurant-management.md), [menu API contract](docs/api/menu-management.md), [public menu API contract](docs/api/public-menu.md), [pickup/payment/handover API contract](docs/api/pickup-handover.md), [branch reports API contract](docs/api/branch-reports.md), [Day 17 security review](docs/security-review.md), and [design system](docs/design-system.md).
+An administrator (the demo's `admin@demo.sofra.invalid`, or one created through `php artisan sofra:admin-create`) can open `/admin/restaurants` to create and review restaurants, approve or suspend them, and add branches. A user with an active manager membership can open an assigned branch from `/account` to update its profile, opening hours, pickup settings, and menu. The menu route is `/manage/branches/{id}/menu`. A manager can open `/manage/branches/{id}/reports` for branch-scoped order, revenue, product and preparation analytics over an inclusive date range in the branch timezone. Anyone can browse published menus at `/menu` and open a branch menu at `/menu/{id}` without an account. A user with an active kitchen membership can open `/kitchen/branches/{id}/orders`; a pickup membership opens `/pickup/branches/{id}` to verify the customer's QR/manual code, record payment and confirm handover. See the [management API contract](docs/api/restaurant-management.md), [menu API contract](docs/api/menu-management.md), [public menu API contract](docs/api/public-menu.md), [pickup/payment/handover API contract](docs/api/pickup-handover.md), [branch reports API contract](docs/api/branch-reports.md), [Day 17 security review](docs/security-review.md), and [design system](docs/design-system.md).
 
 Product image uploads require a writable PHP `upload_tmp_dir`. On XAMPP Windows, check that the configured directory exists and the PHP process can write to it. If uploads report a temporary-file warning, set this in the PHP configuration used by the server and restart PHP; `php -i` shows the active value. Keep `backend/storage/app/public` writable and run `php artisan storage:link` once to display uploaded images. Never commit the uploaded files.
 
@@ -78,11 +78,10 @@ php artisan key:generate
 # Configure DB_DATABASE, DB_USERNAME, DB_PASSWORD and the Reverb/Frontend values in .env.
 php artisan migrate
 php artisan sofra:demo-seed
-php artisan sofra:admin-create
 php artisan sofra:demo-passwords
 ```
 
-`sofra:admin-create` asks for the administrator email, name and password interactively. `sofra:demo-passwords` asks once for a local password for the five fictional foundation accounts. Neither command writes credentials to the repository or the seeders. Do not use a real password for demo accounts.
+The demo seed creates six fictional accounts, the platform administrator included, all with no usable password. `sofra:demo-passwords` asks once for a local password and sets it on all six. For a real administrator outside the demo, `php artisan sofra:admin-create` asks for the email, name and password interactively. Neither command writes credentials to the repository or the seeders. Do not use a real password for demo accounts.
 
 The demo dataset contains only fictional records marked in the database:
 
@@ -101,13 +100,14 @@ The demo dataset contains only fictional records marked in the database:
 
   On a weekday at 10:00 three branches are open, at 15:00 five, at 21:00 four, and after 23:00 only the fast-food branch. Scheduled demo orders always use slots inside the branch's hours. Hours a manager has edited are kept when the demo is seeded again.
 - 36 persisted products, 12 option groups and required/optional choices. Six products are deliberately unavailable/sold out.
-- Five fictional `.invalid` accounts, 14 staff memberships across the restaurants, and 18 persisted demonstration orders covering pending, accepted, preparing, ready, completed, cancelled, rejected, immediate, scheduled and overdue preparation.
+- Six fictional `.invalid` accounts (one platform administrator, three staff, two customers), 14 staff memberships across the restaurants, and 18 persisted demonstration orders covering pending, accepted, preparing, ready, completed, cancelled, rejected, immediate, scheduled and overdue preparation.
 - Real edge-case records for a closed branch, a fully reserved pickup slot and consumed pickup codes.
 
-The five fictional accounts are:
+The six fictional accounts are:
 
 | Email | Demonstration role |
 | --- | --- |
+| `admin@demo.sofra.invalid` | Platform administrator: restaurants, branches and approvals at `/admin/restaurants` |
 | `manager@demo.sofra.invalid` | Branch manager |
 | `kitchen@demo.sofra.invalid` | Kitchen staff |
 | `pickup@demo.sofra.invalid` | Pickup staff |
