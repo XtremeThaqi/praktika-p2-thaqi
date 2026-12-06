@@ -96,7 +96,7 @@ export function BranchOverviewPage() {
         <SectionHeader id="today-title" title="Right now" description="Live orders at this branch. Collected counts today in the branch’s timezone." />
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
           {tiles.map((tile) => <li key={tile.key} className={`rounded-sofra border border-l-4 border-sofra-line bg-sofra-paper p-4 sm:p-5 ${tileTone[tile.tone]} ${tile.key === 'completed_today' ? 'col-span-2 lg:col-span-1' : ''}`}>
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-sofra-muted">{tile.label}</p>
+            <p className="text-sm font-semibold text-sofra-muted">{tile.label}</p>
             <p className={`mt-2 font-display text-4xl leading-none tabular-nums ${tile.emphasis ? (tile.tone === 'danger' ? 'text-sofra-error' : 'text-sofra-warning') : 'text-sofra-teal'}`}>{tile.value}</p>
             <p className="mt-2 text-xs leading-5 text-sofra-muted">{tile.detail}</p>
           </li>)}

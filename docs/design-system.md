@@ -4,12 +4,13 @@ Sofra has one identity across the customer, staff and admin screens: deep teal a
 
 ## Reusable choices
 
-- **Typography:** Fraunces for page and section titles and large figures; DM Sans for everything else. Sentence case throughout; small uppercase tracking only for eyebrows, badges and the workspace nav. Numbers that are compared (prices, counts, times) use `tabular-nums`.
+- **Typography:** Fraunces for page and section titles and large figures; DM Sans for everything else. Sentence case throughout. Customer pages keep a few small uppercase eyebrows; staff and admin screens use none, so nav, filters, badges and labels read as plain sentence-case text. Numbers that are compared (prices, counts, times) use `tabular-nums`.
 - **Colour:** teal (`#0f3f49`) for headings, links and dark hero surfaces; ivory and paper for working surfaces; paprika (`#c8402a`) for the primary action; saffron (`#e9a93a`) for highlights on dark surfaces. Status colours (warning, success, error, info) always come with words, never colour alone. Text meets WCAG AA contrast.
 - **Spacing and shape:** generous page margins; `rounded-sofra` cards with a thin line border; shadows only on raised elements such as the order summary and featured cards.
 - **Status:** `StatusBadge` gives every order, restaurant, account and staff state a word and a tone. Operational cards carry a coloured left border by status (pending, in the kitchen, ready, error).
 - **Controls:** visible labels, native keyboard behaviour, a 44 px minimum touch target, a visible focus ring, and disabled states while saving. Lifecycle actions (reject, suspend, deactivate) use `ManagementActionDialog`, with an 8–500 character reason where the API requires one.
 - **Times:** one formatter (`src/lib/time-format.ts`) for customers and staff: 24-hour clock in the branch timezone (Europe/Belgrade), whatever the browser's locale or zone. Today shows the time alone (`15:21`), tomorrow `Tomorrow 10:30`, other days a short date (`4 Dec, 19:37`), and dates without a time `6 Dec 2026`. Native date and time inputs still follow the browser's own settings.
+- **Staff workspaces:** the header drops customer links (Menus, Your orders, notifications, Cart) and keeps Your branches and Sign out. Kitchen cards are read from a distance: a large order number, one timer (`12 min left` or `Late by 8 min`), items with their options, and one main action for the next step, sorted by deadline. The pickup screen opens with the code field focused and the ready queue below. ASAP orders say "As soon as possible", never "Not set".
 - **States:** loading, empty, error and success are written out in text, and failed loads can be retried.
 - **Motion:** short colour and opacity transitions only; `prefers-reduced-motion: reduce` turns them off.
 - **Responsive layout:** checked at 360, 390, 768, 1280 and 1440 px. One column on phones, two or more from tablet width, with no horizontal scrolling.
