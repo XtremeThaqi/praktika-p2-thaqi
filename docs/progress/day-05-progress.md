@@ -4,7 +4,7 @@ Date: November 14, 2026. Branch: `feat/day-05-menu-architecture`.
 
 Reviewed merged Days 1–4, progress reports, schema/ER/auth/design documentation, models, policies, factories, migrations and tests, and all 15 pages of the local specification. Main was fast-forwarded to `f16a75d` before branching.
 
-Implemented six additive menu migrations, six models/factories (including a custom assignment pivot), sorted relationships on Branch and menu models, composite foreign keys for branch ownership, range constraints, model-save validation, persisted-price customization validation, and a management authorization helper using the existing branch policy. Added a dedicated transactional, repeatable fictional menu seeder. Full design and Day 6 requirements are in [menu-architecture.md](database/menu-architecture.md).
+Implemented six additive menu migrations, six models/factories (including a custom assignment pivot), sorted relationships on Branch and menu models, composite foreign keys for branch ownership, range constraints, model-save validation, persisted-price customization validation, and a management authorization helper using the existing branch policy. Added a dedicated transactional, repeatable fictional menu seeder. Full design and Day 6 requirements are in [menu-architecture.md](../database/menu-architecture.md).
 
 ## Executed verification
 

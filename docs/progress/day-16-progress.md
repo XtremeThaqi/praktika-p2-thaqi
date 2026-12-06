@@ -56,7 +56,7 @@ Frontend:
 Documentation:
 
 - `docs/api/branch-reports.md` (new)
-- `docs/day-16-progress.md` (new)
+- `docs/progress/day-16-progress.md` (new)
 - `README.md`
 
 ## Tests

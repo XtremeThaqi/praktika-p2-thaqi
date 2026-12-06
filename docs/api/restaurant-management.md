@@ -29,7 +29,7 @@ All paths require a Sanctum session, JSON `Accept`, and CSRF on writes. Success 
 
 Category changes are audited as `business_category_created`, `business_category_updated`, `business_category_deactivated` and `business_category_reactivated`, with the before and after name, slug, description and active state. A save that changes nothing writes no entry. The administrator's screen is `/admin/categories`.
 
-Account suspensions are audited as `user_suspended` (with the reason) and `user_reactivated`; see [authentication.md](../authentication.md#suspended-accounts) for what a suspension does to open sessions and sign-in. The administrator's screen is `/admin/users`.
+Account suspensions are audited as `user_suspended` (with the reason) and `user_reactivated`; see [authentication.md](../security/authentication.md#suspended-accounts) for what a suspension does to open sessions and sign-in. The administrator's screen is `/admin/users`.
 
 Restaurant creation requires an active database `business_category_id`, `name`, and globally unique lowercase hyphenated `slug`. Optional fields: `description`, `contact_email`, `contact_phone`. Profile updates accept those same fields. The status and approval columns cannot be supplied as profile fields. Rejected restaurants are terminal in Day 4; a new submission would need a future explicit workflow. Reactivation retains the original approval actor and time; the reactivation audit event records the new actor and time. Suspending a restaurant does not erase branches or existing work.
 

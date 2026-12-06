@@ -34,7 +34,7 @@ The remaining page 10 controls were verified in place, including:
 - status history authors/timestamps and safe audit snapshots;
 - deactivation rather than deletion for historical records.
 
-The full matrix is in [security-review.md](security-review.md).
+The full matrix is in [security-review.md](../security/security-review.md).
 
 ## Tests
 

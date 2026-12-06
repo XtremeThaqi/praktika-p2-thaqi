@@ -1,6 +1,6 @@
 # Requirements status: Projekti 02
 
-Every requirement in `docs/Projekti-02.pdf` (version 1.2), checked against the code on
+Every requirement in `docs/project/Projekti-02.pdf` (version 1.2), checked against the code on
 `main` on 6 December 2026, after the last feature merge (#38). **Done** = built and working.
 **Partly** = some of it is built. **Missing** = not built. Optional extensions (section 11)
 are listed at the end and are not required.
@@ -98,7 +98,7 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 
 | Requirement | Status | Where |
 | --- | --- | --- |
-| Wolt Kosova analysed with 3–5 examples; own name and identity | Done | `docs/design-system.md` |
+| Wolt Kosova analysed with 3–5 examples; own name and identity | Done | `docs/frontend/design-system.md` |
 | Public pages: home, search and filters, restaurant profile, branch choice, menu, product detail | Partly | In-page branch choice is done; there is no separate restaurant profile page, as the menu page's header serves as one |
 | Customer pages: sign-up/sign-in, cart, summary, time choice, tracking, history, profile | Done | `AuthPage`, `CartPage`, `OrderTrackingPage`, `AccountPage` |
 | Restaurant pages: overview, orders, kitchen, QR pickup, menu, stations, staff, hours, capacity | Done | `BranchOverviewPage` (`/manage/branches/{id}/overview`, "Përmbledhja"): orders waiting, in the kitchen, ready, late and collected today, the next six pickups, and links to every branch screen; the rest were already built |
@@ -126,7 +126,7 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 | Requirement | Status | Where |
 | --- | --- | --- |
 | Hashed passwords; secrets in `.env`, not Git | Done | `.env.example` has no secrets |
-| Server validation and authorisation on every endpoint and channel | Done | `docs/security-review.md` |
+| Server validation and authorisation on every endpoint and channel | Done | `docs/security/security-review.md` |
 | Photo upload checks type and size | Done | JPEG/PNG/WebP, 5 MB, max 6000 px |
 | Notes treated as text | Done | Escaped by React; never rendered as HTML |
 | Rate limits on sign-in, ordering and code checks | Done | `throttle:auth-login`, `order-create`, `pickup-verify` |
@@ -154,7 +154,7 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 
 ## 10. Test scenarios T01–T18
 
-Done. All 18 are mapped to tests in `docs/acceptance-test-matrix.md`, and every cited test
+Done. All 18 are mapped to tests in `docs/testing/acceptance-test-matrix.md`, and every cited test
 exists and passed on 6 December (see **Final verification** there). T07 and T10 also
 passed in a real browser, and T17 passed a physical restart. T01 covers search, category,
 city, open now, sort and pagination (`PublicDiscoveryFilterTest`, `PublicOpenNowTest`).
@@ -173,10 +173,10 @@ prediction, push and email, offers and loyalty, reviews, "I've arrived".
 | Requirement | Status | Where |
 | --- | --- | --- |
 | README: install, architecture, demo accounts, how to start React, Laravel and WebSocket | Done | `README.md` |
-| README screenshots | Done | 11 screenshots of the final UI with fictional data in `docs/screenshots/`, shown in the README |
+| README screenshots | Done | 11 screenshots of the final UI with fictional data in `docs/screenshots/`; three are shown in the README and all 11 in `docs/operations/setup.md` |
 | Migrations/seeders; `.env.example` without secrets; ER; API and status docs; test report | Done | `docs/` |
-| Production processes (Reverb, queue worker) | Done | `docs/deployment-notes.md`; the README's queue worker section gives the command |
-| Demo video or live demo; 7–10 minute presentation | Partly | `docs/demo-runbook.md` and `docs/final-presentation-outline.md`; the three-device demonstration was done on 2 December. The video and slides are made outside the repo |
+| Production processes (Reverb, queue worker) | Done | `docs/operations/deployment-notes.md`; the README's quick start and `docs/operations/setup.md` give the command |
+| Demo video or live demo; 7–10 minute presentation | Partly | `docs/operations/demo-runbook.md` and `docs/project/final-presentation-outline.md`; the three-device demonstration was done on 2 December. The video and slides are made outside the repo |
 | Work on branches, merged to `main` by pull request | Done | Every feature was merged through a pull request with a merge commit after CI passed (most recently #31–#38) |
 
 ## Still open

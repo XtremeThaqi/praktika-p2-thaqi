@@ -41,7 +41,7 @@ No existing order, payment, status-history or notification row is rewritten. The
 - `POST /api/pickup/branches/{branch}/orders/{order}/payment` — record payment at pickup.
 - `POST /api/pickup/branches/{branch}/orders/{order}/handover` — atomic completion.
 
-The full contract, status codes and error codes are in [pickup-handover.md](api/pickup-handover.md).
+The full contract, status codes and error codes are in [pickup-handover.md](../api/pickup-handover.md).
 
 ## Frontend
 

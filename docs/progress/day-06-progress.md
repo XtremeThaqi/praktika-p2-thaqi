@@ -4,7 +4,7 @@ Date: November 15, 2026. Branch: `feat/day-06-menu-management`. Local `main` was
 
 ## Delivered
 
-- Sanctum-protected, branch-scoped list/detail/create/update endpoints for categories, products, stations and reusable option groups; choice writes; full product/group assignment replacement; product image upload, replacement and removal. See [API contract](api/menu-management.md).
+- Sanctum-protected, branch-scoped list/detail/create/update endpoints for categories, products, stations and reusable option groups; choice writes; full product/group assignment replacement; product image upload, replacement and removal. See [API contract](../api/menu-management.md).
 - Server validation for slugs, integer-cent prices/modifiers, branch-owned IDs, active station assignment, selection bounds, required available choices, image type/content/size and writable field allowlists. Active managers can manage only their assigned branch; administrators have platform access. Failed writes do not persist success audits. No hard delete was added.
 - React route `/manage/branches/:branchId/menu`, linked from account and branch management. Real API lists, search/filter/pagination, product editor, image preview, category/station/group/choice editors, assignment controls, loading/empty/error/success states and unsaved-change dialog use Sofra's existing design system. Requests include Sanctum cookies and CSRF. A later list response cannot replace a newer one; changing branch IDs remounts the editor.
 - Product image files use random names under the public Laravel disk and require `php artisan storage:link`. Image removal/replacement clean up prior files after successful database writes. Uploaded files, `.env`, the PDF and build output remain ignored.

@@ -12,6 +12,6 @@
 .tmp-pdf/
 .tmp-browser/
 .superdesign/
-docs/*.pdf
+docs/**/*.pdf
 .DS_Store
 Thumbs.db

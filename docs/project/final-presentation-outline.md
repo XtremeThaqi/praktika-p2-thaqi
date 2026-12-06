@@ -1,6 +1,6 @@
 # Final presentation outline — Days 21–24
 
-Target: **7–10 minutes of talk + 3–5 minutes of live demonstration**. This outline reflects the Day 24 state: checkout, T07 and T10 are browser-verified on a single machine; the physical three-device demonstration was completed on 2026-12-02 across three devices. See [`final-acceptance-report.md`](final-acceptance-report.md) for the evidence.
+Target: **7–10 minutes of talk + 3–5 minutes of live demonstration**. This outline reflects the Day 24 state: checkout, T07 and T10 are browser-verified on a single machine; the physical three-device demonstration was completed on 2026-12-02 across three devices. See [`final-acceptance-report.md`](../testing/final-acceptance-report.md) for the evidence.
 
 > Say clearly in the talk which evidence is browser-based (single machine) and which is physical-device (completed on 2026-12-02). Do not present the single-machine rehearsal as the three-device demonstration.
 
@@ -55,7 +55,7 @@ Target: **7–10 minutes of talk + 3–5 minutes of live demonstration**. This o
 
 ### Slide 7 — Remaining work and recommendation (1:00)
 
-- Run the physical three-device demonstration script from `docs/demo-runbook.md` if a fresh assessment is required; all prior browser and automated evidence is already on record.
+- Run the physical three-device demonstration script from `docs/operations/demo-runbook.md` if a fresh assessment is required; all prior browser and automated evidence is already on record.
 - Decide the Pint baseline (dedicated formatting change or reviewed exception).
 - Recommendation: **CHANGES REQUIRED** — Pint baseline decision unresolved; software scope is otherwise verified and the physical three-device demonstration was completed on 2026-12-02.
 
@@ -88,7 +88,7 @@ Target: **7–10 minutes of talk + 3–5 minutes of live demonstration**. This o
 
 - **No live update:** do not claim it. Note it as a deviation, click **Refresh order**, and state that the API remains authoritative.
 - **No pending order:** create one through the checkout UI; do not insert rows manually.
-- **Reverb or API restart needed:** use the T17 script in `docs/demo-runbook.md`; show the health endpoint before and after.
+- **Reverb or API restart needed:** use the T17 script in `docs/operations/demo-runbook.md`; show the health endpoint before and after.
 - **Time short:** skip the deadline change and restart; keep checkout → accept → live update → offline/reconnect → pickup.
 
 ## Q&A preparation

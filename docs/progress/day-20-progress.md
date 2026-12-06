@@ -151,7 +151,7 @@ MariaDB was not required for the demo-seeder verification: the changes use Eloqu
 ## Documentation
 
 - `README.md`: Day 20 status, complete local setup sequence, demo command, fictional records, accounts (emails only), order coverage and pending manual checks. `db:seed` is now documented as the small foundation seeder rather than the full demo.
-- `docs/demo-runbook.md`: exact page-14 three-device sequence, routes, roles, expected results, evidence, pass/fail boxes and notes for T07, T10, T17 and the final flow.
+- `docs/operations/demo-runbook.md`: exact page-14 three-device sequence, routes, roles, expected results, evidence, pass/fail boxes and notes for T07, T10, T17 and the final flow.
 - `docs/database/menu-architecture.md`: current menu demo counts and the new demo command.
 - This report.
 
