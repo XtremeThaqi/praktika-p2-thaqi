@@ -119,6 +119,7 @@ export function RestaurantManagementPage() {
 
   const navItems = [
     { label: 'Restaurants', to: '/admin/restaurants', active: true },
+    { label: 'Restaurant types', to: '/admin/categories' },
     { label: 'Account', to: '/account' },
   ]
 

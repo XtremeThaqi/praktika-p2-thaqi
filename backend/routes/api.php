@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BranchManagementController;
 use App\Http\Controllers\Api\BranchReportController;
+use App\Http\Controllers\Api\BusinessCategoryController;
 use App\Http\Controllers\Api\CartQuoteController;
 use App\Http\Controllers\Api\KitchenOrderController;
 use App\Http\Controllers\Api\ManagerOrderController;
@@ -52,6 +53,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/staff/branches/{branch}/memberships/{membership}', [StaffMembershipController::class, 'update']);
 
     Route::get('/admin/business-categories', [RestaurantManagementController::class, 'categories']);
+    // Category maintenance (all categories, with counts); the route above stays the active list for forms.
+    Route::get('/admin/categories', [BusinessCategoryController::class, 'index']);
+    Route::post('/admin/categories', [BusinessCategoryController::class, 'store']);
+    Route::patch('/admin/categories/{category}', [BusinessCategoryController::class, 'update']);
     Route::get('/admin/restaurants', [RestaurantManagementController::class, 'index']);
     Route::post('/admin/restaurants', [RestaurantManagementController::class, 'store']);
     Route::get('/admin/restaurants/{restaurant}', [RestaurantManagementController::class, 'show']);
