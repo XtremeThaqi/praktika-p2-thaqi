@@ -200,4 +200,4 @@ Work is developed on a `feat/...` or `docs/...` branch and merged into `main` th
 - Backend, MariaDB (`praktika_p2_test`): **318 passed, 0 skipped**, 2,752 assertions.
 - Frontend: **154 unit tests passed**; lint 0 warnings and 0 errors; TypeScript and production build pass (main bundle 487.88 kB, gzip 147.43 kB, no size warning); the Playwright regression check passes 133 of 133.
 - All 18 PDF scenarios (T01-T18) pass; the evidence for each is in the [acceptance-test matrix](docs/acceptance-test-matrix.md). The physical three-device demonstration was completed on 2 December 2026.
-- `php vendor/bin/pint --test` reports formatting differences in 16 tracked files. They are style only (spacing, import order, line endings); no automatic fixes were applied, so behaviour is unchanged.
+- `php vendor/bin/pint --test` passes. The remaining formatting differences were fixed in #40 (formatting only, no behaviour change).
