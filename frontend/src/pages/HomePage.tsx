@@ -126,7 +126,7 @@ export function HomePage() {
   const retry = useCallback(() => setAttempt((value) => value + 1), [])
 
   useEffect(() => {
-    document.title = 'Sofra · Order ahead, pick up in Lipjan'
+    document.title = 'Sofra · Order ahead, pick up at the counter'
   }, [])
 
   useEffect(() => {

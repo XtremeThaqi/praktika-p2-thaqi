@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   addLine, canonicalChoices, editLine, emptyCart, estimatedSubtotal, itemCount,
-  makeLine, removeLine, restoreCart, restoreLine, unitCents, updateQuantity, validateSelection,
+  makeLine, removeLine, restoreCart, restoredImageUrl, restoreLine, unitCents, updateQuantity, validateSelection,
 } from '../src/lib/cart-domain.ts'
 
 const branch = { id: 3, name: 'Center', restaurantName: 'Demo restaurant' }
@@ -98,4 +98,25 @@ test('restores bounded, normalized cart state and survives corrupted storage', (
   assert.deepEqual(restoreCart(JSON.stringify({ version: 2, branch, lines: [line] })), emptyCart())
   assert.deepEqual(restoreCart(JSON.stringify({ version: 1, branch, lines: [{ ...line, branchId: 99 }] })), emptyCart())
   assert.deepEqual(restoreCart(JSON.stringify({ version: 1, branch, lines: [{ ...line, quantity: 999 }] })), emptyCart())
+})
+
+test('a saved dish photo comes back only for that branch and dish', () => {
+  const photo = 'http://127.0.0.1:8000/storage/menus/3/10/7e8ed043da866e90f09126d242966831.jpg'
+  const line = makeLine(branch.id, { ...product, image_url: photo }, [11], 1, '', 'line-1')
+  assert.equal(restoreCart(JSON.stringify({ version: 1, branch, lines: [line] })).lines[0].snapshot.imageUrl, photo)
+  assert.equal(restoredImageUrl(photo, 3, 10), photo)
+  assert.equal(restoredImageUrl('https://sofra.example/storage/menus/3/10/a1.webp', 3, 10), 'https://sofra.example/storage/menus/3/10/a1.webp')
+  // Another branch or dish, another path, a query, credentials or another scheme: dropped.
+  for (const value of [
+    'http://127.0.0.1:8000/storage/menus/4/10/a.jpg',
+    'http://127.0.0.1:8000/storage/menus/3/11/a.jpg',
+    'http://127.0.0.1:8000/track.gif',
+    'http://127.0.0.1:8000/storage/menus/3/10/a.jpg?u=1',
+    'http://user:pw@127.0.0.1:8000/storage/menus/3/10/a.jpg',
+    'javascript:alert(1)',
+    'data:image/png;base64,AAAA',
+    '/storage/menus/3/10/a.jpg',
+    'http://127.0.0.1:8000/storage/menus/3/10/a.svg',
+    42, null,
+  ]) assert.equal(restoredImageUrl(value, 3, 10), null, String(value))
 })

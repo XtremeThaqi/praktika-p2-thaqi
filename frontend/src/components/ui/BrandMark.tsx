@@ -26,7 +26,7 @@ export function BrandMark({ surface = 'light', linkToHome = true, className = ''
           Sofra
         </span>
         <span className={`mt-1 hidden text-xs leading-none sm:block ${dark ? 'text-sofra-on-teal-muted' : 'text-sofra-muted'}`}>
-          Restaurant pickup in Lipjan
+          Order ahead, pick up at the counter
         </span>
       </span>
     </>
