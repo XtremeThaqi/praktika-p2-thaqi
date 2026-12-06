@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BranchManagementController;
 use App\Http\Controllers\Api\BranchReportController;
@@ -33,7 +34,7 @@ Route::get('/public/branches/{branch}/menu', [PublicMenuController::class, 'show
 Route::post('/public/branches/{branch}/cart/quote', CartQuoteController::class)->middleware('throttle:30,1');
 Route::get('/public/branches/{branch}/pickup-slots', [OrderController::class, 'slots']);
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::patch('/auth/profile', [AuthController::class, 'updateProfile']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
@@ -54,6 +55,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/admin/business-categories', [RestaurantManagementController::class, 'categories']);
     // Category maintenance (all categories, with counts); the route above stays the active list for forms.
+    Route::get('/admin/users', [AdminUserController::class, 'index']);
+    Route::post('/admin/users/{user}/suspend', [AdminUserController::class, 'suspend']);
+    Route::post('/admin/users/{user}/reactivate', [AdminUserController::class, 'reactivate']);
     Route::get('/admin/categories', [BusinessCategoryController::class, 'index']);
     Route::post('/admin/categories', [BusinessCategoryController::class, 'store']);
     Route::patch('/admin/categories/{category}', [BusinessCategoryController::class, 'update']);

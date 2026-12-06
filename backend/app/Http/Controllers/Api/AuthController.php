@@ -59,6 +59,13 @@ class AuthController extends Controller
             return response()->json(['message' => 'Invalid credentials.'], 401);
         }
 
+        if (Auth::guard('web')->user()->suspended_at !== null) {
+            // Only someone with the right password learns that the account is suspended.
+            Auth::guard('web')->logout();
+
+            return response()->json(['message' => 'This account is suspended.', 'code' => 'account_suspended'], 403);
+        }
+
         $request->session()->regenerate();
 
         return response()->json(['data' => $profiles->for(Auth::guard('web')->user())]);
