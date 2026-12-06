@@ -45,24 +45,24 @@ The command is local-only. It creates or completes the fictional demo records wi
 
 The output prints the main branch id. Use that id wherever this runbook shows `{branchId}`. With a clean database the pizzeria centre branch is normally id `1`, but always use the printed value.
 
-### 2.3 Create the administrator and set demo passwords
+### 2.3 Set demo passwords
 
 ```powershell
-php artisan sofra:admin-create
 php artisan sofra:demo-passwords
 ```
 
-Choose both passwords interactively. Do not write them on a slide, in a screenshot, in this runbook or in Git. The five fictional accounts are:
+Choose the password interactively. Do not write it on a slide, in a screenshot, in this runbook or in Git. It is set on all six fictional accounts, which the seed creates with no usable password:
 
 | Account | Email | Role in the demonstration |
 | --- | --- | --- |
+| Administrator | `admin@demo.sofra.invalid` | Platform administrator: restaurants, branches and approvals |
 | Manager | `manager@demo.sofra.invalid` | Accepts/updates/cancels orders at the demonstration branch |
 | Kitchen | `kitchen@demo.sofra.invalid` | Starts preparation, completes items, confirms packaging, marks ready |
 | Pickup | `pickup@demo.sofra.invalid` | Verifies the code, records payment, confirms handover |
 | Customer one | `customer-one@demo.sofra.invalid` | Primary customer device |
 | Customer two | `customer-two@demo.sofra.invalid` | Second customer / edge-case evidence |
 
-The platform administrator is created separately through the CLI. Its email is chosen by the operator and is not part of the seeded dataset.
+For a real administrator outside the demo, use `php artisan sofra:admin-create`, which asks for the email, name and password interactively.
 
 ### 2.4 Start the three services
 

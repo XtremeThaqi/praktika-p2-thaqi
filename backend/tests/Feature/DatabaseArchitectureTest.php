@@ -179,7 +179,9 @@ class DatabaseArchitectureTest extends TestCase
         $this->assertDatabaseCount('business_categories', 6);
         $this->assertDatabaseCount('restaurants', 5);
         $this->assertDatabaseCount('branches', 7);
-        $this->assertDatabaseCount('users', 5);
+        // Five staff and customer accounts plus the demo administrator.
+        $this->assertDatabaseCount('users', 6);
+        $this->assertSame(['admin@demo.sofra.invalid'], User::where('is_platform_admin', true)->pluck('email')->all());
         $this->assertDatabaseCount('staff_memberships', 14);
         $this->assertSame(5, Restaurant::where('status', Restaurant::STATUS_APPROVED)->count());
         $this->assertSame(2, Restaurant::where('slug', 'demo-pizzeria-ardhi')->firstOrFail()->branches()->count());

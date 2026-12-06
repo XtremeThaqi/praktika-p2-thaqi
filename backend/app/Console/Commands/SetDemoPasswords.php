@@ -10,7 +10,7 @@ class SetDemoPasswords extends Command
 {
     protected $signature = 'sofra:demo-passwords';
 
-    protected $description = 'Set one local password for the five fictional foundation accounts';
+    protected $description = 'Set one local password for the six fictional demo accounts, the administrator included';
 
     public function handle(): int
     {
@@ -26,6 +26,7 @@ class SetDemoPasswords extends Command
             'pickup@demo.sofra.invalid',
             'customer-one@demo.sofra.invalid',
             'customer-two@demo.sofra.invalid',
+            'admin@demo.sofra.invalid',
         ];
         $users = User::whereIn('email', $emails)->get();
         if ($users->count() !== count($emails)) {
@@ -33,7 +34,7 @@ class SetDemoPasswords extends Command
 
             return self::FAILURE;
         }
-        if (! $this->confirm('Reset passwords for all five fictional accounts?', false)) {
+        if (! $this->confirm('Reset passwords for all six fictional accounts?', false)) {
             return self::FAILURE;
         }
 
