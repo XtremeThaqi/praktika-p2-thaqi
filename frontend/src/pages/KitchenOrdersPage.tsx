@@ -132,7 +132,7 @@ export function KitchenOrdersPage() {
     return <main className="sofra-container flex-1 py-14"><PageHeader title="Branch not found" description="Choose a branch from your account to open its kitchen." /></main>
   }
   if (!canPrepare) {
-    return <main className="sofra-container flex-1 py-14"><EmptyState title="You don’t have kitchen access to this branch." description="Ask the restaurant manager for kitchen access, or choose another branch from your account." action={<Link to="/account" className={ui.secondary}>Back to account</Link>} /></main>
+    return <main className="sofra-container flex-1 py-14"><EmptyState as="h1" title="You don’t have kitchen access to this branch." description="Ask the restaurant manager for kitchen access, or choose another branch from your account." action={<Link to="/account" className={ui.secondary}>Back to account</Link>} /></main>
   }
 
   const serverNow = now + clockOffset
