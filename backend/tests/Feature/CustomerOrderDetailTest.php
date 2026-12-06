@@ -3,7 +3,15 @@
 namespace Tests\Feature;
 
 use App\Events\OrderStateChanged;
-use App\Models\{Branch, MenuCategory, OpeningHour, OptionChoice, OptionGroup, Order, Product, Restaurant, User};
+use App\Models\Branch;
+use App\Models\MenuCategory;
+use App\Models\OpeningHour;
+use App\Models\OptionChoice;
+use App\Models\OptionGroup;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\Restaurant;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +26,9 @@ class CustomerOrderDetailTest extends TestCase
     use RefreshDatabase;
 
     private Restaurant $restaurant;
+
     private Branch $branch;
+
     private Product $product;
 
     protected function setUp(): void
