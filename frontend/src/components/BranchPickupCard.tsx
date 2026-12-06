@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { phoneHref, type PublicOpeningHour } from '../lib/public-menu'
 import { directionsHref } from '../lib/order-tracking'
-import { groupOpeningHours, openingState } from '../lib/restaurant-hours'
+import { groupOpeningHours, hasUnlistedWeekday, needsTimeZoneNote, openingState } from '../lib/restaurant-hours'
 
 /** The branch fields the card uses; the public menu and the order detail both provide them. */
 export type PickupBranch = {
@@ -38,6 +38,10 @@ export function BranchPickupCard({ branch, idPrefix, title, subtitle, instructio
   const directions = directionsHref(branch)
   const opening = showOpenState && hours.length > 0 ? openingState(hours, branch.timezone) : null
   const note = instructions?.trim() || null
+  const footnotes = [
+    needsTimeZoneNote(branch.timezone) ? `Times are local to the branch (${branch.timezone}).` : null,
+    hasUnlistedWeekday(hours) ? 'Days not listed are closed.' : null,
+  ].filter(Boolean).join(' ')
 
   return (
     <section className="rounded-sofra border border-sofra-line bg-sofra-field p-5" aria-labelledby={`${idPrefix}-branch-details`}>
@@ -61,16 +65,17 @@ export function BranchPickupCard({ branch, idPrefix, title, subtitle, instructio
       </p>}
       </div>
 
-      <div>
+      {/* A container, so the hours stack by the card's own width, not the viewport's. */}
+      <div className="@container">
       <h3 className={`mt-5 text-sm font-semibold text-sofra-ink${wide ? ' sm:mt-3' : ''}`}>Opening hours</h3>
       {groups.length > 0 ? <>
-        <dl className="mt-2 space-y-1.5 text-sm leading-5">
-          {groups.map((group) => <div key={group.label} className="flex flex-wrap justify-between gap-x-3">
-            <dt className="whitespace-nowrap text-sofra-muted">{group.label}</dt>
-            <dd className="ml-auto text-right tabular-nums text-sofra-ink">{group.ranges}</dd>
+        <dl className="mt-2 max-w-xs space-y-2 text-sm leading-5 @min-[17rem]:space-y-1.5">
+          {groups.map((group) => <div key={group.label} className="@min-[17rem]:flex @min-[17rem]:items-baseline @min-[17rem]:justify-between @min-[17rem]:gap-x-4">
+            <dt className="text-sofra-muted"><span aria-hidden="true">{group.shortLabel}</span><span className="sr-only">{group.label}</span></dt>
+            <dd className="tabular-nums text-sofra-ink @min-[17rem]:text-right">{group.ranges}</dd>
           </div>)}
         </dl>
-        <p className="mt-3 text-xs leading-5 text-sofra-muted">Local time ({branch.timezone}). Days not listed are closed.</p>
+        {footnotes && <p className="mt-3 text-xs leading-5 text-sofra-muted">{footnotes}</p>}
       </> : <p className="mt-2 text-sm leading-5 text-sofra-muted">This restaurant has not listed its opening hours.</p>}
       </div>
       </div>
