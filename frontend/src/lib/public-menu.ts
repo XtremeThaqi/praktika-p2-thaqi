@@ -1,5 +1,6 @@
 import { request } from './api'
 import { euro } from './money'
+import type { FilterOptions } from './discovery-filters'
 
 export { euro } from './money'
 
@@ -16,8 +17,13 @@ export type PublicBranchSummary = {
   slug: string
   address_line_1: string
   city: string
-  restaurant: PublicRestaurant
+  restaurant: PublicRestaurant & { business_category?: { slug: string; name: string } | null }
   available_products_count: number
+  /** The branch's own hours and timezone, so a card can say whether it is open. */
+  timezone?: string
+  opening_hours?: PublicOpeningHour[]
+  /** The server's answer at request time; null when the hours are not known. */
+  open_now?: boolean | null
 }
 
 export type PublicOpeningHour = {
@@ -87,9 +93,14 @@ export type PublicPage<T> = {
   meta: { current_page: number; last_page: number; total: number }
 }
 
+/** The directory page also returns its filter options. */
+export type PublicBranchPage = PublicPage<PublicBranchSummary> & {
+  meta: PublicPage<PublicBranchSummary>['meta'] & { filters?: FilterOptions }
+}
+
 export const publicMenu = {
   branches: (query: URLSearchParams, signal?: AbortSignal) =>
-    request<PublicPage<PublicBranchSummary>>(`/api/public/branches?${query.toString()}`, { signal }),
+    request<PublicBranchPage>(`/api/public/branches?${query.toString()}`, { signal }),
   menu: async (branchId: number, signal?: AbortSignal): Promise<PublicMenu> =>
     (await request<{ data: PublicMenu }>(`/api/public/branches/${branchId}/menu`, { signal })).data,
 }
@@ -118,4 +129,9 @@ export function hourRange(hour: PublicOpeningHour): string {
 
 export function dishCount(menu: PublicMenu): number {
   return menu.categories.reduce((total, category) => total + category.products.length, 0)
+}
+
+/** A dialable tel: value: digits and a leading plus only. */
+export function phoneHref(phone: string): string {
+  return phone.replace(/[^\d+]/g, '')
 }

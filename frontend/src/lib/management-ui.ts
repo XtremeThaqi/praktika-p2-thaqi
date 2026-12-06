@@ -9,7 +9,7 @@ export const ui = {
   primary: buttonStyles({ variant: 'solid' }),
   secondary: buttonStyles({ variant: 'secondary' }),
   danger: buttonStyles({ variant: 'danger' }),
-  input: 'sofra-field mt-1 min-h-11',
+  input: 'sofra-field mt-1 min-h-11 border-sofra-field-border',
   card: 'rounded-sofra border border-sofra-line bg-sofra-paper p-5 sm:p-6',
   dialog: 'm-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-sofra border border-sofra-line bg-sofra-paper p-0 text-sofra-ink shadow-2xl backdrop:bg-sofra-teal-deep/60',
   dialogTitle: 'font-display text-2xl leading-tight text-sofra-teal',

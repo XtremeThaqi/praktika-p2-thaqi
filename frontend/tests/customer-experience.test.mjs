@@ -2,15 +2,21 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { groupOpeningHours, hourRangeLabel, openingState } from '../src/lib/restaurant-hours.ts'
 import {
+  accountSummary,
   customerStatusLabel,
   formatAddress,
   formatCustomerDateTime,
+  formatCustomerTimeOrDate,
   formatNotificationTime,
   groupCustomerOrders,
   itemsSummary,
   notificationHref,
+  ORDER_STEPS,
+  orderCardTitle,
+  orderStepIndex,
   paymentPresentation,
   pickupChoiceLabel,
+  staffRoleLabel,
 } from '../src/lib/customer-display.ts'
 import { orderProgress, stageStateLabel } from '../src/lib/order-progress.ts'
 import { customerNavActions } from '../src/lib/customer-navigation.ts'
@@ -80,6 +86,23 @@ test('openingState uses the branch timezone and handles overnight hours', () => 
   assert.equal(openingState(mixedValidAndMalformed, 'Europe/Belgrade', lateMorningUtc).state, 'open')
 })
 
+test('whole-day hours read as open 24 hours without changing the open state', () => {
+  const allDay = [1, 2, 3, 4, 5, 6, 7].map((day) => hours(day, '00:00', '23:59'))
+  const now = new Date('2026-12-03T10:30:00Z')
+  const state = openingState(allDay, 'Europe/Belgrade', now)
+  assert.equal(state.state, 'open')
+  assert.equal(state.label, 'Open 24 hours')
+  assert.equal(state.closesAt, '23:59')
+  assert.equal(openingState([hours(4, '00:00', '00:00', true)], 'Europe/Belgrade', now).label, 'Open 24 hours')
+
+  assert.equal(hourRangeLabel(hours(1, '00:00', '23:59')), '24 hours')
+  assert.deepEqual(groupOpeningHours(allDay).map((group) => [group.label, group.ranges]), [['Every day', '24 hours']])
+
+  // An ordinary shift keeps its closing time.
+  assert.equal(openingState([hours(4, '09:00', '18:00')], 'Europe/Belgrade', now).label, 'Open now · until 18:00')
+  assert.equal(hourRangeLabel(hours(1, '00:00', '18:00')), '00:00–18:00')
+})
+
 test('pickup choices distinguish ASAP from scheduled and avoid missing-data labels', () => {
   assert.equal(pickupChoiceLabel('asap', null), 'As soon as possible')
   assert.equal(pickupChoiceLabel('scheduled', null), 'Scheduled pickup')
@@ -140,9 +163,10 @@ test('order progress maps real statuses to customer stages', () => {
 })
 
 test('customer-facing status labels and item summaries are readable', () => {
-  assert.equal(customerStatusLabel('pending'), 'Order placed')
+  assert.equal(customerStatusLabel('pending'), 'Placed')
   assert.equal(customerStatusLabel('completed'), 'Collected')
-  assert.equal(customerStatusLabel('preparing'), 'Being prepared')
+  assert.equal(customerStatusLabel('preparing'), 'Preparing')
+  assert.equal(customerStatusLabel('ready'), 'Ready')
   assert.equal(itemsSummary([]), null)
   assert.equal(itemsSummary([{ quantity: 2, product_name_snapshot: 'Margherita' }]), '2× Margherita')
   assert.equal(itemsSummary([
@@ -181,13 +205,13 @@ test('notifications route to orders and show short timestamps', () => {
 
 test('customer navigation exposes only values the header renders', () => {
   const guest = customerNavActions({ signedIn: false, isStaff: false, itemCount: 0 })
-  assert.deepEqual(guest, { signedIn: false, showStaffBranches: false, showCartCount: false })
+  assert.deepEqual(guest, { signedIn: false, showStaffBranches: false, showCartCount: false, showHowItWorks: true })
 
   const customer = customerNavActions({ signedIn: true, isStaff: false, itemCount: 3 })
-  assert.deepEqual(customer, { signedIn: true, showStaffBranches: false, showCartCount: true })
+  assert.deepEqual(customer, { signedIn: true, showStaffBranches: false, showCartCount: true, showHowItWorks: false })
 
   const staff = customerNavActions({ signedIn: true, isStaff: true, itemCount: 0 })
-  assert.deepEqual(staff, { signedIn: true, showStaffBranches: true, showCartCount: false })
+  assert.deepEqual(staff, { signedIn: true, showStaffBranches: true, showCartCount: false, showHowItWorks: false })
 })
 
 test('cart amounts stay exact in the customer summary', () => {
@@ -211,6 +235,38 @@ test('order history groups active and previous orders newest first', () => {
   assert.deepEqual(groupCustomerOrders([]), [])
 })
 
+test('account orders map to the four customer steps and a summary line', () => {
+  assert.deepEqual([...ORDER_STEPS], ['Placed', 'Accepted', 'Preparing', 'Ready'])
+  assert.deepEqual(['pending', 'accepted', 'preparing', 'ready', 'completed', 'cancelled', 'rejected', 'odd'].map(orderStepIndex), [0, 1, 2, 3, -1, -1, -1, -1])
+
+  const o = (status) => ({ status })
+  assert.equal(accountSummary([o('ready'), o('pending')]), 'Your order is ready for pickup.')
+  assert.equal(accountSummary([o('ready'), o('ready')]), '2 orders are ready for pickup.')
+  assert.equal(accountSummary([o('preparing'), o('completed')]), 'You have one order in progress.')
+  assert.equal(accountSummary([o('pending'), o('accepted')]), 'You have 2 orders in progress.')
+  assert.equal(accountSummary([o('completed'), o('cancelled')]), 'Nothing in progress right now.')
+  assert.equal(accountSummary([]), 'Your orders will appear here.')
+})
+
+test('ready times drop the date when they fall on the same day in the branch timezone', () => {
+  const now = new Date('2026-12-05T20:00:00Z')
+  const sameDay = formatCustomerTimeOrDate('2026-12-05T21:30:00Z', 'Europe/Belgrade', now)
+  assert.ok(sameDay && !/2026/.test(sameDay), sameDay)
+  // 23:30 UTC is already the next day in Belgrade, so the date is shown.
+  assert.match(formatCustomerTimeOrDate('2026-12-05T23:30:00Z', 'Europe/Belgrade', now), /2026/)
+  assert.equal(formatCustomerTimeOrDate(null), null)
+  assert.equal(formatCustomerTimeOrDate('nope'), null)
+})
+
+test('order cards lead with the restaurant only when the API sends it', () => {
+  const branch = { id: 1, name: 'Qendër', city: 'Lipjan', timezone: 'Europe/Belgrade', pickup_instructions: null }
+  assert.deepEqual(orderCardTitle({ id: 32, restaurant: { id: 1, name: 'Furra e Çarshisë' }, branch }), { title: 'Furra e Çarshisë', place: 'Qendër, Lipjan · Order #32' })
+  assert.deepEqual(orderCardTitle({ id: 32, restaurant: null, branch }), { title: 'Order #32', place: 'Qendër, Lipjan' })
+  assert.deepEqual(orderCardTitle({ id: 32, branch }), { title: 'Order #32', place: 'Qendër, Lipjan' })
+  assert.deepEqual(orderCardTitle({ id: 32, restaurant: { id: 1, name: '  ' }, branch: null }), { title: 'Order #32', place: '' })
+  assert.deepEqual(orderCardTitle({ id: 7, restaurant: { id: 1, name: 'Lisi' }, branch: null }), { title: 'Lisi', place: 'Order #7' })
+})
+
 test('product deep links resolve only real product anchors', () => {
   assert.equal(productIdFromHash('#menu-product-42'), 42)
   assert.equal(productIdFromHash('#menu-category-42'), null)
@@ -224,4 +280,11 @@ test('missing timestamps stay empty instead of rendering a fake time', () => {
   assert.equal(formatCustomerDateTime(undefined), null)
   assert.equal(formatCustomerDateTime('not-a-date'), null)
   assert.ok(formatCustomerDateTime('2026-12-05T18:15:00Z', 'Europe/Belgrade'))
+})
+
+test('staff roles read as capitalized names', () => {
+  assert.equal(staffRoleLabel('manager'), 'Manager')
+  assert.equal(staffRoleLabel('kitchen'), 'Kitchen')
+  assert.equal(staffRoleLabel('pickup'), 'Pickup')
+  assert.equal(staffRoleLabel('auditor'), 'Auditor')
 })

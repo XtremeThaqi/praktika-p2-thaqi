@@ -124,6 +124,56 @@ function menuFixture(imageUrl) {
   }
 }
 
+// Directory fixture for the discovery filters: three types, two cities (or one, when singleCity is set).
+const directoryCategories = { pizzeria: 'Pizzeria', bakery: 'Bakery', cafe: 'Cafe' }
+let singleCity = false
+const directoryRequests = []
+// Hours for the open-now checks, fixed relative to today in the branch timezone:
+// all day every day (open), only three days from now (closed), none (unknown).
+const harnessWeekday = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  .indexOf(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Belgrade', weekday: 'long' }).format(new Date())) + 1
+const allWeek = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, opens_at: '00:00', closes_at: '23:59', closes_next_day: false }))
+const laterThisWeek = [{ weekday: ((harnessWeekday + 2) % 7) + 1, opens_at: '09:00', closes_at: '17:00', closes_next_day: false }]
+const directoryHours = { Qendra: allWeek, Stacioni: allWeek, 'Beta Bakery': laterThisWeek, Sheshi: [] }
+function directoryBranches() {
+  const rows = [
+    ['Alpha Pizza', 'pizzeria', 'Qendra', 'Lipjan', 5],
+    ['Alpha Pizza', 'pizzeria', 'Stacioni', 'Ferizaj', 2],
+    ['Beta Bakery', 'bakery', 'Qendra', 'Lipjan', 3],
+    ['Gamma Cafe', 'cafe', 'Sheshi', 'Ferizaj', 1],
+  ]
+  return rows.map(([restaurant, category, name, city, dishes], index) => ({
+    id: 100 + index,
+    name,
+    slug: `${name.toLowerCase()}-${index}`,
+    address_line_1: `Rruga Test ${index + 1}`,
+    city: singleCity ? 'Lipjan' : city,
+    restaurant: { id: 50 + index, name: restaurant, slug: restaurant.toLowerCase().replace(/\s+/g, '-'), description: 'Fictional restaurant for the regression harness.', business_category: { slug: category, name: directoryCategories[category] } },
+    available_products_count: dishes,
+    timezone: 'Europe/Belgrade',
+    opening_hours: restaurant === 'Beta Bakery' ? directoryHours['Beta Bakery'] : directoryHours[name],
+    open_now: restaurant === 'Beta Bakery' ? false : name === 'Sheshi' ? null : true,
+  }))
+}
+function directoryResponse(params) {
+  directoryRequests.push(params.toString())
+  const search = (params.get('search') ?? '').toLowerCase()
+  const category = params.get('category') ?? ''
+  const city = params.get('city') ?? ''
+  const matches = (branch, except) => (!search || `${branch.restaurant.name} ${branch.name} ${branch.city}`.toLowerCase().includes(search))
+    && (except === 'category' || !category || branch.restaurant.business_category.slug === category)
+    && (except === 'city' || !city || branch.city === city)
+    && (params.get('open_now') !== '1' || branch.open_now === true)
+  const all = directoryBranches()
+  const data = all.filter((branch) => matches(branch))
+  if (params.get('sort') === 'dishes') data.sort((a, b) => b.available_products_count - a.available_products_count)
+  const categories = Object.entries(directoryCategories).sort((a, b) => a[1].localeCompare(b[1]))
+    .map(([slug, name]) => ({ slug, name, count: all.filter((branch) => branch.restaurant.business_category.slug === slug && matches(branch, 'category')).length }))
+  const cities = [...new Set(all.map((branch) => branch.city))].sort()
+    .map((name) => ({ name, count: all.filter((branch) => branch.city === name && matches(branch, 'city')).length }))
+  return { data, meta: { current_page: 1, last_page: 1, total: data.length, filters: { categories, cities } } }
+}
+
 const profile = { id: 7, name: 'Test Customer', email: 'customer@example.invalid', is_platform_admin: false, memberships: [] }
 
 const corsHeaders = (route) => ({
@@ -194,7 +244,7 @@ async function installRoutes(context) {
         return fulfillJson(route, menuFixture(menuImage))
       }
       if (pathname === '/api/public/branches') {
-        return fulfillJson(route, { data: [], meta: { current_page: 1, last_page: 1, total: 0 } })
+        return fulfillJson(route, directoryResponse(url.searchParams))
       }
       if (pathname === '/api/broadcasting/auth') {
         return fulfillJson(route, { message: 'Unauthorized' }, 403)
@@ -293,10 +343,10 @@ async function runHeroRegression() {
   check('broken hero image leaves no oversized block', broken.sectionRect.height < 500, `height=${broken.sectionRect.height.toFixed(1)}px`)
   const fallback = await page.evaluate(() => {
     const row = document.querySelector('[id^="menu-product-"]')?.closest('li')
-    const mark = [...(row?.querySelectorAll('span[aria-hidden="true"]') ?? [])].find((element) => element.querySelector('svg') && element.textContent?.includes('Sofra'))
+    const mark = row?.querySelector('[data-media-placeholder] svg')
     return { hasMark: Boolean(mark), hasImage: Boolean(row?.querySelector('img')) }
   })
-  check('row falls back to the neutral plate mark', fallback.hasMark && !fallback.hasImage, JSON.stringify(fallback))
+  check('row falls back to the illustrated plate placeholder', fallback.hasMark && !fallback.hasImage, JSON.stringify(fallback))
 }
 
 async function readOrderState() {
@@ -355,7 +405,7 @@ async function runPaymentMatrix() {
     {
       name: 'pending/unpaid',
       fixture: orderFixture({ status: 'pending', payment: { status: 'unpaid' } }),
-      status: 'Order placed',
+      status: 'Placed',
       payment: 'Pay at pickup.',
       banner: null,
     },
@@ -524,6 +574,108 @@ async function runHoursPresentation() {
   check('grouped weekday hours render', hours.includes('Monday–Friday') && hours.includes('09:00–18:00'), hours.slice(0, 220))
 }
 
+async function runDirectoryFilters() {
+  console.log('\n=== C07: directory filters (category, city, sort) ===')
+  const heading = page.locator('#results-heading')
+  const settle = async (text) => { await page.waitForFunction((expected) => document.querySelector('#results-heading')?.textContent?.includes(expected), text, { timeout: 8000 }) }
+
+  for (const [width, height] of [[390, 844], [360, 740]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto(`${FRONTEND}/menu`, { waitUntil: 'networkidle' })
+    await settle('4 restaurants')
+    const layout = await page.evaluate(() => {
+      const card = document.querySelector('main ul li a')?.getBoundingClientRect()
+      const chips = document.querySelector('[role="group"][aria-label="Restaurant type"]')?.getBoundingClientRect()
+      return { cardTop: card?.top ?? 9999, chipsHeight: chips?.height ?? 0, overflow: document.documentElement.scrollWidth - window.innerWidth }
+    })
+    check(`first result starts above the fold at ${width}x${height}`, layout.cardTop < height - 120, `card top ${Math.round(layout.cardTop)}px`)
+    check(`category chips stay one row at ${width}px`, layout.chipsHeight > 0 && layout.chipsHeight < 56, `${Math.round(layout.chipsHeight)}px tall`)
+    check(`directory has no horizontal overflow at ${width}px`, layout.overflow <= 0, `${layout.overflow}px`)
+  }
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${FRONTEND}/menu`, { waitUntil: 'networkidle' })
+  await settle('4 restaurants')
+  check('cards show the restaurant type', (await page.locator('main ul li a').first().textContent())?.startsWith('Pizzeria') === true)
+  check('city choice shown when there are two cities', await page.getByLabel('City').isVisible())
+
+  await page.getByRole('button', { name: /^Pizzeria/ }).click()
+  await settle('2 restaurants · Pizzeria')
+  check('category chip filters and is pressed', new URL(page.url()).searchParams.get('category') === 'pizzeria'
+    && await page.getByRole('button', { name: /^Pizzeria/ }).getAttribute('aria-pressed') === 'true', page.url())
+  check('category goes to the API', directoryRequests.at(-1)?.includes('category=pizzeria') === true, directoryRequests.at(-1))
+
+  await page.getByLabel('City').selectOption('Ferizaj')
+  await settle('1 restaurant · Pizzeria in Ferizaj')
+  check('city combines with category', (await heading.textContent()) === '1 restaurant · Pizzeria in Ferizaj')
+  check('a type with nothing left is disabled, not hidden', await page.getByRole('button', { name: /^Bakery/ }).isDisabled())
+
+  const sorted = page.waitForRequest((request) => request.url().includes('/api/public/branches') && request.url().includes('sort=dishes'))
+  await page.getByLabel('Sort').selectOption('dishes')
+  await page.waitForURL(/sort=dishes/)
+  const sortRequest = new URL((await sorted).url())
+  check('sort goes to the URL and the API', sortRequest.searchParams.get('sort') === 'dishes' && sortRequest.searchParams.get('city') === 'Ferizaj', sortRequest.search)
+
+  await page.goBack()
+  await page.waitForURL((url) => !url.searchParams.has('sort'))
+  await page.goBack()
+  await settle('2 restaurants · Pizzeria')
+  check('Back undoes one filter at a time', !new URL(page.url()).searchParams.has('city'), page.url())
+
+  await page.goto(`${FRONTEND}/menu?category=bakery&city=Ferizaj`, { waitUntil: 'networkidle' })
+  await settle('0 restaurants')
+  check('a shared filtered link restores the filters', await page.getByRole('button', { name: /^Bakery/ }).getAttribute('aria-pressed') === 'true'
+    && await page.getByLabel('City').inputValue() === 'Ferizaj')
+  check('empty state names the filters', (await page.locator('main').textContent())?.includes('No bakery in Ferizaj is taking orders right now.') === true)
+  await page.getByRole('button', { name: 'Clear filters' }).click()
+  await settle('4 restaurants')
+  check('clear filters returns the full list', new URL(page.url()).search === '', page.url())
+
+  singleCity = true
+  await page.goto(`${FRONTEND}/menu`, { waitUntil: 'networkidle' })
+  await settle('4 restaurants')
+  check('no city choice when there is only one city', await page.getByLabel('City').count() === 0)
+  singleCity = false
+
+  console.log('\n=== C08: open now ===')
+  const cardText = async (name) => (await page.locator('main ul li a', { hasText: name }).first().textContent()) ?? ''
+  check('an all-day branch says it is open 24 hours', (await cardText('Qendra')).includes('Open 24 hours'))
+  check('a branch closed today says so', (await cardText('Beta Bakery')).includes('Closed now'))
+  check('a branch without hours makes no claim', !/Open|Closed/.test(await cardText('Gamma Cafe')))
+
+  const openNow = page.getByRole('button', { name: 'Open now' })
+  const openRequest = page.waitForRequest((request) => request.url().includes('/api/public/branches') && request.url().includes('open_now=1'))
+  await openNow.click()
+  await settle('2 restaurants · open now')
+  check('open now filters through the URL and the API', new URL(page.url()).searchParams.get('open_now') === '1'
+    && new URL((await openRequest).url()).searchParams.get('open_now') === '1', page.url())
+  check('open now is a pressed toggle, apart from the type chips', await openNow.getAttribute('aria-pressed') === 'true'
+    && await page.locator('[role="group"][aria-label="Restaurant type"]').getByRole('button', { name: 'Open now' }).count() === 0)
+  check('only open branches remain', (await page.locator('main ul li a').count()) === 2)
+
+  await openNow.click()
+  await settle('4 restaurants')
+  check('open now turns off again', !new URL(page.url()).searchParams.has('open_now') && await openNow.getAttribute('aria-pressed') === 'false', page.url())
+
+  await page.goto(`${FRONTEND}/menu?open_now=1&category=bakery`, { waitUntil: 'networkidle' })
+  await settle('0 restaurants')
+  check('empty state says nothing of that kind is open', (await page.locator('main').textContent())?.includes('No bakery is open right now.') === true)
+
+  for (const [width, height] of [[390, 844], [360, 740]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto(`${FRONTEND}/menu?open_now=1`, { waitUntil: 'networkidle' })
+    await settle('2 restaurants · open now')
+    const layout = await page.evaluate(() => {
+      const row = document.querySelector('[role="group"][aria-label="Restaurant type"]')?.parentElement?.getBoundingClientRect()
+      const card = document.querySelector('main ul li a')?.getBoundingClientRect()
+      return { rowHeight: row?.height ?? 0, cardTop: card?.top ?? 9999, overflow: document.documentElement.scrollWidth - window.innerWidth }
+    })
+    check(`open now keeps the chip row to one line at ${width}px`, layout.rowHeight > 0 && layout.rowHeight < 56, `${Math.round(layout.rowHeight)}px tall`)
+    check(`with open now on, the first result is above the fold at ${width}x${height}`, layout.cardTop < height - 120 && layout.overflow <= 0, `card top ${Math.round(layout.cardTop)}px, overflow ${layout.overflow}px`)
+  }
+  await page.setViewportSize({ width: 1280, height: 900 })
+}
+
 try {
   await runHeroRegression()
   await runPaymentMatrix()
@@ -532,6 +684,7 @@ try {
   await runCustomerNavigation()
   await runResponsiveAudit()
   await runHoursPresentation()
+  await runDirectoryFilters()
 } catch (error) {
   fail('harness error', error instanceof Error ? `${error.message}\n${error.stack ?? ''}` : String(error))
 } finally {

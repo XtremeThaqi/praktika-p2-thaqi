@@ -108,16 +108,37 @@ export type CustomerOrderReadyTimeHistory = {
   reason: string
   changed_at_utc: string
 }
+export type CustomerOrderOpeningHour = { weekday: number; opens_at: string; closes_at: string; closes_next_day: boolean }
+/**
+ * Branch details on a customer order. The address, phone and opening hours are
+ * sent only by the order detail (and cancel) routes; missing values are null.
+ */
+export type CustomerOrderBranch = {
+  id: number
+  name: string
+  city: string
+  timezone: string
+  pickup_instructions: string | null
+  address_line_1?: string | null
+  address_line_2?: string | null
+  postal_code?: string | null
+  contact_phone?: string | null
+  opening_hours?: CustomerOrderOpeningHour[] | null
+}
 export type CustomerOrderDetail = {
   id: number
   branch_id: number
-  branch: { id: number; name: string; city: string; timezone: string; pickup_instructions: string | null } | null
+  /** The branch's restaurant. Sent by the list and detail routes since Phase 5b. */
+  restaurant?: { id: number; name: string } | null
+  branch: CustomerOrderBranch | null
   pickup_mode: 'asap' | 'scheduled'
   requested_pickup_at_utc: string | null
   estimated_ready_at_utc: string | null
   preparation_started_at_utc: string | null
   status: string
   status_version: number
+  /** Whether the customer may still cancel; the cancel route enforces the same rule. Since Phase 6a. */
+  can_cancel?: boolean
   total_cents: number
   server_time_utc: string
   created_at: string
@@ -132,6 +153,11 @@ export async function createOrder(input: { branch_id: number; pickup_mode: 'asap
 }
 export async function customerOrders(): Promise<CustomerOrderDetail[]> { return (await request<{ data: { data: CustomerOrderDetail[] } }>('/api/orders')).data.data }
 export async function customerOrder(orderId: number): Promise<CustomerOrderDetail> { return (await request<{ data: CustomerOrderDetail }>(`/api/orders/${orderId}`)).data }
+/** Cancel a pending order. A 409 means the order is no longer pending. */
+export async function cancelCustomerOrder(orderId: number): Promise<CustomerOrderDetail> {
+  await csrf()
+  return (await request<{ data: CustomerOrderDetail }>(`/api/orders/${orderId}/cancel`, { method: 'POST' })).data
+}
 export async function customerNotifications(): Promise<{ items: CustomerNotification[]; unreadCount: number }> {
   const response = await request<{ data: CustomerNotification[]; meta: { unread_count: number } }>('/api/notifications')
   return { items: response.data, unreadCount: response.meta.unread_count }

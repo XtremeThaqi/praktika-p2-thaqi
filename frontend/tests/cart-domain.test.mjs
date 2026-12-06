@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   addLine, canonicalChoices, editLine, emptyCart, estimatedSubtotal, itemCount,
-  makeLine, removeLine, restoreCart, unitCents, updateQuantity, validateSelection,
+  makeLine, removeLine, restoreCart, restoredImageUrl, restoreLine, unitCents, updateQuantity, validateSelection,
 } from '../src/lib/cart-domain.ts'
 
 const branch = { id: 3, name: 'Center', restaurantName: 'Demo restaurant' }
@@ -52,6 +52,32 @@ test('adds, merges, edits, counts, removes and clears cart lines without mixing 
   assert.deepEqual(cart, emptyCart())
 })
 
+test('undo puts a removed line back where it was, with its quantity, options and note', () => {
+  let cart = addLine(emptyCart(), branch, makeLine(branch.id, product, [11], 1, '', 'a'))
+  const middle = makeLine(branch.id, product, [12, 21], 3, 'Well done', 'b')
+  cart = addLine(cart, branch, middle)
+  cart = addLine(cart, branch, makeLine(branch.id, product, [11, 22], 1, '', 'c'))
+
+  const removed = removeLine(cart, 'b')
+  assert.deepEqual(restoreLine(removed, branch, middle, 1), cart)
+
+  // The last line: the cart had no branch left, and gets it back.
+  const only = addLine(emptyCart(), branch, middle)
+  const emptied = removeLine(only, 'b')
+  assert.equal(emptied.branch, null)
+  assert.deepEqual(restoreLine(emptied, branch, middle, 0), only)
+
+  // Same dish and options added again meanwhile: quantities merge.
+  const readded = addLine(removed, branch, makeLine(branch.id, product, [21, 12], 1, 'Well done', 'd'))
+  const merged = restoreLine(readded, branch, middle, 1)
+  assert.equal(merged.lines.length, 3)
+  assert.equal(merged.lines.find((line) => line.id === 'd').quantity, 4)
+
+  // A cart that now belongs to another branch is never mixed.
+  const other = addLine(emptyCart(), { ...branch, id: 4 }, makeLine(4, product, [11], 1, '', 'e'))
+  assert.throws(() => restoreLine(other, branch, middle, 0), /branch_conflict/)
+})
+
 test('rejects invalid quantity and bounded line rules', () => {
   for (const quantity of [0, -1, 1.5, NaN, 21]) assert.throws(() => makeLine(branch.id, product, [11], quantity, '', 'line-a'))
   assert.throws(() => makeLine(branch.id, product, [], 1, '', 'line-a'), /Size/)
@@ -72,4 +98,25 @@ test('restores bounded, normalized cart state and survives corrupted storage', (
   assert.deepEqual(restoreCart(JSON.stringify({ version: 2, branch, lines: [line] })), emptyCart())
   assert.deepEqual(restoreCart(JSON.stringify({ version: 1, branch, lines: [{ ...line, branchId: 99 }] })), emptyCart())
   assert.deepEqual(restoreCart(JSON.stringify({ version: 1, branch, lines: [{ ...line, quantity: 999 }] })), emptyCart())
+})
+
+test('a saved dish photo comes back only for that branch and dish', () => {
+  const photo = 'http://127.0.0.1:8000/storage/menus/3/10/7e8ed043da866e90f09126d242966831.jpg'
+  const line = makeLine(branch.id, { ...product, image_url: photo }, [11], 1, '', 'line-1')
+  assert.equal(restoreCart(JSON.stringify({ version: 1, branch, lines: [line] })).lines[0].snapshot.imageUrl, photo)
+  assert.equal(restoredImageUrl(photo, 3, 10), photo)
+  assert.equal(restoredImageUrl('https://sofra.example/storage/menus/3/10/a1.webp', 3, 10), 'https://sofra.example/storage/menus/3/10/a1.webp')
+  // Another branch or dish, another path, a query, credentials or another scheme: dropped.
+  for (const value of [
+    'http://127.0.0.1:8000/storage/menus/4/10/a.jpg',
+    'http://127.0.0.1:8000/storage/menus/3/11/a.jpg',
+    'http://127.0.0.1:8000/track.gif',
+    'http://127.0.0.1:8000/storage/menus/3/10/a.jpg?u=1',
+    'http://user:pw@127.0.0.1:8000/storage/menus/3/10/a.jpg',
+    'javascript:alert(1)',
+    'data:image/png;base64,AAAA',
+    '/storage/menus/3/10/a.jpg',
+    'http://127.0.0.1:8000/storage/menus/3/10/a.svg',
+    42, null,
+  ]) assert.equal(restoredImageUrl(value, 3, 10), null, String(value))
 })

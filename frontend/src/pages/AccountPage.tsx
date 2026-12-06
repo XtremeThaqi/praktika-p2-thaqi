@@ -1,10 +1,127 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { ApiError, customerOrders, staffBranches, type CustomerOrderDetail, type StaffBranch } from '../lib/api'
-import { customerStatusLabel, formatCustomerDateTime, groupCustomerOrders, itemsSummary, pickupChoiceLabel } from '../lib/customer-display'
-import { orderStatusAccent } from '../lib/status-tone'
+import { accountSummary, customerStatusLabel, formatCustomerDateTime, formatCustomerTimeOrDate, groupCustomerOrders, itemsSummary, orderCardTitle, ORDER_STEPS, orderStepIndex, pickupChoiceLabel, staffRoleLabel } from '../lib/customer-display'
 import { euro } from '../lib/public-menu'
+import { PlateIllustration } from '../components/ProductMedia'
+import { buttonStyles } from '../components/ui/buttonStyles'
+
+const PAST_PREVIEW = 5
+const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+
+function CheckIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return <svg viewBox="0 0 16 16" aria-hidden="true" className={className} {...stroke}><path d="m3.5 8.5 3 3 6-7" /></svg>
+}
+
+
+/** The one thing a customer must act on: an order waiting at the counter. */
+function ReadyOrderCard({ order }: { order: CustomerOrderDetail }) {
+  const summary = itemsSummary(order.items, 3)
+  const { title, place } = orderCardTitle(order)
+  const paid = order.payment?.status === 'paid'
+  return <article aria-labelledby={`ready-${order.id}`} className="rounded-sofra-lg bg-sofra-teal p-6 text-sofra-on-teal shadow-sofra-lg sm:p-8">
+    <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between md:gap-10">
+      <div className="min-w-0">
+        <p className="inline-flex items-center gap-1.5 rounded-full bg-sofra-saffron px-3 py-1 text-sm font-semibold text-sofra-teal-deep"><CheckIcon />{customerStatusLabel('ready')}</p>
+        <h2 id={`ready-${order.id}`} className="mt-4 font-display text-3xl leading-tight sm:text-4xl">Your order is ready</h2>
+        <p className="mt-2 text-sofra-on-teal-muted"><span className="font-semibold text-sofra-on-teal">{title}</span>{place && ` · ${place}`}</p>
+        {summary && <p className="mt-3 leading-7">{summary}</p>}
+        {order.branch?.pickup_instructions && <p className="mt-4 max-w-prose rounded-sofra bg-sofra-teal-deep p-3.5 text-sm leading-6"><span className="font-semibold">At the restaurant: </span>{order.branch.pickup_instructions}</p>}
+      </div>
+      <div className="shrink-0 border-t border-sofra-on-teal/20 pt-5 md:border-0 md:pt-0 md:text-right">
+        <p className="text-sm text-sofra-on-teal-muted">{paid ? 'Paid' : 'Pay at the counter'}</p>
+        <p className="text-3xl font-semibold tabular-nums">{euro(order.total_cents)}</p>
+        <Link to={`/orders/${order.id}`} className={buttonStyles({ variant: 'primary', size: 'lg', className: 'mt-4 w-full md:w-auto' })}>Show pickup code</Link>
+      </div>
+    </div>
+  </article>
+}
+
+/** Placed → Accepted → Preparing → Ready, as four segments with labels. */
+function StepTracker({ status }: { status: string }) {
+  const current = orderStepIndex(status)
+  return <ol className="grid grid-cols-4 gap-1.5" aria-label={`Progress: ${ORDER_STEPS[current] ?? customerStatusLabel(status)}, step ${current + 1} of ${ORDER_STEPS.length}`}>
+    {ORDER_STEPS.map((step, index) => <li key={step} aria-hidden="true">
+      <span className={`block h-1.5 rounded-full ${index <= current ? 'bg-sofra-teal' : 'bg-sofra-sand'}`} />
+      <span className={`mt-1.5 block truncate text-xs ${index === current ? 'font-semibold text-sofra-teal' : index < current ? 'text-sofra-ink' : 'text-sofra-muted'}`}>{step}</span>
+    </li>)}
+  </ol>
+}
+
+function nextStepLine(order: CustomerOrderDetail): string {
+  const ready = formatCustomerTimeOrDate(order.estimated_ready_at_utc, order.branch?.timezone)
+  if (order.status === 'pending') return 'Waiting for the restaurant to accept it.'
+  if (ready) return `Ready around ${ready}`
+  return order.status === 'preparing' ? 'The kitchen is preparing it.' : 'The restaurant accepted it.'
+}
+
+function ActiveOrderCard({ order }: { order: CustomerOrderDetail }) {
+  const summary = itemsSummary(order.items)
+  const { title, place } = orderCardTitle(order)
+  return <li className="rounded-sofra border border-sofra-line bg-sofra-field p-5 shadow-sofra-sm">
+    <div className="flex items-start justify-between gap-4">
+      <div className="min-w-0">
+        <h3 className="font-display text-xl leading-tight text-sofra-teal">{title}</h3>
+        {place && <p className="mt-0.5 text-sm text-sofra-muted">{place}</p>}
+      </div>
+      <p className="shrink-0 text-lg font-semibold tabular-nums text-sofra-ink">{euro(order.total_cents)}</p>
+    </div>
+    <div className="mt-4"><StepTracker status={order.status} /></div>
+    <p className="mt-4 font-semibold text-sofra-ink">{nextStepLine(order)}</p>
+    {summary && <p className="mt-1 line-clamp-2 text-sm leading-6 text-sofra-muted">{summary}</p>}
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-sofra-line pt-4">
+      <p className="text-sm text-sofra-muted">Pickup: <span className="text-sofra-ink">{pickupChoiceLabel(order.pickup_mode, order.requested_pickup_at_utc, order.branch?.timezone)}</span></p>
+      <Link to={`/orders/${order.id}`} className={buttonStyles({ variant: 'secondary', size: 'sm' })}>Track order</Link>
+    </div>
+  </li>
+}
+
+function PastOrderRow({ order }: { order: CustomerOrderDetail }) {
+  const summary = itemsSummary(order.items)
+  const placed = formatCustomerDateTime(order.created_at, order.branch?.timezone)
+  const stopped = order.status === 'cancelled' || order.status === 'rejected'
+  const { title, place } = orderCardTitle(order)
+  return <li>
+    <Link to={`/orders/${order.id}`} className="group flex items-start gap-4 px-4 py-4 transition-colors duration-200 hover:bg-sofra-ivory sm:px-5">
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold text-sofra-ink group-hover:underline group-hover:underline-offset-4">{title}</p>
+        {summary && <p className="mt-0.5 truncate text-sm text-sofra-muted">{summary}</p>}
+        {(placed || place) && <p className="mt-0.5 truncate text-xs text-sofra-muted">{[placed, place].filter(Boolean).join(' · ')}</p>}
+      </div>
+      <div className="shrink-0 text-right">
+        <p className={`tabular-nums ${stopped ? 'text-sofra-muted line-through decoration-sofra-muted/60' : 'text-sofra-ink'}`}>{euro(order.total_cents)}</p>
+        <p className={`mt-0.5 inline-flex items-center gap-1 text-sm ${stopped ? 'text-sofra-error' : 'text-sofra-success'}`}>
+          {stopped
+            ? <svg viewBox="0 0 16 16" aria-hidden="true" className="h-3.5 w-3.5" {...stroke}><circle cx="8" cy="8" r="6" /><path d="M5.5 10.5l5-5" /></svg>
+            : <CheckIcon className="h-3.5 w-3.5" />}
+          {customerStatusLabel(order.status)}
+        </p>
+      </div>
+    </Link>
+  </li>
+}
+
+function Section({ id, title, aside, children }: { id: string; title: string; aside?: ReactNode; children: ReactNode }) {
+  return <section aria-labelledby={id}>
+    <div className="flex items-baseline gap-2.5">
+      <h2 id={id} className="font-display text-2xl text-sofra-teal">{title}</h2>
+      {aside}
+    </div>
+    <div className="mt-4">{children}</div>
+  </section>
+}
+
+function OrdersSkeleton() {
+  return <div role="status" className="space-y-3">
+    <span className="sr-only">Loading your orders...</span>
+    {[0, 1].map((key) => <div key={key} aria-hidden="true" className="rounded-sofra border border-sofra-line bg-sofra-field p-5">
+      <div className="h-5 w-32 rounded bg-sofra-sand motion-safe:animate-pulse" />
+      <div className="mt-4 h-1.5 w-full rounded-full bg-sofra-sand motion-safe:animate-pulse" />
+      <div className="mt-4 h-4 w-2/3 rounded bg-sofra-sand/70 motion-safe:animate-pulse" />
+    </div>)}
+  </div>
+}
 
 export function AccountPage() {
   const { user, sessionExpired, updateProfile } = useAuth()
@@ -20,9 +137,9 @@ export function AccountPage() {
   const [ordersError, setOrdersError] = useState('')
   const [branchesAttempt, setBranchesAttempt] = useState(0)
   const [ordersAttempt, setOrdersAttempt] = useState(0)
+  const [showAllPast, setShowAllPast] = useState(false)
   const staff = Boolean(user?.is_platform_admin || user?.memberships.length)
   const orderGroups = groupCustomerOrders(orders)
-
 
   useEffect(() => {
     if (!staff) return
@@ -67,89 +184,98 @@ export function AccountPage() {
     event.preventDefault()
     if (savingProfile) return
     const trimmed = name.trim()
-    if (trimmed.length < 2 || trimmed.length > 160) { setProfileError('Use a display name between 2 and 160 characters.'); setProfileSuccess(''); return }
+    if (trimmed.length < 2 || trimmed.length > 160) { setProfileError('Use a name between 2 and 160 characters.'); setProfileSuccess(''); return }
     setSavingProfile(true); setProfileError(''); setProfileSuccess('')
-    try { const profile = await updateProfile(trimmed); setName(profile.name); setProfileSuccess('Your display name was saved.') }
+    try { const profile = await updateProfile(trimmed); setName(profile.name); setProfileSuccess('Saved.') }
     catch (cause: unknown) {
       if (cause instanceof ApiError && cause.status === 401) { sessionExpired(); return }
-      setProfileError(cause instanceof ApiError ? cause.fields.name?.[0] || cause.message : cause instanceof Error ? cause.message : 'Could not save your profile.')
+      setProfileError(cause instanceof ApiError ? cause.fields.name?.[0] || cause.message : cause instanceof Error ? cause.message : 'Could not save your name.')
     } finally { setSavingProfile(false) }
   }
 
-  return <main className="sofra-container flex-1 py-12 sm:py-20">
-    <p className="sofra-eyebrow text-sofra-burgundy">Your account</p>
-    <h1 className="mt-2 font-display text-4xl leading-tight text-sofra-teal sm:text-5xl">Hello, {user?.name}</h1>
-    <p className="mt-3 text-sofra-muted">Manage your Sofra identity and authorized workspaces.</p>
-    <section className="mt-8 max-w-2xl rounded-sofra border border-sofra-line bg-sofra-paper p-6 sm:p-8" aria-labelledby="profile-heading">
-      <h2 id="profile-heading" className="font-display text-2xl text-sofra-teal">Profile details</h2>
-      <p className="mt-2 text-sm text-sofra-muted">Your name appears in your account and navigation. Email changes require a separate verification flow.</p>
-      <form className="mt-6 grid gap-5" noValidate onSubmit={(event) => void saveName(event)}>
-        <div><label htmlFor="profile-name" className="block text-sm font-semibold text-sofra-ink">Display name</label><input id="profile-name" value={name} onChange={(event) => { setName(event.target.value); setProfileError(''); setProfileSuccess('') }} minLength={2} maxLength={160} required className="mt-2 w-full rounded-sofra border border-sofra-line bg-sofra-paper px-4 py-3 text-sofra-ink outline-none transition focus:border-sofra-teal focus:ring-2 focus:ring-sofra-teal/20 disabled:bg-sofra-sand/50" aria-invalid={Boolean(profileError)} aria-describedby={profileError ? 'profile-name-error' : undefined} disabled={savingProfile} />{profileError && <p id="profile-name-error" role="alert" className="mt-2 text-sm text-sofra-error">{profileError}</p>}</div>
-        <div><label htmlFor="profile-email" className="block text-sm font-semibold text-sofra-ink">Email address</label><input id="profile-email" value={user?.email ?? ''} readOnly aria-describedby="profile-email-help" className="mt-2 w-full rounded-sofra border border-sofra-line bg-sofra-paper px-4 py-3 text-sofra-muted" /><p id="profile-email-help" className="mt-2 text-xs text-sofra-muted">Read-only until email verification is available.</p></div>
-        <div className="flex flex-wrap items-center gap-4"><button type="submit" disabled={savingProfile || name.trim() === user?.name} className="rounded-sofra bg-sofra-burgundy px-5 py-3 font-semibold text-sofra-ivory hover:bg-sofra-burgundy-deep disabled:cursor-not-allowed disabled:opacity-60">{savingProfile ? 'Saving…' : 'Save name'}</button>{profileSuccess && <p role="status" className="text-sm font-semibold text-sofra-teal">{profileSuccess}</p>}</div>
-      </form>
-    </section>
-    <section id="orders" className="mt-10 scroll-mt-24" aria-labelledby="orders-heading" aria-busy={ordersStatus === 'loading'}>
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-sofra-line pb-4">
-        <div>
-          <p className="sofra-eyebrow text-sofra-burgundy">Order history</p>
-          <h2 id="orders-heading" className="mt-2 font-display text-3xl text-sofra-teal">Your orders</h2>
-          <p className="mt-2 text-sm text-sofra-muted">Open an order to follow its live status and confirmed pickup time.</p>
-        </div>
-        {ordersStatus === 'ready' && orders.length > 0 && <span className="text-xs tabular-nums text-sofra-muted">{orders.length} {orders.length === 1 ? 'order' : 'orders'}</span>}
+  const active = orderGroups.find((group) => group.key === 'active')?.orders ?? []
+  const readyOrders = active.filter((order) => order.status === 'ready')
+  const inProgress = active.filter((order) => order.status !== 'ready')
+  const past = orderGroups.find((group) => group.key === 'previous')?.orders ?? []
+  const visiblePast = showAllPast ? past : past.slice(0, PAST_PREVIEW)
+  const firstName = user?.name.trim().split(/\s+/)[0] ?? ''
+
+  return <main className="sofra-container flex-1 py-10 sm:py-14">
+    <header>
+      <h1 className="font-display text-4xl leading-tight text-sofra-teal sm:text-5xl">Hello, {firstName}</h1>
+      <p className="mt-2 text-lg text-sofra-muted" aria-live="polite">{ordersStatus === 'ready' ? accountSummary(orders) : ordersStatus === 'loading' ? 'Checking your orders...' : 'Your orders couldn’t be loaded.'}</p>
+    </header>
+
+    {readyOrders.length > 0 && <div className="mt-8 space-y-4">{readyOrders.map((order) => <ReadyOrderCard key={order.id} order={order} />)}</div>}
+
+    <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-14">
+      <div id="orders" className="min-w-0 scroll-mt-24 space-y-12" aria-busy={ordersStatus === 'loading'}>
+        {ordersStatus === 'loading' && <OrdersSkeleton />}
+
+        {ordersStatus === 'error' && <div role="alert" className="rounded-sofra border border-sofra-error/30 bg-sofra-error-soft p-5 text-sm leading-6">
+          <p className="font-semibold text-sofra-error">Your orders couldn’t be loaded</p>
+          <p className="mt-1 text-sofra-ink">{ordersError}</p>
+          <button type="button" onClick={retryOrders} className={buttonStyles({ variant: 'secondary', size: 'sm', className: 'mt-3' })}>Try again</button>
+        </div>}
+
+        {ordersStatus === 'ready' && orders.length === 0 && <div className="flex flex-col items-center rounded-sofra-lg border border-sofra-line bg-sofra-field px-6 py-10 text-center shadow-sofra-sm sm:py-14">
+          <div className="flex h-28 w-40 items-center justify-center rounded-sofra-lg bg-sofra-sand"><PlateIllustration className="h-20 w-32" /></div>
+          <h2 className="mt-6 font-display text-2xl text-sofra-teal">No orders yet</h2>
+          <p className="mt-2 max-w-sm leading-7 text-sofra-muted">When you order, you can follow it here from the moment the restaurant accepts it until it’s ready to collect.</p>
+          <Link to="/menu" className={buttonStyles({ variant: 'primary', className: 'mt-6' })}>Find a restaurant</Link>
+        </div>}
+
+        {ordersStatus === 'ready' && inProgress.length > 0 && <Section id="in-progress-heading" title="In progress">
+          <ul className="grid gap-4 xl:grid-cols-2">{inProgress.map((order) => <ActiveOrderCard key={order.id} order={order} />)}</ul>
+        </Section>}
+
+        {ordersStatus === 'ready' && past.length > 0 && <Section id="past-heading" title="Past orders" aside={<span className="text-sm tabular-nums text-sofra-muted">{past.length} {past.length === 1 ? 'order' : 'orders'}</span>}>
+          <ul className="divide-y divide-sofra-line overflow-hidden rounded-sofra border border-sofra-line bg-sofra-field">{visiblePast.map((order) => <PastOrderRow key={order.id} order={order} />)}</ul>
+          {past.length > PAST_PREVIEW && <button type="button" onClick={() => setShowAllPast((value) => !value)} aria-expanded={showAllPast} className={buttonStyles({ variant: 'text', size: 'sm', className: 'mt-3' })}>{showAllPast ? 'Show fewer' : `Show all ${past.length} past orders`}</button>}
+        </Section>}
+
+        {ordersStatus === 'ready' && orders.length > 0 && active.length === 0 && <p className="text-sofra-muted">Hungry again? <Link to="/menu" className="font-semibold text-sofra-teal underline underline-offset-4 hover:text-sofra-paprika-text">Find a restaurant</Link></p>}
       </div>
-      {ordersStatus === 'loading' && <p role="status" className="mt-5 text-sofra-muted">Loading your orders…</p>}
-      {ordersStatus === 'error' && <div role="alert" className="mt-5 rounded-sofra border border-sofra-error/25 bg-sofra-error/10 p-5 text-sofra-error"><p>{ordersError}</p><button type="button" onClick={retryOrders} className="mt-3 font-semibold underline underline-offset-4">Try again</button></div>}
-      {ordersStatus === 'ready' && orders.length === 0 && <div className="mt-5 rounded-sofra border border-dashed border-sofra-line bg-sofra-paper p-6"><p className="text-sofra-muted">No orders yet. Browse a menu when you’re ready to start.</p><Link to="/menu" className="mt-3 inline-block font-semibold text-sofra-burgundy underline underline-offset-4">Browse menus</Link></div>}
-      {ordersStatus === 'ready' && orders.length > 0 && <div className="mt-6 space-y-8">
-        {orderGroups.map((group) => <section key={group.key} aria-labelledby={`orders-${group.key}`}>
-          <div className="flex items-baseline justify-between gap-3">
-            <h3 id={`orders-${group.key}`} className="sofra-eyebrow text-sofra-muted">{group.label}</h3>
-            <span className="text-xs tabular-nums text-sofra-muted">{group.orders.length}</span>
+
+      <aside aria-labelledby="profile-heading" className="lg:pt-1">
+        <div className="rounded-sofra-lg border border-sofra-line bg-sofra-ivory p-5 sm:p-6 lg:sticky lg:top-24">
+          <h2 id="profile-heading" className="font-display text-xl text-sofra-teal">Account details</h2>
+          <form className="mt-5 space-y-5" noValidate onSubmit={(event) => void saveName(event)}>
+            <div>
+              <label htmlFor="profile-name" className="block text-sm font-semibold text-sofra-ink">Name</label>
+              <input id="profile-name" value={name} onChange={(event) => { setName(event.target.value); setProfileError(''); setProfileSuccess('') }} minLength={2} maxLength={160} required className="sofra-field mt-2 disabled:bg-sofra-sand/50" aria-invalid={Boolean(profileError)} aria-describedby={profileError ? 'profile-name-error' : 'profile-name-help'} disabled={savingProfile} />
+              {profileError ? <p id="profile-name-error" role="alert" className="mt-2 text-sm text-sofra-error">{profileError}</p> : <p id="profile-name-help" className="mt-2 text-xs leading-5 text-sofra-muted">Restaurants see this name on your orders.</p>}
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="submit" disabled={savingProfile || name.trim() === user?.name} className={buttonStyles({ variant: 'secondary', size: 'sm' })}>{savingProfile ? 'Saving...' : 'Save name'}</button>
+              {profileSuccess && <p role="status" className="inline-flex items-center gap-1 text-sm font-semibold text-sofra-success"><CheckIcon />{profileSuccess}</p>}
+            </div>
+          </form>
+          <div className="mt-6 border-t border-sofra-line pt-5">
+            <p id="profile-email-label" className="text-sm font-semibold text-sofra-ink">Email</p>
+            <p aria-labelledby="profile-email-label" aria-describedby="profile-email-help" className="mt-2 flex items-center gap-2 rounded-sofra border border-dashed border-sofra-line-strong px-3 py-2.5 text-sofra-ink">
+              <svg viewBox="0 0 16 16" aria-hidden="true" className="h-4 w-4 shrink-0 text-sofra-muted" {...stroke} strokeWidth={1.5}><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>
+              <span className="min-w-0 wrap-anywhere">{user?.email}</span>
+            </p>
+            <p id="profile-email-help" className="mt-2 text-xs leading-5 text-sofra-muted">You sign in with this email. It can’t be changed here.</p>
           </div>
-          <ul className="mt-3 grid gap-4 sm:grid-cols-2">
-            {group.orders.map((order) => {
-              const summary = itemsSummary(order.items)
-              const badge = order.status === 'ready'
-                ? 'border-sofra-success/40 text-sofra-success'
-                : order.status === 'accepted' || order.status === 'preparing'
-                  ? 'border-sofra-teal/40 text-sofra-teal'
-                  : order.status === 'pending'
-                    ? 'border-sofra-warning/40 text-sofra-warning'
-                    : order.status === 'completed'
-                      ? 'border-sofra-line text-sofra-muted'
-                      : 'border-sofra-error/40 text-sofra-error'
-              const ready = formatCustomerDateTime(order.estimated_ready_at_utc, order.branch?.timezone)
-              return <li key={order.id} className={`border border-l-2 border-sofra-line bg-sofra-paper p-5 ${orderStatusAccent(order.status)}`}>
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-display text-xl leading-tight text-sofra-teal">Order #{order.id}</p>
-                    <p className="mt-1 text-sm text-sofra-muted">{order.branch?.name ?? 'Sofra pickup'}</p>
-                  </div>
-                  <span className={`shrink-0 border px-2 py-0.5 text-[0.6rem] font-semibold uppercase tracking-[0.12em] ${badge}`}>{customerStatusLabel(order.status)}</span>
-                </div>
-                {summary && <p className="mt-3 line-clamp-2 text-sm leading-6 text-sofra-ink/80">{summary}</p>}
-                <dl className="mt-3 space-y-1 text-sm">
-                  <div className="flex flex-wrap justify-between gap-2"><dt className="text-sofra-muted">Pickup</dt><dd className="text-right">{pickupChoiceLabel(order.pickup_mode, order.requested_pickup_at_utc, order.branch?.timezone)}</dd></div>
-                  {ready && <div className="flex flex-wrap justify-between gap-2"><dt className="text-sofra-muted">Estimated ready</dt><dd className="text-right">{ready}</dd></div>}
-                  <div className="flex flex-wrap justify-between gap-2 border-t border-sofra-line pt-2"><dt className="text-sofra-muted">Total</dt><dd className="tabular-nums">{euro(order.total_cents)}</dd></div>
-                </dl>
-                <Link className="mt-4 inline-block font-semibold text-sofra-burgundy underline underline-offset-4" to={`/orders/${order.id}`}>{group.key === 'active' ? 'Track order' : 'View order'}</Link>
-              </li>
-            })}
-          </ul>
-        </section>)}
-      </div>}
-    </section>
-    <div className="mt-7 flex flex-wrap gap-3">
-      {user?.is_platform_admin && <Link className="inline-block rounded-sofra bg-sofra-burgundy px-5 py-3 font-semibold text-sofra-ivory hover:bg-sofra-burgundy-deep" to="/admin/restaurants">Manage restaurants</Link>}
-      <Link className="inline-block rounded-sofra border border-sofra-line bg-sofra-paper px-5 py-3 font-semibold text-sofra-ink hover:border-sofra-teal/40 hover:text-sofra-burgundy" to="/menu">Browse public menus</Link>
+        </div>
+      </aside>
     </div>
-    {staff ? <section id="branches" className="mt-12" aria-busy={status === 'loading'}>
-      <h2 className="font-display text-2xl text-sofra-teal">Your branches</h2>
-      {status === 'loading' && <p role="status" className="mt-5 text-sofra-muted">Loading authorized branches…</p>}
-      {status === 'error' && <div role="alert" className="mt-5 rounded-sofra border border-sofra-error/25 bg-sofra-error/10 p-5 text-sofra-error"><p>{error}</p><button type="button" onClick={retryBranches} className="mt-3 font-semibold underline underline-offset-4">Try again</button></div>}
-      {status === 'ready' && (branches.length ? <ul className="mt-5 grid gap-4 sm:grid-cols-2">{branches.map((branch) => <li key={branch.id} className="rounded-sofra border border-sofra-line bg-sofra-paper p-5"><p className="font-semibold">{branch.restaurant.name} · {branch.name}</p><p className="mt-1 text-sm text-sofra-muted">{branch.city} · {branch.role}</p>{(branch.role === 'manager' || user?.is_platform_admin) && <div className="mt-3 flex flex-wrap gap-4"><Link className="font-semibold text-sofra-burgundy underline" to={`/manage/branches/${branch.id}`}>Manage branch</Link><Link className="font-semibold text-sofra-burgundy underline" to={`/manage/branches/${branch.id}/menu`}>Manage menu</Link><Link className="font-semibold text-sofra-burgundy underline" to={`/manage/branches/${branch.id}/orders`}>Manage orders</Link></div>}{branch.role === 'kitchen' && <div className="mt-3"><Link className="font-semibold text-sofra-burgundy underline" to={`/kitchen/branches/${branch.id}/orders`}>Open kitchen queue</Link></div>}{branch.role === 'pickup' && <div className="mt-3"><Link className="font-semibold text-sofra-burgundy underline" to={`/pickup/branches/${branch.id}`}>Open pickup station</Link></div>}</li>)}</ul> : <p className="mt-5 text-sofra-muted">No assigned branches yet.</p>)}
-    </section> : <section className="mt-12 rounded-sofra border border-sofra-line bg-sofra-sand/40 p-6"><h2 className="text-xl font-semibold">Find something good</h2><p className="mt-2 leading-6 text-sofra-ink/80">Browse published menus from local restaurants and choose a pickup order.</p><div className="mt-4 flex flex-wrap gap-3"><Link className="inline-flex min-h-11 items-center rounded-sofra bg-sofra-burgundy px-4 py-2.5 font-semibold text-sofra-ivory transition hover:bg-sofra-burgundy-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sofra-teal focus-visible:ring-offset-2" to="/menu">Browse menus</Link><Link className="inline-flex min-h-11 items-center rounded-sofra border border-sofra-line bg-sofra-paper/70 px-4 py-2.5 font-semibold text-sofra-teal transition hover:border-sofra-teal/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sofra-teal focus-visible:ring-offset-2" to="/">Back to Sofra</Link></div></section>}
+
+    {staff && <section id="branches" className="mt-14 scroll-mt-24 border-t border-sofra-line pt-10" aria-labelledby="branches-heading" aria-busy={status === 'loading'}>
+      <h2 id="branches-heading" className="font-display text-2xl text-sofra-teal">Your branches</h2>
+      <p className="mt-1 text-sm text-sofra-muted">Branches you work at.</p>
+      {user?.is_platform_admin && <Link className={buttonStyles({ variant: 'secondary', size: 'sm', className: 'mt-4' })} to="/admin/restaurants">Manage restaurants</Link>}
+      {status === 'loading' && <p role="status" className="mt-5 text-sofra-muted">Loading your branches...</p>}
+      {status === 'error' && <div role="alert" className="mt-5 rounded-sofra border border-sofra-error/30 bg-sofra-error-soft p-5 text-sm"><p className="text-sofra-error">{error}</p><button type="button" onClick={retryBranches} className={buttonStyles({ variant: 'secondary', size: 'sm', className: 'mt-3' })}>Try again</button></div>}
+      {status === 'ready' && (branches.length ? <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{branches.map((branch) => <li key={branch.id} className="rounded-sofra border border-sofra-line bg-sofra-field p-5">
+        <p className="font-semibold text-sofra-ink">{branch.restaurant.name} · {branch.name}</p>
+        <p className="mt-1 text-sm text-sofra-muted">{branch.city} · {staffRoleLabel(branch.role)}</p>
+        {(branch.role === 'manager' || user?.is_platform_admin) && <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm"><Link className="sofra-link" to={`/manage/branches/${branch.id}`}>Manage branch</Link><Link className="sofra-link" to={`/manage/branches/${branch.id}/menu`}>Manage menu</Link><Link className="sofra-link" to={`/manage/branches/${branch.id}/orders`}>Manage orders</Link></div>}
+        {branch.role === 'kitchen' && <div className="mt-3 text-sm"><Link className="sofra-link" to={`/kitchen/branches/${branch.id}/orders`}>Open kitchen queue</Link></div>}
+        {branch.role === 'pickup' && <div className="mt-3 text-sm"><Link className="sofra-link" to={`/pickup/branches/${branch.id}`}>Open pickup station</Link></div>}
+      </li>)}</ul> : <p className="mt-5 text-sofra-muted">No branches assigned yet.</p>)}
+    </section>}
   </main>
 }

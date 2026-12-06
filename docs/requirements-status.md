@@ -1,0 +1,187 @@
+# Requirements status: Projekti 02
+
+Every requirement in `docs/Projekti-02.pdf` (version 1.2), checked against the code on
+`feat/shared-table-redesign` on 5 December 2026. **Done** = built and working.
+**Partly** = some of it is built. **Missing** = not built. Optional extensions (section 11)
+are listed at the end and are not required.
+
+Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
+
+## 1. Objectives
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| Real orders: saved with products, options, quantities and server-checked prices | Done | `POST /api/orders` (`OrderController`), `CartQuoteController`, `CartPage` |
+| Live tracking: customer sees preparation start and deadline changes without reload | Done | `OrderTrackingPage`, `OrderStateChanged` on `private-orders.{id}` (measured about 1.5–2 s) |
+| Clear deadline: estimated pickup time and minutes left | Done | `OrderTrackingPage` pickup-time card, `lib/order-tracking.ts` |
+| Controlled handover: staff verify QR/code, confirm once | Done | `PickupOrdersPage`, `/api/pickup/.../verify`, `/handover` |
+| Business isolation: staff reach only their branches | Done | membership checks in every staff controller, `routes/channels.php`, `ChannelAuthorizationTest` |
+
+## 2. Users and roles
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| Visitor browses restaurants, branches and menus without an account | Done | `/`, `/menu`, `/menu/:id` |
+| Visitor searches and filters | Done | Search, type, city, open now and sort on `/menu` |
+| Customer manages profile | Done | `AccountPage` (name; email is read-only) |
+| Customer creates and follows only their own orders | Done | `/api/orders` scoped to the user, `AccountPage`, `OrderTrackingPage` |
+| Customer cancels per the rules | Done | Pending only (`OrderWorkflow::CUSTOMER_CANCELLABLE_STATUSES`), `CancelOrderDialog` |
+| Customer shows pickup code | Done | `PickupCodePanel` |
+| Manager: branch profile, menu, hours, capacity | Done | `BranchManagementPage`, `MenuManagementPage`, pickup settings |
+| Manager: staff | Partly | API exists (`/api/staff/branches/{id}/memberships`, audited); **no screen to manage staff** |
+| Manager: reports | Done | `BranchReportsPage` |
+| Manager: accept/reject orders | Done | `ManagerOrdersPage` |
+| Kitchen: branch/station orders, start, finish items, update deadline | Done | `KitchenOrdersPage` |
+| Pickup: ready orders, verify code, record payment, hand over | Done | `PickupOrdersPage` |
+| Admin: approve and suspend restaurants | Done | `RestaurantManagementPage`, `/api/admin/restaurants/...` |
+| Admin: manage business categories | Partly | Categories can be read and assigned; no create/edit |
+| Admin: manage user accounts | Missing | No admin user list or account actions |
+| Admin: platform oversight | Partly | Restaurant and branch management only; no platform-wide overview |
+| Public registration creates customers only; staff roles assigned by authorized users | Done | `AuthController::register`, `StaffMembershipManager` |
+| Role changes and admin actions are logged | Done | `AuditLog`, `ManagementAudit` |
+| Staff of restaurant A can't read or change restaurant B's orders, even via the API | Done | Branch-scoped routes and policies; tests in `OrderManagementTest`, `ChannelAuthorizationTest` |
+
+## 3. Restaurants, menu and cart
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| Home page search by restaurant or dish | Done | `HomePage` search goes to `/menu?search=` |
+| Filter by category, city and open branches | Done | `category`, `city` and `open_now` on `GET /api/public/branches` (Phase 7, items 1 and 2): chips, a city choice and an "Open now" toggle on `/menu`; cards say whether each branch is open |
+| Search, sort and pagination in the backend | Done | `search`, `sort` (`name`, `dishes`) and pagination are server-side; `PublicDiscoveryFilterTest` |
+| Profile shows hours, address, contact, menu, pickup instructions | Done | `PublicMenuPage` hero and `BranchPickupCard` (phone shown when the branch has one) |
+| Branch choice | Partly | Each branch is its own directory entry; a menu page doesn't link to the restaurant's other branches |
+| Product: name, description, photo or fallback, category, base price, availability | Done | `ProductMedia` (plate illustration when there's no photo) |
+| Option groups with min/max and required | Done | `ProductDetailDialog`, `CartQuoteController` |
+| Choices with a price change | Done | Same |
+| Declared ingredients/allergens; customer note with a length limit | Done | `ProductDetailDialog` (note up to 500 characters) |
+| Cart holds one branch; switching asks to empty it | Done | "Replace cart and continue" in `ProductDetailDialog` |
+| Different options become separate lines | Done | `lib/cart-domain.ts` (`lineKey`) |
+| Quantity, subtotal and total before confirming | Done | `CartPage` |
+| Server re-checks prices, options, hours and availability; changes need reconfirmation | Done | `CartQuoteController`, `OrderPlacementTest` (T04) |
+| Worked example: €6 + €2 + €1 = €9, two cost €18; manipulated price refused | Done | `CartQuoteTest` (T03) |
+
+## 4. Orders and status rules
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| Seven statuses, each set by the right role | Done | `OrderWorkflow` |
+| No skipping or going back; final statuses never reopen | Done | `OrderWorkflow`, `OrderManagementTest` |
+| Reject only pending, with a reason | Done | `ManagerOrdersPage`, `OrderWorkflow` |
+| Customer cancels while pending; manager cancels after acceptance with a reason | Done | `OrderTrackingPage`, `ManagerOrdersPage` |
+| "As soon as possible" and scheduled pickup slots by hours and capacity | Done | `CartPage`, `/api/public/branches/{id}/pickup-slots` |
+| Atomic slot reservation; cancel/reject releases it; concurrent requests can't overfill | Done | `MariaDbOrderConcurrencyTest` (passed 5 of 5 runs today) |
+| Requested time shown separately from the confirmed time; restaurant changes are visible | Done | `OrderTrackingPage` pickup-time card, order activity |
+| Past or out-of-hours slots refused | Done | `OrderPlacementTest` |
+| Payment status kept separately; pay at pickup; payment recorded before handover | Done | `Payment`, `PickupOrdersPage`, `PickupHandoverTest` (T18) |
+
+## 5. Kitchen, deadline and notifications
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| Kitchen cards: number, items, options, notes, pickup time, time left | Done | `KitchenOrdersPage` |
+| Filters for waiting, preparing and ready | Done | `KitchenOrdersPage` filter bar |
+| Sorted by deadline, with late orders marked | Done | `KitchenOrdersPage` |
+| Products assigned to stations; stations finish items | Done | `MenuManagementPage` (stations), `KitchenOrdersPage` |
+| "Ready" only after every item and packaging | Done | `OrderManagementTest` (T14) |
+| Staff set the deadline, suggested from product base times, with parallel work considered | Done | `suggestedEstimatedReadyLocal` in `ManagerOrdersPage` |
+| Absolute `estimated_ready_at`; frontend counts down from server time | Done | `lib/order-tracking.ts` |
+| At zero: "passed, waiting for an update", never "ready" | Done | `trackingSummary`, `OrderManagementTest` (T09) |
+| Every deadline change keeps reason, author and previous value | Done | `ReadyTimeHistory` |
+| Acceptance, start, deadline change, ready and completion on private channels, within 5 s | Done | `OrderStateChanged`; measured live in Phase 5a |
+| Local countdown makes no request every second | Done | 30 s clock tick, no polling while live |
+| Connection indicator; full reload on reconnect; old events never move status back | Done | `LiveIndicator`, `status_version` check, reconnect on online/visible |
+| In-app notifications saved and can be marked read | Done | `NotificationCenter`, `/api/notifications` |
+| Deadline-changed and "Ready" notifications (required) | Done | Both notifications; live on `private-users.{id}` since Phase 6a |
+
+## 6. Design and user experience
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| Wolt Kosova analysed with 3–5 examples; own name and identity | Done | `docs/design-system.md` |
+| Public pages: home, search and filters, restaurant profile, branch choice, menu, product detail | Partly | In-page branch choice still missing (see section 3) |
+| Customer pages: sign-up/sign-in, cart, summary, time choice, tracking, history, profile | Done | `AuthPage`, `CartPage`, `OrderTrackingPage`, `AccountPage` |
+| Restaurant pages: overview, orders, kitchen, QR pickup, menu, stations, staff, hours, capacity | Partly | No staff screen and no separate overview page; the rest are built |
+| Admin pages: restaurant approval, categories, users, oversight | Partly | Restaurant approval only (see section 2) |
+| Tracking: status and deadline first; start time, estimate, minutes, history, pickup instructions; pending says "not accepted yet"; requested vs confirmed time | Done | `OrderTrackingPage` |
+| QR: random token unlike the public ID, no personal data, scanning alone doesn't close the order, no reuse | Done | `PickupToken`, `PickupHandoverTest` (T13) |
+| Works on phone, tablet and desktop; labelled forms with errors by the field; status in text, not just colour; visible keyboard focus | Done | Checked at 360–1440 px |
+| States: loading, empty menu, closed restaurant, network error, live disconnect, rejected order, overdue deadline | Done | Across `PublicMenuPage`, `CartPage`, `OrderTrackingPage` |
+| State: sold-out product | Partly | Unavailable dishes are hidden from the menu rather than labelled; the cart flags them |
+| Double click blocked in the UI and the backend | Done | Disabled buttons; idempotency keys (T05) |
+
+## 7. Technology and data
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| React, Laravel, MySQL | Done | MariaDB locally (MySQL-compatible) |
+| WebSocket with authorised private channels; events after commit | Done | Reverb, `routes/channels.php`, `DB::afterCommit` |
+| Proposed entities | Done | All exist as models/tables (item preparation is `OrderItemPreparationEvent`) |
+| ER diagram and migrations | Done | `docs/database/er-diagram.md`, `backend/database/migrations` |
+| Orders keep a copy of name, price and options; amounts in whole cents | Done | `OrderPlacementTest` (T16) |
+| Times stored in UTC, shown in local time | Done | Shown in the branch timezone (`Europe/Belgrade`, the IANA zone used for Kosovo) |
+
+## 8. Security and reliability
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| Hashed passwords; secrets in `.env`, not Git | Done | `.env.example` has no secrets |
+| Server validation and authorisation on every endpoint and channel | Done | `docs/security-review.md` |
+| Photo upload checks type and size | Done | JPEG/PNG/WebP, 5 MB, max 6000 px |
+| Notes treated as text | Done | Escaped by React; never rendered as HTML |
+| Rate limits on sign-in, ordering and code checks | Done | `throttle:auth-login`, `order-create`, `pickup-verify` |
+| Customer data shown only to staff who need it | Done | Branch-scoped staff payloads |
+| Idempotency key: same retry returns the same order; a different payload is refused | Done | `IdempotencyKey`, T05 |
+| Status conflicts use locking/versions; stale second action refused | Done | `status_version`, T12 |
+| Slot reservation and order creation in one transaction | Done | T06 |
+| Handover is atomic; completed orders can't be handed over again | Done | T13 |
+| Live updates only after a successful save | Done | `DB::afterCommit` |
+| Author and time kept for status, deadline, cancellation and handover | Done | `OrderStatusHistory`, `ReadyTimeHistory` |
+| Products and branches with history are deactivated, not deleted | Done | Menu and branch management |
+| Suspending a branch stops new orders; active orders stay manageable | Done | `BranchManagementController` suspend |
+| Restart keeps orders; after reconnect the customer sees the saved state | Done | T17 |
+
+## 9. Demo data
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| 5 business types; one restaurant with 2 branches | Done | 5 types, 2 restaurants with 2 branches, branches in two cities, Lipjan and Prishtinë (`FoundationDemoSeeder`) |
+| 30 products, 6 option groups, required and optional choices | Done | 36 products, 12 groups (`MenuDemoSeeder`) |
+| Administrator, 2 customers, staff with different roles in 2 restaurants | Partly | Customers and staff are seeded; the administrator is created with `php artisan sofra:admin-create` so no credentials are stored in the repo |
+| 15 orders across statuses: now, scheduled, late, cancelled | Done | `OrderDemoSeeder` |
+| Edge cases: closed branch, full slot, unavailable product, used code | Done | Suspended branch, slot with capacity 1, unavailable item, completed orders |
+| Simulated data labelled as demo; permitted images; no real personal data | Done | "Demo …" names, `.invalid` emails; no photos (fallback illustration) |
+
+## 10. Test scenarios T01–T18
+
+All 18 are mapped to automated tests in `docs/acceptance-test-matrix.md`. T10
+(disconnect and return) is a frontend behaviour, checked live in Phases 5a and 6a.
+T01 now covers search, category, city, open now, sort and pagination (`PublicDiscoveryFilterTest`, `PublicOpenNowTest`).
+
+## 11. Required version and reports
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| Manager reports by branch and period: order count, collected revenue, top products, average start-to-ready time, ready after deadline; cancelled/rejected shown separately | Done | `BranchReportsPage`, `docs/api/branch-reports.md` |
+
+Optional extensions, **not built** and not required: online payments, automatic time
+prediction, push and email, offers and loyalty, reviews, "I've arrived".
+
+## 12. Delivery
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| README: install, architecture, demo accounts, how to start React, Laravel and WebSocket | Done | `README.md` |
+| README screenshots | Missing | No screenshots in the README |
+| Migrations/seeders; `.env.example` without secrets; ER; API and status docs; test report | Done | `docs/` |
+| Production processes (Reverb, queue worker) | Done | `docs/deployment-notes.md` |
+| Demo video or live demo; 7–10 minute presentation | Partly | `docs/demo-runbook.md` and `docs/final-presentation-outline.md`; the video/slides themselves are outside the repo |
+| Work on branches, merged to `main` by pull request | Partly | This branch isn't merged yet |
+
+## Missing, in order of weight
+
+1. ~~Discovery filters: category, city, sort and open now~~ (done in Phase 7, items 1 and 2).
+2. Staff management screen for managers (the API is ready).
+3. Admin: user accounts, category editing, platform overview.
+4. Restaurant overview page and in-page branch switching.
+5. README screenshots.
+6. Sold-out dishes labelled on the menu instead of hidden.

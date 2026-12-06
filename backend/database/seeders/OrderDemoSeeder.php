@@ -537,6 +537,13 @@ class OrderDemoSeeder extends Seeder
     private function reserveSlot(Branch $branch, int $offsetMinutes, ?int $capacity): PickupSlot
     {
         $localStart = $this->slotStart($branch, $offsetMinutes);
+        // Outside opening hours, several offsets can land on the same first slot of
+        // the next shift. Ordinary orders then take the next slot instead of
+        // overfilling the deliberately full one.
+        while ($capacity === null && ($existing = PickupSlot::where('branch_id', $branch->id)->where('starts_at_utc', $localStart->copy()->utc())->first())
+            && $existing->reserved_count >= $existing->capacity) {
+            $localStart = $this->slotStartFrom($branch, $localStart->copy()->addMinute());
+        }
         $slot = PickupSlot::firstOrCreate(
             ['branch_id' => $branch->id, 'starts_at_utc' => $localStart->copy()->utc()],
             [
@@ -562,21 +569,44 @@ class OrderDemoSeeder extends Seeder
 
     private function slotStart(Branch $branch, int $offsetMinutes): Carbon
     {
+        return $this->slotStartFrom($branch, Carbon::now($branch->timezone)->addMinutes($offsetMinutes)->setSecond(0));
+    }
+
+    /**
+     * The first slot the app itself would offer at or after $target: aligned to an
+     * opening time and wholly inside one of that day's opening records, as
+     * OrderController checks when an order is placed.
+     */
+    private function slotStartFrom(Branch $branch, Carbon $target): Carbon
+    {
         $interval = max(1, $branch->slot_interval_minutes);
-        $target = Carbon::now($branch->timezone)->addMinutes($offsetMinutes)->setSecond(0);
-        $remainder = $target->minute % $interval;
-        if ($remainder !== 0) {
-            $target->addMinutes($interval - $remainder);
+        $target = $target->copy()->setTimezone($branch->timezone)->setSecond(0);
+        $hours = $branch->openingHours()->get();
+
+        for ($day = 0; $day <= 8; $day++) {
+            $date = $target->copy()->startOfDay()->addDays($day);
+            $candidates = [];
+            foreach ($hours->where('weekday', $date->dayOfWeekIso) as $hour) {
+                $open = Carbon::parse($date->toDateString().' '.$hour->opens_at, $branch->timezone);
+                $close = Carbon::parse($date->toDateString().' '.$hour->closes_at, $branch->timezone);
+                if ($hour->closes_next_day) {
+                    $close->addDay();
+                }
+                for ($start = $open->copy(); $start->copy()->addMinutes($interval)->lte($close); $start->addMinutes($interval)) {
+                    if ($start->gte($target)) {
+                        $candidates[] = $start->copy();
+                        break;
+                    }
+                }
+            }
+            if ($candidates !== []) {
+                usort($candidates, fn (Carbon $a, Carbon $b) => $a <=> $b);
+
+                return $candidates[0];
+            }
         }
 
-        // Demo branches are open 00:00-23:59. A slot whose interval crosses
-        // midnight fails the application's opening-hours check, so use the
-        // first valid boundary of the next day instead.
-        if ($target->copy()->addMinutes($interval)->startOfDay()->gt($target->copy()->startOfDay())) {
-            $target = $target->copy()->startOfDay()->addDay();
-        }
-
-        return $target;
+        throw new RuntimeException("Branch {$branch->id} has no pickup slot in the next week.");
     }
 
     private function branch(string $restaurantSlug, string $branchSlug): Branch

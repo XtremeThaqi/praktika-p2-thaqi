@@ -39,7 +39,7 @@ class DatabaseArchitectureTest extends TestCase
         $this->assertTrue($loaded->branches->contains($center));
         $this->assertSame($restaurant->id, $north->restaurant->id);
         $this->assertSame(Branch::STATUS_ACTIVE, $center->status);
-        $this->assertSame('Europe/Pristina', $center->timezone);
+        $this->assertSame('Europe/Belgrade', $center->timezone);
     }
 
     public function test_one_user_can_hold_different_staff_roles_in_multiple_branches(): void

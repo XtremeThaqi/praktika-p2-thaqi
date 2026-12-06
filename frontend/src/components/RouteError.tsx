@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Link, isRouteErrorResponse, useRouteError } from 'react-router-dom'
+import { buttonStyles } from './ui/buttonStyles'
 
 function isChunkLoadFailure(error: unknown): boolean {
   const message = error instanceof Error
@@ -24,9 +25,9 @@ export function RouteError() {
 
   return (
     <main className="sofra-container flex min-h-screen flex-1 flex-col justify-center py-20 text-sofra-ink">
-      <p className="sofra-eyebrow text-sofra-burgundy">{chunkFailure ? 'Update available' : 'Something went wrong'}</p>
+      <p className="text-sm font-semibold text-sofra-paprika-text">{chunkFailure ? 'Update available' : 'Something went wrong'}</p>
       <h1 ref={headingRef} tabIndex={-1} className="mt-4 max-w-3xl font-display text-4xl leading-tight text-sofra-teal outline-none sm:text-5xl">
-        {chunkFailure ? 'This page needs to be reloaded.' : 'This page could not be shown.'}
+        {chunkFailure ? 'This page needs to be reloaded' : 'This page could not be shown'}
       </h1>
       <p className="mt-4 max-w-2xl text-sm leading-7 text-sofra-muted sm:text-base">
         {chunkFailure
@@ -37,14 +38,14 @@ export function RouteError() {
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="inline-flex min-h-11 items-center rounded-sofra bg-sofra-teal px-5 py-2.5 text-sm font-semibold text-sofra-ivory transition-colors duration-200 hover:bg-sofra-teal-deep"
+          className={buttonStyles()}
         >
           Reload page
         </button>
-        <Link to="/menu" className="inline-flex min-h-11 items-center rounded-sofra border border-sofra-line px-5 py-2.5 text-sm font-semibold text-sofra-teal transition-colors duration-200 hover:border-sofra-teal/50">
+        <Link to="/menu" className={buttonStyles({ variant: 'secondary' })}>
           Browse menus
         </Link>
-        <Link to="/" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-sofra-burgundy underline underline-offset-4">
+        <Link to="/" className={buttonStyles({ variant: 'text' })}>
           Return home
         </Link>
       </div>

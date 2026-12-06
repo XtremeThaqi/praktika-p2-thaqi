@@ -20,7 +20,18 @@ export function weekdayLabel(weekday: number): string {
   return weekdayNames[weekday - 1] ?? `Day ${weekday}`
 }
 
+/** A shift from midnight to the end of the day, stored as 00:00–23:59 or 00:00–00:00 next day. */
+export function coversWholeDay(hour: Pick<OpeningHour, 'opens_at' | 'closes_at' | 'closes_next_day'>): boolean {
+  return hour.opens_at === '00:00' && (hour.closes_at === '23:59' || (hour.closes_at === '00:00' && hour.closes_next_day))
+}
+
+function openLabel(hour: OpeningHour): string {
+  return coversWholeDay(hour) ? 'Open 24 hours' : `Open now · until ${hour.closes_at}`
+}
+
 export function hourRangeLabel(hour: OpeningHour): string {
+  // Display only: a whole-day shift reads as "24 hours" rather than 00:00–23:59.
+  if (coversWholeDay(hour)) return '24 hours'
   return `${hour.opens_at}–${hour.closes_at}${hour.closes_next_day ? ' next day' : ''}`
 }
 
@@ -105,10 +116,19 @@ function toMinutes(value: string): number | null {
   return hour * 60 + minute
 }
 
+/** A shift's end in minutes after its opening day's midnight. A same-day close of 23:59 lasts until midnight. */
+function shiftEnd(hour: OpeningHour, closes: number): number {
+  if (hour.closes_next_day) return closes + 24 * 60
+  return closes === 23 * 60 + 59 ? 24 * 60 : closes
+}
+
 /**
  * Work out whether a branch is open from its saved records and timezone.
  * The result stays "unknown" rather than guessing when records are absent or
  * the timezone cannot be interpreted.
+ *
+ * The backend's OpeningSchedule::isOpenAt follows the same rules (the "open now"
+ * filter); tests/restaurant-hours-parity.test.mjs runs both against one set of cases.
  */
 export function openingState(hours: OpeningHour[], timeZone: string, now: Date = new Date()): OpeningState {
   if (hours.length === 0 || !timeZone) return { state: 'unknown', label: 'Hours not listed', closesAt: null }
@@ -127,9 +147,9 @@ export function openingState(hours: OpeningHour[], timeZone: string, now: Date =
     .filter((entry) => entry.hour.weekday === local.weekday)
     .sort((left, right) => left.opens - right.opens)
   for (const { hour, opens, closes } of todaysHours) {
-    const close = hour.closes_next_day ? closes + 24 * 60 : closes
+    const close = shiftEnd(hour, closes)
     if (local.minutes >= opens && local.minutes < close) {
-      return { state: 'open', label: `Open now · until ${hour.closes_at}`, closesAt: hour.closes_at }
+      return { state: 'open', label: openLabel(hour), closesAt: hour.closes_at }
     }
   }
 
@@ -141,7 +161,7 @@ export function openingState(hours: OpeningHour[], timeZone: string, now: Date =
   for (const { hour, opens, closes } of overnight) {
     const laterMinutes = local.minutes + 24 * 60
     if (laterMinutes >= opens && laterMinutes < closes + 24 * 60) {
-      return { state: 'open', label: `Open now · until ${hour.closes_at}`, closesAt: hour.closes_at }
+      return { state: 'open', label: openLabel(hour), closesAt: hour.closes_at }
     }
   }
 

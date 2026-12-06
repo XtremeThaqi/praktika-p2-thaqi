@@ -26,7 +26,7 @@ class OrderController extends Controller
     public function store(Request $request, ManagementInput $input, MenuPrice $prices, PickupTokenService $pickupTokens): JsonResponse
     {
         $input->only($request,['branch_id','pickup_mode','scheduled_slot_start','expected_total_cents','lines']);
-        $data=$request->validate(['branch_id'=>['required','integer','min:1'],'pickup_mode'=>['required','in:asap,scheduled'],'scheduled_slot_start'=>['nullable','date'],'expected_total_cents'=>['required','integer','min:0'],'lines'=>['required','array','min:1','max:20'],'lines.*'=>['required','array:product_id,choice_ids,quantity,note'],'lines.*.product_id'=>['required','integer','min:1'],'lines.*.choice_ids'=>['present','array','max:60'],'lines.*.choice_ids.*'=>['integer','min:1','distinct'],'lines.*.quantity'=>['required','integer','between:1,20'],'lines.*.note'=>['nullable','string','max:500']]);
+        $data=$request->validate(['branch_id'=>['required','integer','min:1'],'pickup_mode'=>['required','in:asap,scheduled'],'scheduled_slot_start'=>['nullable','date'],'expected_total_cents'=>['required','integer','min:0'],'lines'=>['required','array','min:1','max:20'],'lines.*'=>['required','array:product_id,choice_ids,quantity,note'],'lines.*.product_id'=>['required','integer','min:1'],'lines.*.choice_ids'=>['present','array','max:60',fn($attribute,$value,$fail)=>is_array($value)&&count($value)!==count(array_unique($value,SORT_REGULAR))?$fail('Choose each option only once.'):null],'lines.*.choice_ids.*'=>['integer','min:1'],'lines.*.quantity'=>['required','integer','between:1,20'],'lines.*.note'=>['nullable','string','max:500']]);
         if (($data['pickup_mode']==='scheduled') !== !empty($data['scheduled_slot_start'])) throw ValidationException::withMessages(['scheduled_slot_start'=>'A scheduled pickup requires one slot.']);
         $key=trim((string)$request->header('Idempotency-Key')); if(!preg_match('/^[A-Za-z0-9._-]{8,128}$/D',$key)) return response()->json(['message'=>'A valid Idempotency-Key header is required.'],422);
         $normalized=$data; foreach($normalized['lines'] as &$line){sort($line['choice_ids'],SORT_NUMERIC);} $hash=hash('sha256',json_encode($normalized,JSON_THROW_ON_ERROR));
@@ -46,10 +46,10 @@ class OrderController extends Controller
     public function index(Request $request, OrderPayload $payload): JsonResponse
     {
         $page = Order::where('customer_id', $request->user()->id)
-            ->with(['branch:id,name,city,timezone,pickup_instructions', 'items.options', 'statusHistory', 'readyTimeHistory'])
+            ->with(OrderPayload::CUSTOMER_LIST_RELATIONS)
             ->latest()
             ->paginate(20);
-        $page->setCollection($page->getCollection()->map(fn (Order $order) => $payload->customer($order)));
+        $page->setCollection($page->getCollection()->map(fn (Order $order) => $payload->customer($order, detail: false)));
 
         return response()->json(['data' => $page]);
     }
