@@ -200,8 +200,8 @@ export function KitchenOrdersPage() {
                   {order.items.map((item) => {
                     const next = nextPreparationAction(item.preparation_status)
                     return <li key={item.id} className="flex flex-wrap items-start justify-between gap-3 py-4">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xl font-semibold leading-snug text-sofra-ink"><span className="tabular-nums">{item.quantity} ×</span> {item.product_name_snapshot}</p>
+                      <div className="min-w-0 flex-1 basis-44">
+                        <p className="text-xl font-semibold leading-snug text-sofra-ink"><span className="whitespace-nowrap tabular-nums">{item.quantity} ×</span> {item.product_name_snapshot}</p>
                         {item.options.length > 0 && <p className="mt-1 text-base leading-6 text-sofra-ink/80">{item.options.map((option) => option.choice_name_snapshot).join(' · ')}</p>}
                         {item.note && <p className="mt-2 border-l-4 border-sofra-warning bg-sofra-warning-soft px-3 py-1.5 text-base leading-6 text-sofra-ink">Note: {item.note}</p>}
                         {item.station_name_snapshot && viewerStationId === null && <p className="mt-1 text-sm text-sofra-muted">{item.station_name_snapshot}</p>}
