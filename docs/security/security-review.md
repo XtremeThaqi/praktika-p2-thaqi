@@ -7,7 +7,7 @@
 
 ## Method
 
-1. Read page 10 of `docs/Projekti-02-Platforma-e-porosive-ne-restorante.pdf` and extracted the mandatory controls.
+1. Read page 10 of `docs/project/Projekti-02.pdf` and extracted the mandatory controls.
 2. Traced each control to routes, middleware, controllers, policies, channels, model casts, migrations, services and tests.
 3. Ran the existing backend suite before changing code to establish a green baseline.
 4. Implemented only the gaps found. Existing authentication, idempotency, pricing, capacity, transaction, handover, branch-authorization and rate-limit behavior was preserved.
@@ -110,7 +110,7 @@ Repository:
 - `backend/app/Providers/AppServiceProvider.php` — `order-create` limiter.
 - `backend/routes/api.php` — throttle middleware on order creation and handover.
 - `backend/tests/Feature/SecurityHardeningTest.php` — new regression suite.
-- `docs/security-review.md` — this review.
-- `docs/progress.md` — Day 17 progress.
-- `docs/authentication.md` — rate-limit documentation.
+- `docs/security/security-review.md` — this review.
+- `docs/progress/progress.md` — Day 17 progress.
+- `docs/security/authentication.md` — rate-limit documentation.
 - `README.md` — Day 17 summary and security-review link.

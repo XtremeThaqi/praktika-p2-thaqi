@@ -2,7 +2,7 @@
 
 ## Implemented today
 
-- Designed all 24 product entities in the [ER diagram](database/er-diagram.md) and documented keys, cardinality, indexes, isolation, money, time, and deletion rules in the [schema design](database/schema-design.md).
+- Designed all 24 product entities in the [ER diagram](../database/er-diagram.md) and documented keys, cardinality, indexes, isolation, money, time, and deletion rules in the [schema design](../database/schema-design.md).
 - Added five additive migrations: `is_platform_admin` on `users`, plus `business_categories`, `restaurants`, `branches`, and `staff_memberships`.
 - Added `BusinessCategory`, `Restaurant`, `Branch`, and `StaffMembership` models, with the corresponding relationships on `User`. Added factories for the four new models.
 - Added a repeatable `FoundationDemoSeeder` and made it the default database seeder. The records are explicitly fictional; passwords are random and no login feature exists yet.

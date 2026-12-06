@@ -28,7 +28,7 @@
 
 1. **Pint baseline decision** (style-only, pre-existing).
 
-The runbook for the physical demonstration is [`demo-runbook.md`](demo-runbook.md). Record the measured times in that file's checklist and sign it.
+The runbook for the physical demonstration is [`demo-runbook.md`](../operations/demo-runbook.md). Record the measured times in that file's checklist and sign it.
 
 ## Safety
 
