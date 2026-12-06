@@ -62,7 +62,20 @@ class PublicMenuController extends Controller
                 'restaurant.businessCategory:id,name,slug,is_active',
                 'openingHours' => fn ($hours) => $hours->orderBy('weekday')->orderBy('opens_at'),
             ])
-            ->withCount(['products as available_products_count' => fn (Builder $products) => $this->availableProducts($products)]);
+            ->withCount(['products as available_products_count' => fn (Builder $products) => $this->availableProducts($products)])
+            // The card photo: the first orderable dish with a photo, in menu order. A
+            // correlated subquery, so the photo comes with the branch row, not per branch.
+            ->addSelect(['cover_image_path' => $this->availableProducts(Product::query())
+                ->select('products.image_path')
+                ->join('menu_categories as cover_categories', 'cover_categories.id', '=', 'products.menu_category_id')
+                ->whereColumn('products.branch_id', 'branches.id')
+                ->whereNotNull('products.image_path')
+                ->where('products.image_path', '!=', '')
+                ->orderBy('cover_categories.sort_order')
+                ->orderBy('cover_categories.id')
+                ->orderBy('products.sort_order')
+                ->orderBy('products.id')
+                ->limit(1)]);
 
         if (($filters['sort'] ?? 'name') === 'dishes') {
             $query->orderByDesc('available_products_count');
@@ -88,6 +101,7 @@ class PublicMenuController extends Controller
                         : null,
                 ],
                 'available_products_count' => $branch->available_products_count,
+                'cover_image_url' => $branch->cover_image_path ? Storage::disk('public')->url($branch->cover_image_path) : null,
                 'timezone' => $branch->timezone,
                 'opening_hours' => $branch->openingHours->map(fn ($hour) => [
                     'weekday' => $hour->weekday,

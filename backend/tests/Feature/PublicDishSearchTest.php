@@ -96,7 +96,7 @@ class PublicDishSearchTest extends TestCase
         // The response shape (with the hours added for open now) still reports only orderable dishes.
         $response = $this->getJson('/api/public/branches?search=Byrek')->assertOk();
         $this->assertSame(
-            ['id', 'name', 'slug', 'address_line_1', 'city', 'restaurant', 'available_products_count', 'timezone', 'opening_hours', 'open_now'],
+            ['id', 'name', 'slug', 'address_line_1', 'city', 'restaurant', 'available_products_count', 'cover_image_url', 'timezone', 'opening_hours', 'open_now'],
             array_keys($response->json('data.0'))
         );
         $this->assertSame(1, $response->json('data.0.available_products_count'));
