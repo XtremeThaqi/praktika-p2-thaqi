@@ -16,7 +16,8 @@ class Branch extends Model
 
     protected $attributes = [
         'status' => self::STATUS_ACTIVE,
-        'timezone' => 'Europe/Pristina',
+        // A valid IANA name; Kosovo uses Europe/Belgrade ("Europe/Pristina" does not exist).
+        'timezone' => 'Europe/Belgrade',
         'default_prep_minutes' => 20,
         'max_pickup_orders_per_slot' => 8,
         'slot_interval_minutes' => 15,

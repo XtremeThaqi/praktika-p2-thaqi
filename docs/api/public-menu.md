@@ -99,7 +99,7 @@ Prices and choice modifiers are **integer euro cents**. The API never submits or
       "city": "Lipjan",
       "postal_code": null,
       "contact_phone": null,
-      "timezone": "Europe/Pristina",
+      "timezone": "Europe/Belgrade",
       "opening_hours": []
     },
     "categories": [
