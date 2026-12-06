@@ -180,6 +180,7 @@ export function BusinessCategoriesPage() {
   const navItems = [
     { label: 'Restaurants', to: '/admin/restaurants' },
     { label: 'Restaurant types', to: '/admin/categories', active: true },
+    { label: 'Users', to: '/admin/users' },
     { label: 'Account', to: '/account' },
   ]
 
