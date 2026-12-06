@@ -146,7 +146,7 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 | --- | --- | --- |
 | 5 business types; one restaurant with 2 branches | Done | 5 types, 2 restaurants with 2 branches, branches in two cities, Lipjan and Prishtinë (`FoundationDemoSeeder`) |
 | 30 products, 6 option groups, required and optional choices | Done | 36 products, 12 groups (`MenuDemoSeeder`) |
-| Administrator, 2 customers, staff with different roles in 2 restaurants | Partly | Customers and staff are seeded; the administrator is created with `php artisan sofra:admin-create` so no credentials are stored in the repo |
+| Administrator, 2 customers, staff with different roles in 2 restaurants | Done | `admin@demo.sofra.invalid`, two customers and staff in all five restaurants are seeded with no usable password; `sofra:demo-passwords` sets one locally, so no credentials are stored in the repo |
 | 15 orders across statuses: now, scheduled, late, cancelled | Done | `OrderDemoSeeder` |
 | Edge cases: closed branch, full slot, unavailable product, used code | Done | Suspended branch, slot with capacity 1, unavailable item, completed orders |
 | Simulated data labelled as demo; permitted images; no real personal data | Done | "Demo …" names, `.invalid` emails; no photos (fallback illustration) |

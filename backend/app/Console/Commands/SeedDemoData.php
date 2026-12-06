@@ -76,8 +76,7 @@ class SeedDemoData extends Command
             $this->line('Customer tracking, kitchen and pickup routes use this branch id.');
         }
 
-        $this->line('Accounts use the five fictional @demo.sofra.invalid addresses. Set their local passwords with php artisan sofra:demo-passwords.');
-        $this->line('Create the platform administrator separately with php artisan sofra:admin-create.');
+        $this->line('Accounts use the six fictional @demo.sofra.invalid addresses, including the administrator admin@demo.sofra.invalid. Set their local passwords with php artisan sofra:demo-passwords.');
 
         return self::SUCCESS;
     }

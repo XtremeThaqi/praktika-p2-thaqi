@@ -48,14 +48,18 @@ class ProvisioningTest extends TestCase
         $this->artisan('db:seed')->assertSuccessful();
         $user = User::where('email', 'manager@demo.sofra.invalid')->firstOrFail();
         $oldHash = $user->password;
-        $this->artisan('sofra:demo-passwords')->expectsConfirmation('Reset passwords for all five fictional accounts?', 'no')->assertFailed();
+        $this->artisan('sofra:demo-passwords')->expectsConfirmation('Reset passwords for all six fictional accounts?', 'no')->assertFailed();
         $this->assertSame($oldHash, $user->fresh()->password);
         $this->artisan('sofra:demo-passwords')
-            ->expectsConfirmation('Reset passwords for all five fictional accounts?', 'yes')
+            ->expectsConfirmation('Reset passwords for all six fictional accounts?', 'yes')
             ->expectsQuestion('New demo password (at least 12 characters)', 'DemoPassword123!')
             ->expectsQuestion('Confirm demo password', 'DemoPassword123!')
             ->assertSuccessful();
         $this->assertTrue(Hash::check('DemoPassword123!', $user->fresh()->password));
+        // The administrator's password is set the same way, and it stays an administrator.
+        $admin = User::where('email', 'admin@demo.sofra.invalid')->firstOrFail();
+        $this->assertTrue(Hash::check('DemoPassword123!', $admin->password));
+        $this->assertTrue($admin->is_platform_admin);
         $this->assertDatabaseCount('staff_memberships', 14);
     }
 }
