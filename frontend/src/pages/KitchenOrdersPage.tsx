@@ -178,6 +178,7 @@ export function KitchenOrdersPage() {
             const step = kitchenStep(order)
             const busy = busyOrder === order.id
             const readyBy = formatInZone(order.estimated_ready_at_utc, branch?.timezone, serverNow)
+            const hasHistory = order.status_history.length > 0 || order.ready_time_history.length > 0 || order.items.some((item) => item.preparation_events.length > 0)
             return <li key={order.id} className={`${ui.card} border-l-4 ${timer.late && order.status !== 'ready' ? 'border-l-sofra-error' : orderStatusAccent(order.status)}`}>
               <article aria-labelledby={`order-${order.id}-title`}>
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -189,7 +190,7 @@ export function KitchenOrdersPage() {
                       <span className="text-sofra-muted">· {order.customer?.name ?? 'Customer'}</span>
                     </p>
                   </div>
-                  {order.status !== 'ready' && <div className="shrink-0 text-right">
+                  {order.status !== 'ready' && <div className="shrink-0 text-left">
                     <p className={`text-2xl font-semibold leading-tight tabular-nums sm:text-3xl ${timer.late ? 'text-sofra-error' : timer.soon ? 'text-sofra-warning' : 'text-sofra-ink'}`}>{timer.label}</p>
                     {order.estimated_ready_at_utc && <p className="mt-1 text-sm tabular-nums text-sofra-muted">Ready by {readyBy}</p>}
                   </div>}
@@ -221,7 +222,7 @@ export function KitchenOrdersPage() {
                   {step === 'done' && <p role="status" className="border-l-4 border-sofra-success bg-sofra-success-soft px-3 py-2.5 text-base font-semibold text-sofra-success">Ready for pickup{readyBy !== 'Not set' ? ` · ${readyBy}` : ''}</p>}
                 </div>
 
-                <details className="mt-4 text-sm">
+                {hasHistory && <details className="mt-4 text-sm">
                   <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-sofra-muted hover:text-sofra-burgundy">History</summary>
                   <p className="mt-1 text-sm text-sofra-muted">{order.preparation_started_at_utc ? `Started ${formatInZone(order.preparation_started_at_utc, branch?.timezone, serverNow)}` : 'Not started yet'}{order.packaging_confirmed_by ? ` · packed by ${order.packaging_confirmed_by.name}` : ''}</p>
                   <ol className="mt-3 space-y-2">
@@ -229,7 +230,7 @@ export function KitchenOrdersPage() {
                     {order.ready_time_history.map((entry, index) => <li key={`deadline-${index}`} className="border-l-2 border-sofra-warning bg-sofra-warning-soft px-3 py-2"><p className="font-semibold">Ready time changed</p><p className="mt-0.5 text-xs leading-5 text-sofra-ink/80">{formatInZone(entry.previous_ready_at_utc, branch?.timezone, serverNow)} → {formatInZone(entry.new_ready_at_utc, branch?.timezone, serverNow)}</p><p className="mt-0.5 text-xs leading-5 text-sofra-muted">{formatInZone(entry.changed_at_utc, branch?.timezone, serverNow)} · {entry.changed_by?.name ?? 'System'} · {entry.reason}</p></li>)}
                     {order.items.flatMap((item) => item.preparation_events.map((event, index) => <li key={`item-${item.id}-${index}`} className="border-l-2 border-sofra-line bg-sofra-sand/25 px-3 py-2"><p className="font-semibold">{item.product_name_snapshot}: {event.from_status ? `${preparationLabel(event.from_status)} → ` : ''}{preparationLabel(event.to_status)}</p><p className="mt-0.5 text-xs leading-5 text-sofra-muted">{formatInZone(event.changed_at_utc, branch?.timezone, serverNow)} · {event.changed_by?.name ?? 'System'}</p></li>))}
                   </ol>
-                </details>
+                </details>}
               </article>
             </li>
           })}

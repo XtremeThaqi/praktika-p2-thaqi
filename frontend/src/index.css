@@ -147,14 +147,19 @@
     border-color: var(--color-sofra-teal);
   }
 
+  /* Teal is the normal focus colour; red is kept for fields with a real error. */
   .sofra-field:focus {
-    border-color: var(--color-sofra-paprika);
-    outline: 2px solid var(--color-sofra-paprika);
+    border-color: var(--color-sofra-teal);
+    outline: 2px solid var(--color-sofra-teal);
     outline-offset: 1px;
   }
 
   .sofra-field[aria-invalid="true"] {
     border-color: var(--color-sofra-error);
+  }
+
+  .sofra-field[aria-invalid="true"]:focus {
+    outline-color: var(--color-sofra-error);
   }
 
   .sofra-field:disabled {
