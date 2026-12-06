@@ -17,7 +17,8 @@ import { management, type Branch } from '../lib/management'
 import { orderManagement, type ManagedOrder } from '../lib/order-management'
 import { subscribeToManagerOrders, subscribeToRealtimeState } from '../lib/realtime'
 import { createCoalescedRunner, didReconnect, type ConnectionState } from '../lib/realtime-state'
-import { formatInZone, localInputToUtc, ORDER_STATUSES, preparationLabel, readyCountdown, serverClockOffset, statusLabel, suggestedEstimatedReadyLocal } from '../lib/order-workflow'
+import { formatInZone, localInputToUtc, ORDER_STATUSES, preparationLabel, serverClockOffset, statusLabel, suggestedEstimatedReadyLocal } from '../lib/order-workflow'
+import { deadlineTimer, pickupLine } from '../lib/staff-display'
 import { euro } from '../lib/public-menu'
 
 type Action = { kind: 'accept' | 'reject' | 'cancel' | 'deadline'; order: ManagedOrder }
@@ -104,7 +105,7 @@ export function ManagerOrdersPage() {
     if (!(cause instanceof ApiError) || cause.status !== 409) return
     await load()
     setSuccess('')
-    setError(`${cause.message} The queue was refreshed with the latest saved state.`)
+    setError(`${cause.message} The list now shows the latest orders.`)
   }
 
   async function accept(dateTimeLocal: string) {
@@ -148,8 +149,8 @@ export function ManagerOrdersPage() {
     }
   }
 
-  if (!Number.isInteger(id) || id < 1) return <main className="sofra-container flex-1 py-14"><PageHeader eyebrow="Manager workspace" title="Invalid branch address" description="Choose a branch from your account to open its order queue." /></main>
-  if (!canManage) return <main className="sofra-container flex-1 py-14"><EmptyState eyebrow="Restricted workspace" title="You do not have manager access to this branch." description="Ask the restaurant administrator to grant manager access, or return to your account to choose another branch." /></main>
+  if (!Number.isInteger(id) || id < 1) return <main className="sofra-container flex-1 py-14"><PageHeader title="Branch not found" description="Choose a branch from your account to open its orders." /></main>
+  if (!canManage) return <main className="sofra-container flex-1 py-14"><EmptyState title="You don’t have manager access to this branch." description="Ask the restaurant administrator for manager access, or choose another branch from your account." /></main>
 
   const serverNow = now + clockOffset
   const initialDeadline = action ? suggestedEstimatedReadyLocal(action.order.requested_pickup_at_utc, branch?.default_prep_minutes ?? 20, serverNow) : ''
@@ -167,18 +168,17 @@ export function ManagerOrdersPage() {
     <StaffNav items={navItems} label="Branch workspace" trailing={<ConnectionStatus state={connection} />} />
     <div className="mt-7">
       <PageHeader
-        eyebrow={branch?.restaurant.name ?? 'Sofra management'}
-        title={branch ? `Orders · ${branch.name}` : 'Order queue'}
-        description="Accept or reject pending pickup orders, keep the estimated ready time accurate, and cancel accepted orders with a recorded reason. The queue refreshes automatically when a relevant live event arrives."
-        meta={<><span className="tabular-nums">{Object.values(counts).reduce((sum, value) => sum + value, 0)} orders in view</span><span aria-hidden="true">·</span><span>Page {page} of {Math.max(lastPage, 1)}</span></>}
-        actions={<button className={ui.secondary} disabled={loading} onClick={() => void load()}>{loading ? 'Refreshing…' : 'Refresh queue'}</button>}
+        eyebrow={branch?.restaurant.name ?? 'Orders'}
+        title={branch ? `Orders · ${branch.name}` : 'Orders'}
+        description="Accept new orders, keep ready times right, and cancel with a reason when you have to."
+        actions={<button className={ui.secondary} disabled={loading} onClick={() => void load()}>{loading ? 'Refreshing…' : 'Refresh'}</button>}
       />
     </div>
     <div className="mt-5 space-y-2"><Feedback error={error} success={success} /></div>
 
     <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
       <FilterBar
-        label="Order status filter"
+        label="Show orders"
         value={filter}
         onChange={(value) => { setFilter(value); setPage(1) }}
         options={[
@@ -186,16 +186,16 @@ export function ManagerOrdersPage() {
           ...ORDER_STATUSES.map((status) => ({ value: status, label: statusLabel(status), count: counts[status] ?? 0 })),
         ]}
       />
-      <p className="text-xs text-sofra-muted">Sorted by the branch’s saved order queue.</p>
     </div>
 
     {loading && orders.length === 0
-      ? <p role="status" className="mt-10 text-sm text-sofra-muted">Loading the order queue…</p>
+      ? <p role="status" className="mt-10 text-sm text-sofra-muted">Loading orders…</p>
       : orders.length === 0
-        ? <EmptyState className="mt-8" title="No orders in this view" description="Accepted orders appear here. Live events reload this queue from the API; the manual refresh remains available. New pending orders can always be discovered by refreshing." action={<button className={ui.secondary} onClick={() => void load()}>Refresh queue</button>} />
+        ? <EmptyState className="mt-8" title="No orders here right now" description="New orders appear here as soon as customers place them." action={<button className={ui.secondary} onClick={() => void load()}>Refresh</button>} />
         : <ul className="mt-6 grid gap-4 lg:grid-cols-2">
           {orders.map((order) => {
-            const countdown = readyCountdown(order.estimated_ready_at_utc, serverNow)
+            const timer = deadlineTimer(order.estimated_ready_at_utc, serverNow)
+            const open = order.status === 'accepted' || order.status === 'preparing'
             return <li key={order.id} className={`${ui.card} border-l-2 ${orderStatusAccent(order.status)}`}>
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0">
@@ -203,57 +203,57 @@ export function ManagerOrdersPage() {
                     <h2 className="font-display text-2xl leading-tight text-sofra-teal">Order #{order.id}</h2>
                     <StatusBadge tone={orderStatusTone(order.status)}>{statusLabel(order.status)}</StatusBadge>
                   </div>
-                  <p className="mt-1.5 text-sm text-sofra-muted">{order.customer?.name ?? 'Customer'} · {order.pickup_mode === 'asap' ? 'As soon as possible' : 'Scheduled pickup'} · {formatInZone(order.created_at, branch?.timezone)}</p>
+                  <p className="mt-1.5 text-sm text-sofra-muted">{order.customer?.name ?? 'Customer'} · placed {formatInZone(order.created_at, branch?.timezone, serverNow)}</p>
                 </div>
                 <p className="shrink-0 text-sm font-semibold tabular-nums text-sofra-ink">{euro(order.total_cents)}</p>
               </div>
 
               <dl className="mt-4 grid gap-3 border-y border-sofra-line py-4 text-sm sm:grid-cols-3">
                 <div>
-                  <dt className="sofra-eyebrow text-sofra-muted">Requested pickup</dt>
-                  <dd className="mt-1.5 leading-5">{formatInZone(order.requested_pickup_at_utc, branch?.timezone)}</dd>
+                  <dt className="font-semibold text-sofra-muted">Pickup</dt>
+                  <dd className="mt-1 leading-5">{pickupLine(order.pickup_mode, order.requested_pickup_at_utc, branch?.timezone, serverNow)}</dd>
                 </div>
                 <div>
-                  <dt className="sofra-eyebrow text-sofra-muted">Estimated ready</dt>
-                  <dd className="mt-1.5 leading-5">{formatInZone(order.estimated_ready_at_utc, branch?.timezone)}</dd>
-                  <dd className={`mt-1 text-xs ${countdown.overdue ? 'font-semibold text-sofra-error' : 'text-sofra-muted'}`}>{order.estimated_ready_at_utc ? countdown.label : 'Set when accepted'}</dd>
+                  <dt className="font-semibold text-sofra-muted">Ready by</dt>
+                  <dd className="mt-1 leading-5 tabular-nums">{order.estimated_ready_at_utc ? formatInZone(order.estimated_ready_at_utc, branch?.timezone, serverNow) : 'Set when you accept'}</dd>
+                  {open && order.estimated_ready_at_utc && <dd className={`mt-1 text-sm ${timer.late ? 'font-semibold text-sofra-error' : 'text-sofra-muted'}`}>{timer.label}</dd>}
                 </div>
                 <div>
-                  <dt className="sofra-eyebrow text-sofra-muted">Payment</dt>
-                  <dd className="mt-1.5"><StatusBadge tone={paymentStatusTone(order.payment?.status)}>{order.payment?.status ?? 'No payment record'}</StatusBadge></dd>
+                  <dt className="font-semibold text-sofra-muted">Payment</dt>
+                  <dd className="mt-1"><StatusBadge tone={paymentStatusTone(order.payment?.status)}>{order.payment?.status === 'paid' ? 'Paid' : order.payment ? 'Pay at pickup' : 'No payment record'}</StatusBadge></dd>
                 </div>
               </dl>
 
               <ul className="divide-y divide-sofra-line/70">
                 {order.items.map((item) => <li key={item.id} className="py-3">
                   <div className="flex flex-wrap items-start justify-between gap-2"><p className="font-semibold">{item.quantity} × {item.product_name_snapshot}</p><span className="text-sm tabular-nums text-sofra-muted">{euro(item.line_total_cents)}</span></div>
-                  {item.options.length > 0 && <p className="mt-1 text-sm leading-5 text-sofra-muted">{item.options.map((option) => `${option.group_name_snapshot}: ${option.choice_name_snapshot}`).join(', ')}</p>}
-                  {item.note && <p className="mt-1.5 border-l-2 border-sofra-warning pl-2.5 text-sm leading-5 text-sofra-ink">Kitchen note: {item.note}</p>}
+                  {item.options.length > 0 && <p className="mt-1 text-sm leading-5 text-sofra-muted">{item.options.map((option) => option.choice_name_snapshot).join(' · ')}</p>}
+                  {item.note && <p className="mt-1.5 border-l-2 border-sofra-warning pl-2.5 text-sm leading-5 text-sofra-ink">Note: {item.note}</p>}
                   <p className="mt-1 text-xs text-sofra-muted">{item.station_name_snapshot ?? 'No station'} · {preparationLabel(item.preparation_status)}{item.completed_by ? ` · completed by ${item.completed_by.name}` : ''}</p>
                 </li>)}
               </ul>
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-sofra-muted">{order.items.length} {order.items.length === 1 ? 'item' : 'items'} · {order.pickup_mode === 'asap' ? 'ASAP' : 'scheduled'}</p>
+                <p className="text-sm text-sofra-muted">{order.items.length} {order.items.length === 1 ? 'item' : 'items'}</p>
                 <div className="flex flex-wrap gap-2">
                   {order.status === 'pending' && <><button className={ui.primary} onClick={() => { setSuccess(''); setAction({ kind: 'accept', order }) }}>Accept</button><button className={ui.danger} onClick={() => { setSuccess(''); setAction({ kind: 'reject', order }) }}>Reject</button></>}
-                  {(order.status === 'accepted' || order.status === 'preparing') && <button className={ui.secondary} onClick={() => { setSuccess(''); setAction({ kind: 'deadline', order }) }}>Change estimated time</button>}
+                  {(order.status === 'accepted' || order.status === 'preparing') && <button className={ui.secondary} onClick={() => { setSuccess(''); setAction({ kind: 'deadline', order }) }}>Change ready time</button>}
                   {(order.status === 'accepted' || order.status === 'preparing' || order.status === 'ready') && <button className={ui.danger} onClick={() => { setSuccess(''); setAction({ kind: 'cancel', order }) }}>Cancel order</button>}
                 </div>
               </div>
 
               <details className="mt-4 border-t border-sofra-line pt-3 text-sm">
-                <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.12em] text-sofra-muted hover:text-sofra-burgundy">Status and deadline history</summary>
+                <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-sofra-muted hover:text-sofra-burgundy">History</summary>
                 <ol className="mt-3 space-y-2">
-                  {order.status_history.map((entry) => <li key={`status-${entry.version}`} className="border-l-2 border-sofra-line bg-sofra-sand/25 px-3 py-2"><p className="font-semibold">{entry.from_status ? `${statusLabel(entry.from_status)} → ` : ''}{statusLabel(entry.to_status)}</p><p className="mt-0.5 text-xs leading-5 text-sofra-muted">{formatInZone(entry.changed_at_utc, branch?.timezone)} · {entry.changed_by?.name ?? 'System'}{entry.reason ? ` · ${entry.reason}` : ''}</p></li>)}
-                  {order.ready_time_history.map((entry, index) => <li key={`ready-${index}`} className="border-l-2 border-sofra-warning bg-sofra-warning-soft px-3 py-2"><p className="font-semibold">Estimated time changed</p><p className="mt-0.5 text-xs leading-5 text-sofra-ink/80">{formatInZone(entry.previous_ready_at_utc, branch?.timezone)} → {formatInZone(entry.new_ready_at_utc, branch?.timezone)}</p><p className="mt-0.5 text-xs leading-5 text-sofra-muted">{formatInZone(entry.changed_at_utc, branch?.timezone)} · {entry.changed_by?.name ?? 'System'} · {entry.reason}</p></li>)}
+                  {order.status_history.map((entry) => <li key={`status-${entry.version}`} className="border-l-2 border-sofra-line bg-sofra-sand/25 px-3 py-2"><p className="font-semibold">{entry.from_status ? `${statusLabel(entry.from_status)} → ` : ''}{statusLabel(entry.to_status)}</p><p className="mt-0.5 text-xs leading-5 text-sofra-muted">{formatInZone(entry.changed_at_utc, branch?.timezone, serverNow)} · {entry.changed_by?.name ?? 'System'}{entry.reason ? ` · ${entry.reason}` : ''}</p></li>)}
+                  {order.ready_time_history.map((entry, index) => <li key={`ready-${index}`} className="border-l-2 border-sofra-warning bg-sofra-warning-soft px-3 py-2"><p className="font-semibold">Ready time changed</p><p className="mt-0.5 text-xs leading-5 text-sofra-ink/80">{formatInZone(entry.previous_ready_at_utc, branch?.timezone, serverNow)} → {formatInZone(entry.new_ready_at_utc, branch?.timezone, serverNow)}</p><p className="mt-0.5 text-xs leading-5 text-sofra-muted">{formatInZone(entry.changed_at_utc, branch?.timezone, serverNow)} · {entry.changed_by?.name ?? 'System'} · {entry.reason}</p></li>)}
                 </ol>
               </details>
             </li>
           })}
         </ul>}
 
-    {orders.length > 0 && <div className="mt-6 flex items-center justify-between gap-3 border-t border-sofra-line pt-5 text-sm tabular-nums text-sofra-muted"><button className={ui.secondary} disabled={page <= 1 || loading} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page} of {Math.max(lastPage, 1)}</span><button className={ui.secondary} disabled={page >= lastPage || loading} onClick={() => setPage(page + 1)}>Next</button></div>}
+    {lastPage > 1 && <div className="mt-6 flex items-center justify-between gap-3 border-t border-sofra-line pt-5 text-sm tabular-nums text-sofra-muted"><button className={ui.secondary} disabled={page <= 1 || loading} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page} of {Math.max(lastPage, 1)}</span><button className={ui.secondary} disabled={page >= lastPage || loading} onClick={() => setPage(page + 1)}>Next</button></div>}
 
     {action?.kind === 'accept' && <OrderDeadlineDialog key={`accept-${action.order.id}`} title={`Accept order #${action.order.id}?`} description="Set the confirmed estimated pickup-ready time. The customer sees this deadline separately from any requested pickup slot." confirmLabel="Accept order" initialValue={initialDeadline} requiresReason={false} onConfirm={accept} onDismiss={() => setAction(null)} />}
     {action?.kind === 'deadline' && <OrderDeadlineDialog key={`deadline-${action.order.id}`} title={`Change the estimated time for order #${action.order.id}`} description="Every deadline change stores the reason, author and previous value. The order status does not change." confirmLabel="Save estimated time" initialValue={initialDeadline} requiresReason onConfirm={changeDeadline} onDismiss={() => setAction(null)} />}

@@ -17,7 +17,7 @@ export function PageHeader({ eyebrow, title, description, actions, meta, titleId
   return (
     <div className="flex flex-col gap-5 border-b border-sofra-line pb-7 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        {eyebrow && <p className="sofra-eyebrow text-sofra-burgundy">{eyebrow}</p>}
+        {eyebrow && <p className="text-sm font-semibold text-sofra-burgundy">{eyebrow}</p>}
         <h1 id={titleId} tabIndex={-1} className="mt-2 break-words font-display text-3xl leading-tight text-sofra-teal outline-none sm:text-4xl">
           {title}
         </h1>
@@ -43,7 +43,7 @@ export function SectionHeader({ title, description, actions, eyebrow, id, as = '
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        {eyebrow && <p className="sofra-eyebrow text-sofra-muted">{eyebrow}</p>}
+        {eyebrow && <p className="text-sm font-semibold text-sofra-muted">{eyebrow}</p>}
         <Heading id={id} className={`${eyebrow ? 'mt-1.5' : ''} font-display text-xl leading-tight text-sofra-teal sm:text-2xl`}>{title}</Heading>
         {description && <div className="mt-1.5 text-sm leading-6 text-sofra-muted">{description}</div>}
       </div>

@@ -205,13 +205,25 @@ test('notifications route to orders and show short timestamps', () => {
 
 test('customer navigation exposes only values the header renders', () => {
   const guest = customerNavActions({ signedIn: false, isStaff: false, itemCount: 0 })
-  assert.deepEqual(guest, { signedIn: false, showStaffBranches: false, showCartCount: false, showHowItWorks: true })
+  assert.deepEqual(guest, { signedIn: false, showStaffBranches: false, showCartCount: false, showHowItWorks: true, showCustomerLinks: true })
 
   const customer = customerNavActions({ signedIn: true, isStaff: false, itemCount: 3 })
-  assert.deepEqual(customer, { signedIn: true, showStaffBranches: false, showCartCount: true, showHowItWorks: false })
+  assert.deepEqual(customer, { signedIn: true, showStaffBranches: false, showCartCount: true, showHowItWorks: false, showCustomerLinks: true })
 
   const staff = customerNavActions({ signedIn: true, isStaff: true, itemCount: 0 })
-  assert.deepEqual(staff, { signedIn: true, showStaffBranches: true, showCartCount: false, showHowItWorks: false })
+  assert.deepEqual(staff, { signedIn: true, showStaffBranches: true, showCartCount: false, showHowItWorks: false, showCustomerLinks: true })
+})
+
+test('staff workspaces get a header without cart, menus, orders or notifications', () => {
+  for (const pathname of ['/kitchen/branches/1/orders', '/pickup/branches/1', '/manage/branches/1/orders', '/manage/branches/1/overview', '/admin/users']) {
+    const nav = customerNavActions({ signedIn: true, isStaff: true, itemCount: 2, pathname })
+    assert.equal(nav.showCustomerLinks, false, pathname)
+    assert.equal(nav.showCartCount, false, pathname)
+    assert.equal(nav.showStaffBranches, true, pathname)
+  }
+  for (const pathname of ['/', '/menu', '/menu/1', '/cart', '/account', '/orders/4', '/kitchenware']) {
+    assert.equal(customerNavActions({ signedIn: true, isStaff: true, itemCount: 2, pathname }).showCustomerLinks, true, pathname)
+  }
 })
 
 test('cart amounts stay exact in the customer summary', () => {
