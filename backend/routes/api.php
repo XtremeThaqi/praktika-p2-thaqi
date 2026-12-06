@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BranchManagementController;
+use App\Http\Controllers\Api\BranchOverviewController;
 use App\Http\Controllers\Api\BranchReportController;
 use App\Http\Controllers\Api\BusinessCategoryController;
 use App\Http\Controllers\Api\CartQuoteController;
@@ -80,6 +81,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('/manage/branches/{branch}/pickup-settings', [PickupSettingsController::class, 'show']);
     Route::put('/manage/branches/{branch}/pickup-settings', [PickupSettingsController::class, 'update']);
     Route::get('/manage/branches/{branch}/reports', [BranchReportController::class, 'show']);
+    Route::get('/manage/branches/{branch}/overview', [BranchOverviewController::class, 'show']);
     Route::get('/manage/branches/{branch}/orders', [ManagerOrderController::class, 'index']);
     Route::get('/manage/branches/{branch}/orders/{order}', [ManagerOrderController::class, 'show'])->whereNumber('order');
     Route::post('/manage/branches/{branch}/orders/{order}/accept', [ManagerOrderController::class, 'accept'])->whereNumber('order');

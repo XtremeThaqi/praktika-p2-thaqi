@@ -154,6 +154,7 @@ export function ManagerOrdersPage() {
   const serverNow = now + clockOffset
   const initialDeadline = action ? suggestedEstimatedReadyLocal(action.order.requested_pickup_at_utc, branch?.default_prep_minutes ?? 20, serverNow) : ''
   const navItems = [
+    { label: 'Overview', to: `/manage/branches/${id}/overview` },
     { label: 'Branch', to: `/manage/branches/${id}` },
     { label: 'Orders', to: `/manage/branches/${id}/orders`, active: true },
     { label: 'Menu', to: `/manage/branches/${id}/menu` },
