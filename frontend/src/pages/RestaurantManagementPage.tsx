@@ -10,6 +10,7 @@ import { StatusBadge } from '../components/ui/StatusBadge'
 import { restaurantStatusTone } from '../lib/status-tone'
 import { errorMessage, ui } from '../lib/management-ui'
 import { management, type Category, type Restaurant } from '../lib/management'
+import { formatDate } from '../lib/time-format'
 
 type RestaurantDraft = { name: string; slug: string; business_category_id: string; description: string; contact_email: string; contact_phone: string }
 const blank: RestaurantDraft = { name: '', slug: '', business_category_id: '', description: '', contact_email: '', contact_phone: '' }
@@ -188,7 +189,7 @@ export function RestaurantManagementPage() {
 
             {selected && <>
               <div className="mt-8 border-t border-sofra-line pt-6">
-                <SectionHeader as="h3" title="Approval" description={selected.approved_at ? `First approved ${new Date(selected.approved_at).toLocaleDateString()}` : 'This restaurant has not been approved.'} />
+                <SectionHeader as="h3" title="Approval" description={selected.approved_at ? `First approved ${formatDate(selected.approved_at)}` : 'This restaurant has not been approved.'} />
                 <div className="mt-4 flex flex-wrap gap-2">
                   {selected.status === 'pending' && <><button disabled={busy} className={ui.primary} onClick={() => setPendingAction({ id: selected.id, name: selected.name, kind: 'approve' })}>Approve</button><button disabled={busy} className={ui.danger} onClick={() => setPendingAction({ id: selected.id, name: selected.name, kind: 'reject' })}>Reject</button></>}
                   {selected.status === 'approved' && <button disabled={busy} className={ui.danger} onClick={() => setPendingAction({ id: selected.id, name: selected.name, kind: 'suspend' })}>Suspend restaurant</button>}
