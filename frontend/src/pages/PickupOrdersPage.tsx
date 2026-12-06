@@ -224,7 +224,7 @@ export function PickupOrdersPage() {
             autoCapitalize="characters"
             spellCheck={false}
             maxLength={40}
-            placeholder="0000 0000 0000 0000 0000 0000"
+            placeholder="0000 0000 0000 …"
             aria-invalid={Boolean(codeError)}
             aria-describedby={codeError ? 'pickup-code-error pickup-code-hint' : 'pickup-code-hint'}
             className={`${ui.input} min-h-16 font-mono text-xl tracking-wider sm:text-2xl`}
