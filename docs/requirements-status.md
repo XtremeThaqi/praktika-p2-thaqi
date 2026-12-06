@@ -29,6 +29,7 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 | Customer shows pickup code | Done | `PickupCodePanel` |
 | Manager: branch profile, menu, hours, capacity | Done | `BranchManagementPage`, `MenuManagementPage`, pickup settings |
 | Manager: staff | Done | `BranchStaffPage` (`/manage/branches/{id}/staff`): add by email, change role and station, turn access off and on; audited, rate limited, no email enumeration |
+| Manager: overview | Done | `BranchOverviewPage`, `GET /api/manage/branches/{id}/overview` (read-only, refreshes every 30 seconds) |
 | Manager: reports | Done | `BranchReportsPage` |
 | Manager: accept/reject orders | Done | `ManagerOrdersPage` |
 | Kitchen: branch/station orders, start, finish items, update deadline | Done | `KitchenOrdersPage` |
@@ -100,7 +101,7 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 | Wolt Kosova analysed with 3–5 examples; own name and identity | Done | `docs/design-system.md` |
 | Public pages: home, search and filters, restaurant profile, branch choice, menu, product detail | Partly | In-page branch choice is done; there is no separate restaurant profile page, as the menu page's header serves as one |
 | Customer pages: sign-up/sign-in, cart, summary, time choice, tracking, history, profile | Done | `AuthPage`, `CartPage`, `OrderTrackingPage`, `AccountPage` |
-| Restaurant pages: overview, orders, kitchen, QR pickup, menu, stations, staff, hours, capacity | Partly | No separate overview page; the rest, including staff, are built |
+| Restaurant pages: overview, orders, kitchen, QR pickup, menu, stations, staff, hours, capacity | Done | `BranchOverviewPage` (`/manage/branches/{id}/overview`, "Përmbledhja"): orders waiting, in the kitchen, ready, late and collected today, the next six pickups, and links to every branch screen; the rest were already built |
 | Admin pages: restaurant approval, categories, users, oversight | Partly | Restaurant approval, restaurant types and user accounts; no platform overview yet (see section 2) |
 | Tracking: status and deadline first; start time, estimate, minutes, history, pickup instructions; pending says "not accepted yet"; requested vs confirmed time | Done | `OrderTrackingPage` |
 | QR: random token unlike the public ID, no personal data, scanning alone doesn't close the order, no reuse | Done | `PickupToken`, `PickupHandoverTest` (T13) |
@@ -182,6 +183,6 @@ prediction, push and email, offers and loyalty, reviews, "I've arrived".
 1. ~~Discovery filters: category, city, sort and open now~~ (done in Phase 7, items 1 and 2).
 2. ~~Staff management screen for managers~~ (done).
 3. Admin: platform overview (category editing and user accounts are done).
-4. ~~In-page branch switching~~ (done). A separate restaurant overview page is not built.
+4. ~~In-page branch switching~~ (done). ~~Restaurant overview page~~ (done).
 5. README screenshots.
 6. ~~Sold-out dishes labelled on the menu instead of hidden~~ (done).

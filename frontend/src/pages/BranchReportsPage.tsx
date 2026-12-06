@@ -105,6 +105,7 @@ export function BranchReportsPage() {
   const metrics = report ? reportMetrics(report, euro) : []
   const products = report ? reportProductRows(report.top_products) : []
   const navItems = [
+    { label: 'Overview', to: `/manage/branches/${id}/overview` },
     { label: 'Branch', to: `/manage/branches/${id}` },
     { label: 'Orders', to: `/manage/branches/${id}/orders` },
     { label: 'Menu', to: `/manage/branches/${id}/menu` },

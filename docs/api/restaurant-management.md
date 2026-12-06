@@ -50,12 +50,15 @@ Example successful response:
 | --- | --- | --- |
 | GET | `/api/manage/branches/{branch}` | Assigned branch profile |
 | PATCH | `/api/manage/branches/{branch}` | Update allowed profile fields |
+| GET | `/api/manage/branches/{branch}/overview` | Read-only overview ("Përmbledhja"), see below |
 | GET | `/api/manage/branches/{branch}/opening-hours` | Weekly intervals |
 | PUT | `/api/manage/branches/{branch}/opening-hours` | Replace full weekly schedule |
 | GET | `/api/manage/branches/{branch}/pickup-settings` | Capacity configuration |
 | PUT | `/api/manage/branches/{branch}/pickup-settings` | Replace capacity configuration |
 
 An active manager membership on the exact branch is required for manager access. Kitchen, pickup, inactive managers, customers, and managers of other branches cannot manage it. Administrators can manage any branch. The server checks policy on the route model and rechecks manager membership under a row lock for writes. Neither restaurant ID nor branch ID in a payload grants access. Managers cannot change branch status, restaurant association, capacity of another branch, or their own membership through these endpoints.
+
+The overview needs the same manager access as the orders screen (`BranchPolicy::manageOrders`): an active manager of the exact branch, or an administrator; anyone else gets 404. It returns `branch` (`id`, `name`, `restaurant_name`, `status`, `timezone`, `accepts_orders`, `open_now`); `counts` of live orders (`waiting` = pending, `accepted`, `preparing`, `ready`), `late` (accepted or preparing past `estimated_ready_at_utc`, the same rule as the kitchen and orders screens) and `completed_today` (since midnight in the branch timezone); `next_pickups`, the six soonest accepted, preparing or ready orders ordered by estimated ready time, then requested time (`id`, `status`, `customer_name`, `pickup_mode`, `requested_pickup_at_utc`, `estimated_ready_at_utc`, `item_count`, `late`, with no email or pickup code); and `access.kitchen` / `access.pickup`, which say whether the caller may open those screens (a manager may not unless they also hold that role, so the screen explains this instead of linking to a 404). It writes nothing and uses a fixed number of queries.
 
 Branch creation requires `name`, `slug`, `address_line_1`, `city`. Profile fields additionally include optional `address_line_2`, `postal_code`, `contact_email`, `contact_phone`, `latitude`, `longitude`, `pickup_instructions`, and `timezone`. Coordinates must both be present or both null, latitude −90…90, longitude −180…180. Timezone must be a valid IANA name (`Europe/Pristina` is not one and is refused); default is `Europe/Belgrade`, the zone Kosovo uses. Slugs are unique within each restaurant. Unexpected fields are rejected.
 
