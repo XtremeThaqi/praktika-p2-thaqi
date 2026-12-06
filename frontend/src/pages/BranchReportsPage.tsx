@@ -108,6 +108,7 @@ export function BranchReportsPage() {
     { label: 'Branch', to: `/manage/branches/${id}` },
     { label: 'Orders', to: `/manage/branches/${id}/orders` },
     { label: 'Menu', to: `/manage/branches/${id}/menu` },
+    { label: 'Staff', to: `/manage/branches/${id}/staff` },
     { label: 'Reports', to: `/manage/branches/${id}/reports`, active: true },
     { label: 'Account', to: '/account' },
   ]
