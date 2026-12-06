@@ -15,8 +15,10 @@ use App\Models\Product;
 use App\Models\Restaurant;
 use App\Models\StaffMembership;
 use App\Models\User;
+use App\Support\OpeningSchedule;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Tests\Support\TestDatabaseSafety;
@@ -53,14 +55,15 @@ class DemoDataSeederTest extends TestCase
         $this->assertDatabaseCount('branches', 7);
         $this->assertDatabaseCount('users', 5);
         $this->assertDatabaseCount('staff_memberships', 14);
-        $this->assertDatabaseCount('opening_hours', 49);
+        // Seven days for every branch except the traditional kitchen, closed on Sundays.
+        $this->assertDatabaseCount('opening_hours', 48);
 
         $this->assertSame(5, Restaurant::distinct('business_category_id')->count('business_category_id'));
         $this->assertSame(5, Restaurant::where('status', Restaurant::STATUS_APPROVED)->count());
         $this->assertSame(2, Restaurant::where('slug', 'demo-pizzeria-ardhi')->firstOrFail()->branches()->count());
         $this->assertSame(6, Branch::where('status', Branch::STATUS_ACTIVE)->count());
         $this->assertTrue(Branch::where('status', Branch::STATUS_ACTIVE)->get()
-            ->every(fn (Branch $branch) => $branch->pickup_enabled && $branch->openingHours()->count() === 7));
+            ->every(fn (Branch $branch) => $branch->pickup_enabled && $branch->openingHours()->count() >= 6));
 
         $rolesByRestaurant = StaffMembership::with('branch.restaurant')->get()
             ->groupBy(fn (StaffMembership $membership) => $membership->branch->restaurant_id);
@@ -260,26 +263,80 @@ class DemoDataSeederTest extends TestCase
         $this->assertSame(1, $fullSlot->fresh()->reserved_count);
     }
 
-    public function test_scheduled_slots_never_cross_the_demo_opening_day(): void
+    /** @return array<string, array{string}> Late evening (after the pizzeria closes), before dawn and midday. */
+    public static function seedingMoments(): array
     {
-        Carbon::setTestNow(Carbon::parse('2026-11-30 22:30:00', 'Europe/Belgrade'));
+        return ['late evening' => ['2026-11-30 22:30:00'], 'before dawn' => ['2026-12-02 04:10:00'], 'midday' => ['2026-12-05 12:05:00']];
+    }
 
+    #[DataProvider('seedingMoments')]
+    public function test_scheduled_slots_fall_inside_opening_hours_whenever_the_seeder_runs(string $moment): void
+    {
+        Carbon::setTestNow(Carbon::parse($moment, 'Europe/Belgrade'));
         try {
             $this->artisan('sofra:demo-seed')->assertSuccessful();
         } finally {
             Carbon::setTestNow();
         }
 
-        $slots = PickupSlot::with('branch')->get();
+        $slots = PickupSlot::with('branch.openingHours')->get();
         $this->assertTrue($slots->isNotEmpty());
+        $this->assertSame(1, PickupSlot::whereColumn('reserved_count', 'capacity')->count(), "Exactly one full slot when seeded at {$moment}.");
         foreach ($slots as $slot) {
-            $local = $slot->starts_at_utc->copy()->setTimezone($slot->branch->timezone);
-            $end = $local->copy()->addMinutes($slot->branch->slot_interval_minutes);
-            $this->assertTrue(
-                $end->lte($local->copy()->setTime(23, 59, 0)),
-                "Slot {$slot->id} crosses the demo opening day.",
-            );
+            $start = $slot->starts_at_utc->copy()->setTimezone($slot->branch->timezone);
+            $end = $start->copy()->addMinutes($slot->branch->slot_interval_minutes);
+            $inside = $slot->branch->openingHours->where('weekday', $start->dayOfWeekIso)->contains(function ($hour) use ($start, $end, $slot) {
+                $open = Carbon::parse($start->toDateString().' '.$hour->opens_at, $slot->branch->timezone);
+                $close = Carbon::parse($start->toDateString().' '.$hour->closes_at, $slot->branch->timezone);
+                if ($hour->closes_next_day) {
+                    $close->addDay();
+                }
+
+                return $start->gte($open) && $end->lte($close);
+            });
+            $this->assertTrue($inside, "Slot at {$start} (seeded at {$moment}) is outside the branch's hours.");
         }
+    }
+
+    public function test_varied_demo_hours_change_who_is_open_through_the_day(): void
+    {
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+        $schedule = app(OpeningSchedule::class);
+        $openAt = fn (string $moment) => Branch::with(['restaurant', 'openingHours'])->where('status', Branch::STATUS_ACTIVE)->get()
+            ->filter(fn (Branch $branch) => $schedule->isOpenAt($branch->openingHours, $branch->timezone, Carbon::parse($moment, 'Europe/Belgrade')))
+            ->map(fn (Branch $branch) => $branch->restaurant->name.' · '.$branch->name)
+            ->sort()->values()->all();
+
+        // Wednesday 2026-12-09.
+        $this->assertSame(['Demo Furra Drita · Qendër', 'Demo Kafe Panorama · Qendër', 'Demo Laboratori i Shpejtë · Qendër'], $openAt('2026-12-09 10:00'));
+        $this->assertSame(['Demo Kafe Panorama · Qendër', 'Demo Kuzhina Lisi · Qendër', 'Demo Laboratori i Shpejtë · Qendër', 'Demo Pizzeria Ardhi · Qendër', 'Demo Pizzeria Ardhi · Stacion'], $openAt('2026-12-09 15:00'));
+        $this->assertSame(['Demo Kuzhina Lisi · Qendër', 'Demo Laboratori i Shpejtë · Qendër', 'Demo Pizzeria Ardhi · Qendër', 'Demo Pizzeria Ardhi · Stacion'], $openAt('2026-12-09 21:00'));
+        // Past midnight only the fast-food branch is still open; before dawn nothing is.
+        $this->assertSame(['Demo Laboratori i Shpejtë · Qendër'], $openAt('2026-12-10 00:30'));
+        $this->assertSame([], $openAt('2026-12-10 04:00'));
+        // Sunday: the traditional kitchen is closed all day.
+        $this->assertNotContains('Demo Kuzhina Lisi · Qendër', $openAt('2026-12-13 15:00'));
+    }
+
+    public function test_old_round_the_clock_demo_hours_are_replaced_but_edited_hours_are_kept(): void
+    {
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+        $bakery = Branch::whereHas('restaurant', fn ($query) => $query->where('slug', 'demo-furra-drita'))->firstOrFail();
+        $cafe = Branch::whereHas('restaurant', fn ($query) => $query->where('slug', 'demo-kafe-panorama'))->where('slug', 'qender')->firstOrFail();
+
+        // The bakery still has the set earlier demo versions generated; a manager edited the cafe.
+        $bakery->openingHours()->delete();
+        foreach (range(1, 7) as $weekday) {
+            $bakery->openingHours()->create(['weekday' => $weekday, 'opens_at' => '00:00', 'closes_at' => '23:59', 'closes_next_day' => false]);
+        }
+        $cafe->openingHours()->delete();
+        $cafe->openingHours()->create(['weekday' => 1, 'opens_at' => '08:00', 'closes_at' => '16:00', 'closes_next_day' => false]);
+
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+
+        $this->assertSame('06:00', substr($bakery->openingHours()->where('weekday', 1)->value('opens_at'), 0, 5));
+        $this->assertSame(1, $cafe->openingHours()->count());
+        $this->assertSame('08:00', substr($cafe->openingHours()->value('opens_at'), 0, 5));
     }
 
     public function test_two_consecutive_runs_are_idempotent_and_preserve_non_demo_records(): void
