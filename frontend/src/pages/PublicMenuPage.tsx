@@ -218,7 +218,7 @@ function BranchSwitcher({ restaurantName, branches, currentId }: { restaurantNam
   if (branches.length < 2) return null
   return (
     <nav aria-labelledby="branch-switcher-title" className="mt-7 border-t border-sofra-on-teal/20 pt-5">
-      <p id="branch-switcher-title" className="text-xs font-semibold uppercase tracking-[0.14em] text-sofra-on-teal-muted">
+      <p id="branch-switcher-title" className="text-sm font-semibold text-sofra-on-teal-muted">
         {branches.length} locations<span className="sr-only"> of {restaurantName}</span>
       </p>
       <ul className="mt-3 flex flex-wrap gap-2">
