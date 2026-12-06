@@ -175,7 +175,7 @@ prediction, push and email, offers and loyalty, reviews, "I've arrived".
 | README: install, architecture, demo accounts, how to start React, Laravel and WebSocket | Done | `README.md` |
 | README screenshots | Done | 11 screenshots of the final UI with fictional data in `docs/screenshots/`; three are shown in the README and all 11 in `docs/operations/setup.md` |
 | Migrations/seeders; `.env.example` without secrets; ER; API and status docs; test report | Done | `docs/` |
-| Production processes (Reverb, queue worker) | Done | `docs/operations/deployment-notes.md`; the README's quick start and `docs/operations/setup.md` give the command |
+| Production processes (Reverb, queue worker) | Done | `docs/operations/deployment-notes.md`; the README's Run section and `docs/operations/setup.md` give the command |
 | Demo video or live demo; 7–10 minute presentation | Partly | `docs/operations/demo-runbook.md` and `docs/project/final-presentation-outline.md`; the three-device demonstration was done on 2 December. The video and slides are made outside the repo |
 | Work on branches, merged to `main` by pull request | Done | Every feature was merged through a pull request with a merge commit after CI passed (most recently #31–#38) |
 
