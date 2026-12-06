@@ -83,7 +83,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
       else await signUp(values.name.trim(), values.email.trim(), values.password, values.confirmation)
       navigate(destination, { replace: true })
     } catch (cause) {
-      const failure = cause instanceof ApiError ? { status: cause.status, message: cause.message, fields: cause.fields } : { status: 0, message: '', fields: {} }
+      const failure = cause instanceof ApiError ? { status: cause.status, message: cause.message, fields: cause.fields, code: cause.code } : { status: 0, message: '', fields: {} }
       const copy = authFailureCopy(mode, failure)
       setEmailTaken(copy.emailTaken)
       showProblems(copy.fields, copy.message ?? 'Check the highlighted fields.')

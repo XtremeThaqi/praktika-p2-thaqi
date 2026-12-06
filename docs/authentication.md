@@ -45,6 +45,10 @@ From `backend/`, run `php artisan sofra:admin-create` to create the first admini
 
 For production HTTPS, use exact HTTPS frontend/backend origins, set `APP_DEBUG=false`, `APP_ENV=production`, `SESSION_SECURE_COOKIE=true`, and configure `SESSION_DOMAIN` only if needed for the chosen hostnames. Deploy the backend and frontend so cookies can be shared safely under the browser's site rules; test CORS and CSRF after deployment. Use HTTPS throughout.
 
+## Suspended accounts
+
+A platform administrator can suspend any account except their own and other administrators' at `/admin/users` (`POST /api/admin/users/{user}/suspend`, with a reason of 8–500 characters). The `users.suspended_at` column (additive, nullable) records it. The `active` middleware runs after `auth:sanctum` on every authenticated route and on `broadcasting/auth`: a suspended account's open session is logged out and invalidated on its next request, which returns 401 with `code: account_suspended`. Signing in to a suspended account returns 403 with the same code, and only after the password has been checked, so a wrong password still returns the usual 401 and suspension is not revealed to someone who does not know the password. Orders, branch roles and history are kept; reactivating restores sign-in. Both actions are audited as `user_suspended` (with the reason) and `user_reactivated`.
+
 ## Day 4 management permissions
 
 Platform administrators alone create restaurants, edit their profiles, approve/reject/suspend/reactivate them, create branches, and change branch status. An active branch manager may edit only their assigned branch's profile, opening hours, and pickup settings. A manager of one branch has no restaurant-wide authority. Kitchen and pickup staff keep their Day 3 context permissions but cannot edit management settings. Inactive memberships grant no access. Resource authorization is checked server-side and manager writes recheck membership inside the database transaction; a supplied ID never proves permission. Management endpoints and lifecycle rules are documented in [restaurant-management.md](api/restaurant-management.md).
