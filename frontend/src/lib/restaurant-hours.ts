@@ -3,10 +3,14 @@ import type { PublicOpeningHour } from './public-menu'
 type OpeningHour = Pick<PublicOpeningHour, 'weekday' | 'opens_at' | 'closes_at' | 'closes_next_day'>
 
 const weekdayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const shortWeekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 export type HoursGroup = {
   weekdays: number[]
+  /** Full words for screen readers: "Monday–Friday", "Saturday and Sunday". */
   label: string
+  /** What is shown: "Mon–Fri", "Sat–Sun", "Every day". */
+  shortLabel: string
   ranges: string
 }
 
@@ -50,6 +54,50 @@ function dayRunLabel(days: number[]): string {
   return `${weekdayLabel(days[0])}–${weekdayLabel(days[days.length - 1])}`
 }
 
+function shortDayRunLabel(days: number[]): string {
+  if (days.length === 7) return 'Every day'
+  const name = (weekday: number) => shortWeekdayNames[weekday - 1] ?? `Day ${weekday}`
+  if (days.length === 1) return name(days[0])
+  return `${name(days[0])}–${name(days[days.length - 1])}`
+}
+
+/** True when at least one weekday has no opening record, so "Days not listed are closed" applies. */
+export function hasUnlistedWeekday(hours: Array<Pick<OpeningHour, 'weekday'>>): boolean {
+  const listed = new Set(hours.map((hour) => hour.weekday))
+  return [1, 2, 3, 4, 5, 6, 7].some((weekday) => !listed.has(weekday))
+}
+
+/** The browser's own timezone, or null when it cannot be read. */
+export function viewerTimeZone(): string | null {
+  try {
+    return new Intl.DateTimeFormat().resolvedOptions().timeZone || null
+  } catch {
+    return null
+  }
+}
+
+function wallClock(moment: Date, timeZone: string): string | null {
+  try {
+    return new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(moment)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Show the branch's timezone only when the viewer's clock differs from it:
+ * a zone with another name but the same time all year (Europe/Budapest for
+ * a Kosovo browser) needs no note. Checked now, in winter and in summer.
+ */
+export function needsTimeZoneNote(branchTimeZone: string, viewer: string | null = viewerTimeZone(), now: Date = new Date()): boolean {
+  if (!branchTimeZone) return false
+  if (!viewer) return true
+  if (viewer === branchTimeZone) return false
+  const year = now.getUTCFullYear()
+  return [now, new Date(Date.UTC(year, 0, 15, 12)), new Date(Date.UTC(year, 6, 15, 12))]
+    .some((moment) => { const here = wallClock(moment, viewer); return here === null || here !== wallClock(moment, branchTimeZone) })
+}
+
 /**
  * Collapse adjacent days that share exactly the same opening records.
  * Only identical records are grouped; differing shifts stay separate.
@@ -81,7 +129,7 @@ export function groupOpeningHours(hours: OpeningHour[]): HoursGroup[] {
       weekdays.push(days[end]!.weekday)
       end += 1
     }
-    groups.push({ weekdays, label: dayRunLabel(weekdays), ranges: current.ranges })
+    groups.push({ weekdays, label: dayRunLabel(weekdays), shortLabel: shortDayRunLabel(weekdays), ranges: current.ranges })
     index = end
   }
   return groups
