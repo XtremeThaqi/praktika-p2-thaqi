@@ -111,6 +111,25 @@ class CartQuoteTest extends TestCase
         $this->quote($branch, [$this->line($product)])->assertNotFound();
     }
 
+    public function test_dishes_sharing_an_option_group_can_take_the_same_choice_on_separate_lines(): void
+    {
+        $branch = $this->branch();
+        $margherita = $this->product($branch, 700);
+        $pepperoni = $this->product($branch, 850);
+        $size = OptionGroup::factory()->create(['branch_id' => $branch->id]);
+        $large = OptionChoice::factory()->create(['option_group_id' => $size->id, 'price_delta_cents' => 200]);
+        foreach ([$margherita, $pepperoni] as $product) {
+            ProductOptionGroup::create(['branch_id' => $branch->id, 'product_id' => $product->id, 'option_group_id' => $size->id, 'min_selections' => 1, 'max_selections' => 1, 'sort_order' => 0]);
+        }
+
+        $this->quote($branch, [$this->line($margherita, [$large->id]), $this->line($pepperoni, [$large->id], 1, 'line-2')])
+            ->assertOk()->assertJsonPath('data.valid', true)
+            ->assertJsonPath('data.subtotal_cents', 1950);
+        // The same choice twice within one line is still refused.
+        $this->quote($branch, [$this->line($margherita, [$large->id, $large->id])])
+            ->assertUnprocessable()->assertJsonValidationErrors(['lines.0.choice_ids']);
+    }
+
     public function test_quote_payload_is_strict_bounded_and_read_only(): void
     {
         $branch = $this->branch();

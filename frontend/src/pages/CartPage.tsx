@@ -16,6 +16,7 @@ import {
   createCheckoutKey,
   createIdempotencyKeyStore,
   dateInTimeZone,
+  extraFieldMessages,
   formatPickupSlot,
   toCheckoutFailure,
   type CheckoutBlocker,
@@ -596,7 +597,7 @@ export function CartPage() {
             {submitRecovery === 'retry' && <button type="button" disabled={submitting} onClick={() => void submitOrder()} className={buttonStyles({ variant: 'primary', size: 'sm' })}>Try again</button>}
           </>}>
             <p>{submitError}</p>
-            {Object.entries(submitFields).map(([field, messages]) => messages.map((message, index) => <p key={`${field}-${index}`} className="mt-1">{field}: {message}</p>))}
+            {extraFieldMessages(submitFields, submitError).map((message) => <p key={message} className="mt-1">{message}</p>)}
             {submitRecovery === 'retry' && !/cart is saved/i.test(submitError) && <p className="mt-1 text-sofra-muted">Your cart is still saved.</p>}
           </CartNotice></div>}
         </section>
