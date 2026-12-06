@@ -3,8 +3,12 @@
 namespace Tests\Feature;
 
 use App\Events\OrderStateChanged;
-use App\Models\{Branch, Order, Restaurant, User};
-use App\Notifications\{OrderDeadlineChangedNotification, OrderReadyNotification};
+use App\Models\Branch;
+use App\Models\Order;
+use App\Models\Restaurant;
+use App\Models\User;
+use App\Notifications\OrderDeadlineChangedNotification;
+use App\Notifications\OrderReadyNotification;
 use App\Support\OrderNotificationPublisher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\Events\BroadcastNotificationCreated;
