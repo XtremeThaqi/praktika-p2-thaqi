@@ -38,7 +38,7 @@ Only branches with at least one serviceable available product in an active categ
         "id": 3,
         "name": "Demo Furra Drita",
         "slug": "demo-furra-drita",
-        "description": "Fictional restaurant for Sofra development and testing.",
+        "description": "A neighbourhood bakery with flaky pastries, butter croissants and coffee from early morning.",
         "business_category": { "slug": "bakery", "name": "Bakery" }
       },
       "available_products_count": 3,
@@ -88,7 +88,7 @@ Prices and choice modifiers are **integer euro cents**. The API never submits or
       "id": 3,
       "name": "Demo Furra Drita",
       "slug": "demo-furra-drita",
-      "description": "Fictional restaurant for Sofra development and testing.",
+      "description": "A neighbourhood bakery with flaky pastries, butter croissants and coffee from early morning.",
       "branches": [
         { "id": 4, "name": "Qendër", "slug": "qender", "city": "Lipjan", "open_now": true }
       ]
@@ -110,13 +110,13 @@ Prices and choice modifiers are **integer euro cents**. The API never submits or
         "id": 4,
         "name": "Demo menu — fictional",
         "slug": "demo-menu-selection",
-        "description": "Fictional menu for development.",
+        "description": "Made to order and ready for pickup at the counter.",
         "products": [
           {
             "id": 10,
             "name": "Demo Cheese pastry",
             "slug": "demo-menu-item-0",
-            "description": "Fictional example; ingredients and allergens require restaurant verification.",
+            "description": "Flaky layers of hand-stretched dough filled with salty white cheese, baked golden.",
             "ingredients": null,
             "allergens": null,
             "price_cents": 250,
