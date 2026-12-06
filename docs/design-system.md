@@ -9,6 +9,7 @@ Sofra has one identity across the customer, staff and admin screens: deep teal a
 - **Spacing and shape:** generous page margins; `rounded-sofra` cards with a thin line border; shadows only on raised elements such as the order summary and featured cards.
 - **Status:** `StatusBadge` gives every order, restaurant, account and staff state a word and a tone. Operational cards carry a coloured left border by status (pending, in the kitchen, ready, error).
 - **Controls:** visible labels, native keyboard behaviour, a 44 px minimum touch target, a visible focus ring, and disabled states while saving. Lifecycle actions (reject, suspend, deactivate) use `ManagementActionDialog`, with an 8–500 character reason where the API requires one.
+- **Times:** one formatter (`src/lib/time-format.ts`) for customers and staff: 24-hour clock in the branch timezone (Europe/Belgrade), whatever the browser's locale or zone. Today shows the time alone (`15:21`), tomorrow `Tomorrow 10:30`, other days a short date (`4 Dec, 19:37`), and dates without a time `6 Dec 2026`. Native date and time inputs still follow the browser's own settings.
 - **States:** loading, empty, error and success are written out in text, and failed loads can be retried.
 - **Motion:** short colour and opacity transitions only; `prefers-reduced-motion: reduce` turns them off.
 - **Responsive layout:** checked at 360, 390, 768, 1280 and 1440 px. One column on phones, two or more from tablet width, with no horizontal scrolling.

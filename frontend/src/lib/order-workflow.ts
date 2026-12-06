@@ -1,3 +1,5 @@
+import { formatWhen } from './time-format.ts'
+
 export const ORDER_STATUSES = ['pending', 'accepted', 'preparing', 'ready', 'completed', 'rejected', 'cancelled'] as const
 export type OrderStatus = (typeof ORDER_STATUSES)[number]
 export type PreparationStatus = 'pending' | 'in_progress' | 'completed'
@@ -32,15 +34,9 @@ export function preparationLabel(status: PreparationStatus): string {
   return 'Pending'
 }
 
-export function formatInZone(iso: string | null, timeZone?: string): string {
-  if (!iso) return 'Not set'
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return 'Not set'
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone,
-  }).format(date)
+/** "15:21" today, "Tomorrow 10:30" or "4 Dec, 19:37", in the branch's timezone. */
+export function formatInZone(iso: string | null, timeZone?: string, now: Date | number = new Date()): string {
+  return formatWhen(iso, timeZone, now) ?? 'Not set'
 }
 
 export function readyCountdown(iso: string | null, nowMs: number): { minutes: number; overdue: boolean; label: string } {

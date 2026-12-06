@@ -1,4 +1,5 @@
-// Pure helpers for the branch overview ("Përmbledhja"). No imports, so unit tests can load it.
+// Pure helpers for the branch overview ("Përmbledhja"). Only pure imports, so unit tests can load it.
+import { formatTime, formatWhenInSentence } from './time-format.ts'
 
 export type OverviewCounts = { waiting: number; accepted: number; preparing: number; ready: number; late: number; completed_today: number }
 
@@ -46,17 +47,11 @@ export function attentionSummary(counts: OverviewCounts): string {
   return `${parts.join(', ')}.`.replace(/^./, (first) => first.toUpperCase())
 }
 
-/** "12:40" in the branch's own timezone, with the date ("4 Dec, 19:37") when it is not the same day as now. Null when unknown. */
+/** "12:40" in the branch's own timezone; "tomorrow 10:30" or "4 Dec, 19:37" when it is not the same day as now. Null when unknown. */
 export function clockTime(iso: string | null, timeZone: string, nowIso?: string): string | null {
-  if (!iso) return null
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return null
-  const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone }).format(date)
   const now = nowIso ? new Date(nowIso) : null
-  if (!now || Number.isNaN(now.getTime())) return time
-  const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone })
-  const dayOf = (value: Date) => new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone }).format(value)
-  return dayOf(date) === dayOf(now) ? time : `${day.format(date)}, ${time}`
+  if (!now || Number.isNaN(now.getTime())) return formatTime(iso, timeZone)
+  return formatWhenInSentence(iso, timeZone, now)
 }
 
 /** When the order should be ready, as shown in the next pickups list. */

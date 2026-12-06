@@ -250,10 +250,9 @@ test('account orders map to the four customer steps and a summary line', () => {
 
 test('ready times drop the date when they fall on the same day in the branch timezone', () => {
   const now = new Date('2026-12-05T20:00:00Z')
-  const sameDay = formatCustomerTimeOrDate('2026-12-05T21:30:00Z', 'Europe/Belgrade', now)
-  assert.ok(sameDay && !/2026/.test(sameDay), sameDay)
-  // 23:30 UTC is already the next day in Belgrade, so the date is shown.
-  assert.match(formatCustomerTimeOrDate('2026-12-05T23:30:00Z', 'Europe/Belgrade', now), /2026/)
+  assert.equal(formatCustomerTimeOrDate('2026-12-05T21:30:00Z', 'Europe/Belgrade', now), '22:30')
+  // 23:30 UTC is already the next day in Belgrade.
+  assert.equal(formatCustomerTimeOrDate('2026-12-05T23:30:00Z', 'Europe/Belgrade', now), 'Tomorrow 00:30')
   assert.equal(formatCustomerTimeOrDate(null), null)
   assert.equal(formatCustomerTimeOrDate('nope'), null)
 })
