@@ -1,48 +1,55 @@
-# Sofra management design system — Day 4
+# Sofra design system
 
-The management pages extend Sofra's existing warm white, stone, and orange identity. The customer home page was left intact. The Superdesign CLI was available and authenticated, but automatic approval review blocked sending private repository context to its external design service. The pages were designed and implemented locally from the existing UI and the 20 project principles.
+Sofra has one identity across the customer, staff and admin screens: deep teal and warm ivory surfaces, paprika for the main action, saffron for highlights, with Fraunces for headings and DM Sans for text. The tokens are CSS variables in `frontend/src/index.css` (`--color-sofra-*`, `--font-display`, `--font-sans`) and Tailwind utilities built on them. Shared controls live in `frontend/src/components/ui/` (`PageHeader`, `StaffNav`, `StatusBadge`, `EmptyState`, `Button`) and `frontend/src/lib/management-ui.ts`.
 
 ## Reusable choices
 
-- **Typography:** system/Inter-like sans serif; bold, specific page titles; no decorative italic or monospace. Body text uses stone-700 or darker for readable contrast. Numbers use `tabular-nums` where page counts are compared.
-- **Colors:** warm canvas `#fffdf9`, white working surfaces, stone borders/text, orange-700 primary actions and links, red for destructive actions/errors, emerald for success. Color is paired with text.
-- **Spacing:** 4–6 unit gaps in forms and panels, 5–6 unit panel padding, wide page margins; sections use more space than related controls.
-- **Shape:** panels `rounded-2xl`, inputs and buttons `rounded-xl`; subtle panel shadow only. No filler badges, fake statistics, or decorative animation.
-- **Controls:** shared `ManagementUI` styles and `Field`/`Feedback` components. Explicit labels, native keyboard behavior, focus-visible outline, disabled states while saving. Lifecycle actions use the reusable `ManagementActionDialog` instead of browser prompts. Rejection and suspension require an 8–500 character reason, matching the API. Approval and reactivation require explicit confirmation.
-- **Dialogs:** the modal has a named title and description, initial and restored focus, trapped Tab and Shift+Tab navigation, Escape and Cancel dismissal, inline validation and request errors, and a status message while saving. Controls are disabled during a request and submissions are guarded against repeated activation. At narrow widths, action buttons stack at full width.
-- **Lists:** restaurant rows are real API data with status, category, and branch count. Empty, loading, error, and success states are visible in text; failed requests can be retried.
-- **Responsive layout:** single column on small screens; two-column list/detail and branch profile/settings layout at desktop widths. Forms use two columns only when space allows.
+- **Typography:** Fraunces for page and section titles and large figures; DM Sans for everything else. Sentence case throughout; small uppercase tracking only for eyebrows, badges and the workspace nav. Numbers that are compared (prices, counts, times) use `tabular-nums`.
+- **Colour:** teal (`#0f3f49`) for headings, links and dark hero surfaces; ivory and paper for working surfaces; paprika (`#c8402a`) for the primary action; saffron (`#e9a93a`) for highlights on dark surfaces. Status colours (warning, success, error, info) always come with words, never colour alone. Text meets WCAG AA contrast.
+- **Spacing and shape:** generous page margins; `rounded-sofra` cards with a thin line border; shadows only on raised elements such as the order summary and featured cards.
+- **Status:** `StatusBadge` gives every order, restaurant, account and staff state a word and a tone. Operational cards carry a coloured left border by status (pending, in the kitchen, ready, error).
+- **Controls:** visible labels, native keyboard behaviour, a 44 px minimum touch target, a visible focus ring, and disabled states while saving. Lifecycle actions (reject, suspend, deactivate) use `ManagementActionDialog`, with an 8–500 character reason where the API requires one.
+- **States:** loading, empty, error and success are written out in text, and failed loads can be retried.
+- **Motion:** short colour and opacity transitions only; `prefers-reduced-motion: reduce` turns them off.
+- **Responsive layout:** checked at 360, 390, 768, 1280 and 1440 px. One column on phones, two or more from tablet width, with no horizontal scrolling.
 
-The token choices are currently Tailwind utility values in `frontend/src/lib/management-ui.ts`, shared controls in `frontend/src/components/ManagementUI.tsx` and `frontend/src/components/ManagementActionDialog.tsx`, and global focus treatment in `frontend/src/index.css`. Future screens should reuse these components and values before adding new visual patterns.
+## Wolt Kosova: what we looked at and what we decided
 
-## Wolt Kosovo observations
+Wolt Kosova (`wolt.com/sq/xkx`, a restaurant list and a restaurant page in Ferizaj) was used as a UX reference for ordering food in Kosovo. Sofra keeps its own name, colours, typefaces and illustrations; no Wolt logo, colour, image or layout was copied. Wolt is a delivery service and Sofra is pickup only, so several decisions differ on purpose.
 
-The following observations were recorded from Wolt Kosovo (`https://wolt.com/sq/xkx/ferizaj` and `https://wolt.com/sq/xkx/ferizaj/restaurant/kfc-ferizaj`) as a UX reference. Sofra's own name and visual identity are preserved; no Wolt logo, brand, color or image has been copied.
+1. **Finding a restaurant.**
+   - *What Wolt does:* a row of horizontally scrolling category pills; on phones it sits in a bar at the bottom of the screen.
+   - *What we chose:* one row of chips at the top of `/menu`: "Open now" as a separate toggle, then the restaurant types, plus a city filter when there is more than one city. The row never wraps beyond one line on a phone. On a restaurant's menu, the dish categories become a sticky bar below the header on small screens.
+   - *Why:* for pickup, "is it open now" and "which town" matter more than delivery radius. The phone's bottom edge is kept for the cart total and the next step.
 
-1. **Search and category navigation in restaurant discovery.** Wolt presents a persistent bottom-anchored bar with horizontally scrollable category pills, each revealing sub-items. Sofra already groups content into category sections with visible headers above the product list. Rather than replicate Wolt's bottom bar, Sofra should keep its top-centered category navigation and enhance wrap behavior at narrow widths via `flex-wrap gap-x-5`. This avoids screen real-estate pressure on small viewports while retaining clear section boundaries.
+2. **Dish cards.**
+   - *What Wolt does:* name first and larger, a short description, the price picked out in colour, and a photo.
+   - *What we chose:* the same order (name in Fraunces, a two-line description, then the price) with the price in ink, not a brand colour. A "+" button sits on the image, and "Choices available" marks dishes with options. Opening a dish shows `ProductDetailDialog` with the options, required choices and the line total.
+   - *Why:* the hierarchy is easy to scan and compare. A dark price passes contrast on every surface, and options are explained before anything reaches the cart.
 
-2. **Grouping discovery content into meaningful sections.** Wolt separates restaurants and products into clearly labeled groups (e.g., "Restorantet," "Produkte ushqimore," "Shëndet dhe mirëqenie") with dividers between groups. Sofra already implements this pattern: categories appear as `<h2>` headers with descriptions beneath. Adopt Sofra's existing approach — no change needed, the pattern already aligns with both references and project requirements.
+3. **Sold-out dishes.**
+   - *What Wolt does:* keeps unavailable items on the menu with an "unavailable" label.
+   - *What we chose:* the same idea, after first hiding them. A sold-out dish stays in its category as a dashed, greyed card with a "Sold out" pill that can't be opened or added, and the header says "N dishes · M sold out".
+   - *Why:* hiding dishes made menus look smaller and confused returning customers. Showing them honestly avoids a failed tap at checkout, and the server still refuses them (T04).
 
-3. **Product name, description and price hierarchy.** Wolt leads each product card with the product name in a larger font, the price in a distinct amber color, and a brief description beneath. Sofra's `ProductCard` already follows this hierarchy: product name → `euro(price_cents)` → description. Preserve Sofra's layout; no redesign required.
+4. **What the restaurant header shows.**
+   - *What Wolt does:* delivery time and fee estimates, ratings, promotions and offers.
+   - *What we chose:* opening status ("Open now · until 23:00"), the address and directions, opening hours in the branch's timezone, the other branches of the same restaurant as a switcher, and "Pay at the counter". There are no ratings, promotions or delivery estimates.
+   - *Why:* these are the facts a pickup customer needs. Sofra has no ratings or offers, and it never invents data to fill the space. The confirmed ready time appears on the order page once the restaurant accepts.
 
-4. **Explicit unavailable-product communication.** Wolt shows an "unavailable" badge on sold-out items with a brief reason. Sofra takes a different approach: dishes the branch has marked unavailable are simply hidden from the public menu until they are available again, with a note at the bottom of the menu stating "Dishes the branch has marked unavailable are hidden until they are available again." Adopt Sofra's approach: do not display sold-out items with badges; instead, keep the menu clean and communicate the policy in text. This avoids visual clutter and respects Sofra's pickup-only model (no delivery estimates or dynamic pricing badges needed).
+5. **Following the order.**
+   - *What Wolt does:* centres tracking on the courier and the delivery.
+   - *What we chose:* the order page leads with the status in large type, a five-step timeline (Placed, Accepted, Preparing, Ready, Collected) and the ready time with minutes left. The pickup code is hidden until the customer taps Show, and moves to the top once the order is ready. Staff screens use the same status words and colours.
+   - *Why:* the customer's question is "when can I collect it, and what do I show at the counter". Matching words across customer, kitchen and pickup screens avoids mismatched expectations at the handover (T07–T09, T13).
 
-5. **Clear product-level actions.** Wolt provides a "Details →" disclosure arrow on each product card that opens a detail view. Sofra's `ProductCard` already includes "Details →" with `aria-haspopup="dialog"` pointing to `ProductDetailDialog`. Adopt and extend: Sofra's dialog already provides full ingredient, allergen and customization detail, which Wolt's simple link does not. Preserve Sofra's dialog behavior and accessible focus trap.
+## Earlier design notes
 
-**Sofra design decisions.** Adopt the observed Wolt patterns where they improve Sofra's UX without copying branding, colors or exact layouts. Adapt navigation wrap gap and touch-target sizing where consistent with Sofra's system. Avoid copying Wolt's dark surface scheme, delivery estimates, ratings, favorites or promotion banners — Sofra is a pickup-ordering platform and does not support those features. Preserve Sofra's warm management identity (orange‑stone‑cream palette), existing dark public‑menu surfaces, and dialog behaviors.
+Kept as a record of how the screens started. The colours and surfaces described here (the dark public theme and the stone and amber palette) were replaced by the current design above; the behaviour they describe still applies.
 
-## Day 8 public cart
+### Day 8 public cart
 
 The public cart extends the Day 7 dark Sofra surfaces (`#0b0908` background, warm dark panels, stone text and amber actions). The dish name, choice controls and current price lead the product dialog; its footer holds one clear add/update action. The cart keeps the item list primary and uses a compact summary at desktop width. At mobile width it becomes one column with touch-sized quantity controls. Invalid choices and changed prices have text feedback; server quote loading and failures remove the authoritative subtotal until resolved. Native controls, a modal focus trap and meaningful live regions support keyboard and assistive technology use. No new font, icon library or fake product content was added. Optional Superdesign exploration was unavailable in this environment; private repository content was not sent to an external design service.
 
-## Day 6 menu editor
-
-The menu page reuses `ManagementUI` surfaces, controls and feedback plus `ManagementActionDialog` for unsaved changes. Products are the primary section; categories, customizations and stations use the same navigation and editor pattern. List rows display real persisted names, prices, availability and category information. The product form groups identity, pricing, preparation, declared ingredients/allergens, image and customization rules. Missing images have a text fallback instead of decorative stock artwork. The responsive layout becomes one column on small screens; the browser check at 390px showed no horizontal overflow. Validation errors identify rejected fields in a summary and beside key inputs. A saved editor and list refresh use the API response; stale list loads are ignored after newer requests. Branch categories, stations and option groups are fetched across all API pages so the editor can select any of them.
-
-## Day 8 public cart
-
-The public cart extends the Day 7 dark Sofra surfaces (`#0b0908` background, warm dark panels, stone text and amber actions). The dish name, choice controls and current price lead the product dialog; its footer holds one clear add/update action. The cart keeps the item list primary and uses a compact summary at desktop width. At mobile width it becomes one column with touch-sized quantity controls. Invalid choices and changed prices have text feedback; server quote loading and failures remove the authoritative subtotal until resolved. Native controls, a modal focus trap and meaningful live regions support keyboard and assistive technology use. No new font, icon library or fake product content was added. Optional Superdesign exploration was unavailable in this environment; private repository content was not sent to an external design service.
-
-## Day 6 menu editor
+### Day 6 menu editor
 
 The menu page reuses `ManagementUI` surfaces, controls and feedback plus `ManagementActionDialog` for unsaved changes. Products are the primary section; categories, customizations and stations use the same navigation and editor pattern. List rows display real persisted names, prices, availability and category information. The product form groups identity, pricing, preparation, declared ingredients/allergens, image and customization rules. Missing images have a text fallback instead of decorative stock artwork. The responsive layout becomes one column on small screens; the browser check at 390px showed no horizontal overflow. Validation errors identify rejected fields in a summary and beside key inputs. A saved editor and list refresh use the API response; stale list loads are ignored after newer requests. Branch categories, stations and option groups are fetched across all API pages so the editor can select any of them.

@@ -1,7 +1,7 @@
 # Requirements status: Projekti 02
 
 Every requirement in `docs/Projekti-02.pdf` (version 1.2), checked against the code on
-`feat/shared-table-redesign` on 5 December 2026. **Done** = built and working.
+`main` on 6 December 2026, after the last feature merge (#38). **Done** = built and working.
 **Partly** = some of it is built. **Missing** = not built. Optional extensions (section 11)
 are listed at the end and are not required.
 
@@ -145,18 +145,19 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 
 | Requirement | Status | Where |
 | --- | --- | --- |
-| 5 business types; one restaurant with 2 branches | Done | 5 types, 2 restaurants with 2 branches, branches in two cities, Lipjan and Prishtinë (`FoundationDemoSeeder`) |
-| 30 products, 6 option groups, required and optional choices | Done | 36 products, 12 groups (`MenuDemoSeeder`) |
+| 5 business types; one restaurant with 2 branches | Done | 6 types, 5 of them with restaurants; 5 restaurants, 2 of them with 2 branches; branches in Lipjan and Prishtinë (`FoundationDemoSeeder`) |
+| 30 products, 6 option groups, required and optional choices | Done | 36 products, 12 groups; 18 required and 12 optional group assignments (`MenuDemoSeeder`) |
 | Administrator, 2 customers, staff with different roles in 2 restaurants | Done | `admin@demo.sofra.invalid`, two customers and staff in all five restaurants are seeded with no usable password; `sofra:demo-passwords` sets one locally, so no credentials are stored in the repo |
-| 15 orders across statuses: now, scheduled, late, cancelled | Done | `OrderDemoSeeder` |
-| Edge cases: closed branch, full slot, unavailable product, used code | Done | Suspended branch, slot with capacity 1, unavailable item, completed orders |
+| 15 orders across statuses: now, scheduled, late, cancelled | Done | 18 orders (`OrderDemoSeeder`): pending, accepted, preparing, ready, completed, cancelled and rejected; ASAP and scheduled; one late. Times are relative to when the demo is seeded, so they stay right for a same-day demo |
+| Edge cases: closed branch, full slot, unavailable product, used code | Done | Suspended branch "Oborr (i mbyllur)" with pickup off; a slot with capacity 1 that is full; 6 unavailable dishes, shown as sold out; 3 used pickup codes from completed orders. Checked on a freshly rebuilt demo database on 6 December |
 | Simulated data labelled as demo; permitted images; no real personal data | Done | "Demo …" names, `.invalid` emails; no photos (fallback illustration) |
 
 ## 10. Test scenarios T01–T18
 
-All 18 are mapped to automated tests in `docs/acceptance-test-matrix.md`. T10
-(disconnect and return) is a frontend behaviour, checked live in Phases 5a and 6a.
-T01 now covers search, category, city, open now, sort and pagination (`PublicDiscoveryFilterTest`, `PublicOpenNowTest`).
+Done. All 18 are mapped to tests in `docs/acceptance-test-matrix.md`, and every cited test
+exists and passed on 6 December (see **Final verification** there). T07 and T10 also
+passed in a real browser, and T17 passed a physical restart. T01 covers search, category,
+city, open now, sort and pagination (`PublicDiscoveryFilterTest`, `PublicOpenNowTest`).
 
 ## 11. Required version and reports
 
@@ -172,17 +173,21 @@ prediction, push and email, offers and loyalty, reviews, "I've arrived".
 | Requirement | Status | Where |
 | --- | --- | --- |
 | README: install, architecture, demo accounts, how to start React, Laravel and WebSocket | Done | `README.md` |
-| README screenshots | Missing | No screenshots in the README |
+| README screenshots | Done | 11 screenshots of the final UI with fictional data in `docs/screenshots/`, shown in the README |
 | Migrations/seeders; `.env.example` without secrets; ER; API and status docs; test report | Done | `docs/` |
-| Production processes (Reverb, queue worker) | Done | `docs/deployment-notes.md` |
-| Demo video or live demo; 7–10 minute presentation | Partly | `docs/demo-runbook.md` and `docs/final-presentation-outline.md`; the video/slides themselves are outside the repo |
-| Work on branches, merged to `main` by pull request | Partly | This branch isn't merged yet |
+| Production processes (Reverb, queue worker) | Done | `docs/deployment-notes.md`; the README's queue worker section gives the command |
+| Demo video or live demo; 7–10 minute presentation | Partly | `docs/demo-runbook.md` and `docs/final-presentation-outline.md`; the three-device demonstration was done on 2 December. The video and slides are made outside the repo |
+| Work on branches, merged to `main` by pull request | Done | Every feature was merged through a pull request with a merge commit after CI passed (most recently #31–#38) |
 
-## Missing, in order of weight
+## Still open
+
+Items 1–6 are done. Items 7 and 8 are what remains: one page the specification lists that is covered by another, and the deliverables made outside the repository.
 
 1. ~~Discovery filters: category, city, sort and open now~~ (done in Phase 7, items 1 and 2).
 2. ~~Staff management screen for managers~~ (done).
 3. ~~Admin: user accounts and platform overview~~ (done).
 4. ~~In-page branch switching~~ (done). ~~Restaurant overview page~~ (done).
-5. README screenshots.
+5. ~~README screenshots~~ (done).
 6. ~~Sold-out dishes labelled on the menu instead of hidden~~ (done).
+7. A separate restaurant profile page is not built; the menu page's header serves as one (section 6).
+8. The demo video and presentation slides are made outside the repo (section 12).
