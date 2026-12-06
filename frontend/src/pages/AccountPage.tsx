@@ -86,8 +86,8 @@ function PastOrderRow({ order }: { order: CustomerOrderDetail }) {
     <Link to={`/orders/${order.id}`} className="group flex items-start gap-4 px-4 py-4 transition-colors duration-200 hover:bg-sofra-ivory sm:px-5">
       <div className="min-w-0 flex-1">
         <p className="font-semibold text-sofra-ink group-hover:underline group-hover:underline-offset-4">{title}</p>
-        {summary && <p className="mt-0.5 truncate text-sm text-sofra-muted">{summary}</p>}
-        {(placed || place) && <p className="mt-0.5 truncate text-xs text-sofra-muted">{[placed, place].filter(Boolean).join(' · ')}</p>}
+        {summary && <p className="mt-0.5 line-clamp-2 text-sm text-sofra-muted">{summary}</p>}
+        {(placed || place) && <p className="mt-0.5 text-xs leading-5 text-sofra-muted">{[placed, place].filter(Boolean).join(' · ').replace(/Order #/g, 'Order\u00a0#')}</p>}
       </div>
       <div className="shrink-0 text-right">
         <p className={`tabular-nums ${stopped ? 'text-sofra-muted line-through decoration-sofra-muted/60' : 'text-sofra-ink'}`}>{euro(order.total_cents)}</p>
