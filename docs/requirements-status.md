@@ -37,7 +37,7 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 | Admin: approve and suspend restaurants | Done | `RestaurantManagementPage`, `/api/admin/restaurants/...` |
 | Admin: manage business categories | Done | `BusinessCategoriesPage` (`/admin/categories`): add, edit, deactivate and reactivate, with restaurant counts; audited; never deleted (`/api/admin/categories`) |
 | Admin: manage user accounts | Done | `AdminUsersPage` (`/admin/users`): search and filter every account, suspend with a reason (signed out at once, sign-in blocked) and reactivate; audited; administrators and your own account cannot be suspended (`/api/admin/users`) |
-| Admin: platform oversight | Partly | Restaurant and branch management only; no platform-wide overview |
+| Admin: platform oversight | Done | `AdminOverviewPage` (`/admin/overview`): counts of restaurants, branches, live orders, accounts and restaurant types, each linking to its admin screen (`GET /api/admin/overview`, counts only) |
 | Public registration creates customers only; staff roles assigned by authorized users | Done | `AuthController::register`, `StaffMembershipManager` |
 | Role changes and admin actions are logged | Done | `AuditLog`, `ManagementAudit` |
 | Staff of restaurant A can't read or change restaurant B's orders, even via the API | Done | Branch-scoped routes and policies; tests in `OrderManagementTest`, `ChannelAuthorizationTest` |
@@ -102,7 +102,7 @@ Paths: frontend pages are in `frontend/src/pages`, backend in `backend/app`.
 | Public pages: home, search and filters, restaurant profile, branch choice, menu, product detail | Partly | In-page branch choice is done; there is no separate restaurant profile page, as the menu page's header serves as one |
 | Customer pages: sign-up/sign-in, cart, summary, time choice, tracking, history, profile | Done | `AuthPage`, `CartPage`, `OrderTrackingPage`, `AccountPage` |
 | Restaurant pages: overview, orders, kitchen, QR pickup, menu, stations, staff, hours, capacity | Done | `BranchOverviewPage` (`/manage/branches/{id}/overview`, "Përmbledhja"): orders waiting, in the kitchen, ready, late and collected today, the next six pickups, and links to every branch screen; the rest were already built |
-| Admin pages: restaurant approval, categories, users, oversight | Partly | Restaurant approval, restaurant types and user accounts; no platform overview yet (see section 2) |
+| Admin pages: restaurant approval, categories, users, oversight | Done | Platform overview, restaurant approval, restaurant types and user accounts |
 | Tracking: status and deadline first; start time, estimate, minutes, history, pickup instructions; pending says "not accepted yet"; requested vs confirmed time | Done | `OrderTrackingPage` |
 | QR: random token unlike the public ID, no personal data, scanning alone doesn't close the order, no reuse | Done | `PickupToken`, `PickupHandoverTest` (T13) |
 | Works on phone, tablet and desktop; labelled forms with errors by the field; status in text, not just colour; visible keyboard focus | Done | Checked at 360–1440 px |
@@ -182,7 +182,7 @@ prediction, push and email, offers and loyalty, reviews, "I've arrived".
 
 1. ~~Discovery filters: category, city, sort and open now~~ (done in Phase 7, items 1 and 2).
 2. ~~Staff management screen for managers~~ (done).
-3. Admin: platform overview (category editing and user accounts are done).
+3. ~~Admin: user accounts and platform overview~~ (done).
 4. ~~In-page branch switching~~ (done). ~~Restaurant overview page~~ (done).
 5. README screenshots.
 6. ~~Sold-out dishes labelled on the menu instead of hidden~~ (done).

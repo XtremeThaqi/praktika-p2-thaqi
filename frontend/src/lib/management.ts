@@ -1,4 +1,5 @@
 import { request } from './api'
+import type { AdminOverview } from './admin-overview'
 import type { AdminUser } from './admin-users'
 import type { BranchOverview } from './branch-overview'
 import type { AdminCategory } from './business-categories'
@@ -14,6 +15,7 @@ type Data<T> = { data: T }
 type Page<T> = Data<T[]> & { meta: { current_page: number; last_page: number; total: number } }
 
 export const management = {
+  adminOverview: async () => (await request<Data<AdminOverview>>('/api/admin/overview')).data,
   users: (query: string) => request<Page<AdminUser>>(`/api/admin/users${query ? `?${query}` : ''}`),
   suspendUser: async (id: number, reason: string) => (await request<Data<AdminUser>>(`/api/admin/users/${id}/suspend`, { method: 'POST', body: JSON.stringify({ reason }) })).data,
   reactivateUser: async (id: number) => (await request<Data<AdminUser>>(`/api/admin/users/${id}/reactivate`, { method: 'POST' })).data,
