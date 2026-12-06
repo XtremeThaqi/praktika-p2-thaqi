@@ -15,7 +15,7 @@ Base: `origin/main`, latest merge `68458b8763b8c79a59a969a16694a2a2b4a4fde0`
 - `origin/main` at `68458b8763b8c79a59a969a16694a2a2b4a4fde0` (Day 18 merge, PR #22)
 - Local `main` fast-forwarded from `origin/main`
 - `feat/responsive-ux` did not exist → created from verified base commit
-- Inspected `docs/design-system.md`, `frontend/src/index.css`, all shared layouts and routes
+- Inspected `docs/frontend/design-system.md`, `frontend/src/index.css`, all shared layouts and routes
 
 ## 2. Pages and shared components audited
 
@@ -161,7 +161,7 @@ No viewport had horizontal overflow. All navigation adapted via `flex-wrap`. Not
 
 ## 7. Wolt Kosovo reference observations (3–5)
 
-Documented in `docs/design-system.md` under "Wolt Kosovo observations". Key patterns observed:
+Documented in `docs/frontend/design-system.md` under "Wolt Kosovo observations". Key patterns observed:
 
 1. **Search and category navigation** — Wolt uses persistent bottom category bar with scrollable x-axis; Sofra should keep top `flex-wrap` nav with `gap-x-5` and visible labels rather than replicate Wolt's bottom bar.
 
@@ -187,7 +187,7 @@ npm run build:  Vite build successful (70 modules transformed)
 
 ## 9. Documentation updates
 
-### `docs/day-19-progress.md` — created
+### `docs/progress/day-19-progress.md` — created
 
 - Preflight result and base commit
 - Pages and shared components audited
@@ -197,7 +197,7 @@ npm run build:  Vite build successful (70 modules transformed)
 - Viewport sizes actually tested
 - Frontend test, lint and build results
 
-### `docs/design-system.md` — updated
+### `docs/frontend/design-system.md` — updated
 
 - 5 Wolt Kosovo observations appended
 - Sofra design decisions for each observation

@@ -118,4 +118,4 @@ These are later phases. Do not fake them in this checkout.
 - Use in-memory SQLite and the isolated local `praktika_p2_test` MariaDB database only for tests. Keep the existing `TestDatabaseSafety` guard intact.
 - Run backend tests, Pint, frontend tests, lint, TypeScript and production build. Add focused order/scheduling/idempotency tests in both database suites.
 - Use feature branch `feat/day-10-order-placement`; do not commit to `main` or use a `codex/*` branch.
-- Finish with `docs/day-10-progress.md`, API contract, updated ER/schema documentation, CI evidence and a PR to `main`. Do not merge automatically.
+- Finish with `docs/progress/day-10-progress.md`, API contract, updated ER/schema documentation, CI evidence and a PR to `main`. Do not merge automatically.

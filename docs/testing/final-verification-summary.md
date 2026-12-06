@@ -101,7 +101,7 @@ The scratch harness variants and login/CSRF probes created during the earlier di
 
 Required before final submission:
 
-1. Run the T07 and T10 sequences on three physical devices with a stopwatch and screen recording, following `docs/demo-runbook.md`.
+1. Run the T07 and T10 sequences on three physical devices with a stopwatch and screen recording, following `docs/operations/demo-runbook.md`.
 2. Record the measured times and sign the three-device checklist; do not reuse the single-machine browser numbers as physical evidence.
 3. Decide the Pint baseline (fix or reviewed exception).
 

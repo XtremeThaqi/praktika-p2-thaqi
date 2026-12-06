@@ -12,7 +12,7 @@
 
 ## Coverage inventory
 
-The full T01-T18 mapping, expected outcome, test environment, status and evidence is in [`docs/acceptance-test-matrix.md`](acceptance-test-matrix.md).
+The full T01-T18 mapping, expected outcome, test environment, status and evidence is in [`docs/testing/acceptance-test-matrix.md`](../testing/acceptance-test-matrix.md).
 
 Summary of the audit:
 
@@ -233,8 +233,8 @@ Frontend:
 
 Documentation:
 
-- `docs/acceptance-test-matrix.md` (new)
-- `docs/day-18-progress.md` (new)
+- `docs/testing/acceptance-test-matrix.md` (new)
+- `docs/progress/day-18-progress.md` (new)
 - `README.md` (links to the matrix and this report)
 
 ## Safety boundaries

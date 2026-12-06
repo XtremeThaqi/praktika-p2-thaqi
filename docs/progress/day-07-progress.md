@@ -4,7 +4,7 @@ Date: November 15, 2026. Branch: `feat/day-07-public-menu`, created from the Day
 
 ## Delivered
 
-- Unauthenticated, read-only `GET /api/public/branches` discovery and `GET /api/public/branches/{branch}/menu` endpoints. No public write routes exist; a POST to the menu path returns `405`. See the [public menu API contract](api/public-menu.md).
+- Unauthenticated, read-only `GET /api/public/branches` discovery and `GET /api/public/branches/{branch}/menu` endpoints. No public write routes exist; a POST to the menu path returns `405`. See the [public menu API contract](../api/public-menu.md).
 - Public eligibility requires both an `approved` restaurant and an `active` branch. Pending, rejected and suspended restaurants and suspended branches return `404`, without confirming whether the branch exists.
 - Discovery is paginated (default 12, maximum 24), searchable by restaurant, branch or city, and lists only branches with at least one serviceable available product in an active category. `%` and `_` are escaped as literal search characters.
 - Menu output excludes inactive categories, categories left empty after filtering, unavailable products, unavailable choices, inactive option groups, groups with `max_selections = 0`, and groups with no available choices. A product is also hidden when a required group is inactive or has fewer available choices than its minimum. Discovery applies the same serviceability rule so its dish count does not advertise dishes the menu cannot show.
