@@ -2,7 +2,7 @@ export type AuthMode = 'login' | 'register'
 export type AuthField = 'name' | 'email' | 'password' | 'confirmation'
 export type AuthValues = Record<AuthField, string>
 export type AuthFieldErrors = Partial<Record<AuthField, string>>
-export type AuthFailure = { status: number; message: string; fields: Record<string, string[]> }
+export type AuthFailure = { status: number; message: string; fields: Record<string, string[]>; code?: string | null }
 export type AuthFailureCopy = { message: string | null; fields: AuthFieldErrors; emailTaken: boolean }
 
 export const AUTH_FIELD_ORDER: AuthField[] = ['name', 'email', 'password', 'confirmation']
@@ -36,6 +36,7 @@ export function validateAuthForm(mode: AuthMode, values: AuthValues): AuthFieldE
  */
 export function authFailureCopy(mode: AuthMode, failure: AuthFailure): AuthFailureCopy {
   if (failure.status === 0) return { message: 'We couldn’t reach Sofra. Check your connection and try again.', fields: {}, emailTaken: false }
+  if (failure.code === 'account_suspended') return { message: 'This account is suspended. Contact Sofra if you think this is a mistake.', fields: {}, emailTaken: false }
   if (failure.status === 401 && mode === 'login') return { message: 'That email and password don’t match. Check both and try again.', fields: {}, emailTaken: false }
   if (failure.status === 419) return { message: 'Your session expired. Please try again.', fields: {}, emailTaken: false }
   if (failure.status === 429) return { message: 'Too many attempts. Wait a minute, then try again.', fields: {}, emailTaken: false }

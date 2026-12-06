@@ -1,4 +1,5 @@
 import { request } from './api'
+import type { AdminUser } from './admin-users'
 import type { AdminCategory } from './business-categories'
 import type { BranchReport } from './reports'
 import type { StaffMember, StaffRole } from './staff-roster'
@@ -12,6 +13,9 @@ type Data<T> = { data: T }
 type Page<T> = Data<T[]> & { meta: { current_page: number; last_page: number; total: number } }
 
 export const management = {
+  users: (query: string) => request<Page<AdminUser>>(`/api/admin/users${query ? `?${query}` : ''}`),
+  suspendUser: async (id: number, reason: string) => (await request<Data<AdminUser>>(`/api/admin/users/${id}/suspend`, { method: 'POST', body: JSON.stringify({ reason }) })).data,
+  reactivateUser: async (id: number) => (await request<Data<AdminUser>>(`/api/admin/users/${id}/reactivate`, { method: 'POST' })).data,
   allCategories: async () => (await request<Data<AdminCategory[]>>('/api/admin/categories')).data,
   createCategory: async (body: { name: string; slug: string; description: string | null }) => (await request<Data<AdminCategory>>('/api/admin/categories', { method: 'POST', body: JSON.stringify(body) })).data,
   updateCategory: async (id: number, body: Partial<{ name: string; slug: string; description: string | null; is_active: boolean }>) => (await request<Data<AdminCategory>>(`/api/admin/categories/${id}`, { method: 'PATCH', body: JSON.stringify(body) })).data,

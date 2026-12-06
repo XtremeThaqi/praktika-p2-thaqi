@@ -10,6 +10,9 @@ All paths require a Sanctum session, JSON `Accept`, and CSRF on writes. Success 
 | GET | `/api/admin/categories` | Every category, active first, with `restaurants_count` |
 | POST | `/api/admin/categories` | Create: `name` (2–160, unique), `slug` (lowercase-hyphen, unique), optional `description` (≤ 500). Starts active |
 | PATCH | `/api/admin/categories/{category}` | Change `name`, `slug`, `description` and/or `is_active`. Deactivating hides the type from discovery filters and new restaurants; restaurants already in it keep it. There is no delete |
+| GET | `/api/admin/users` | Paginated accounts ordered by name; optional `search` (name or email, matched literally), `status` (`active`, `suspended`), `type` (`customer`, `staff`, `admin`), `page`, `per_page` (1–50). Returns `id`, `name`, `email`, `is_platform_admin`, `suspended_at`, `created_at` and active `memberships` (`branch_id`, `branch_name`, `restaurant_name`, `role`) only |
+| POST | `/api/admin/users/{user}/suspend` | `reason` required (8–500). Refused with 422 for your own account, administrators and accounts already suspended |
+| POST | `/api/admin/users/{user}/reactivate` | Refused with 422 when the account is not suspended |
 | GET | `/api/admin/restaurants` | Paginated list; optional `search`, `status`, `business_category_id`, `page`, `per_page` (1–50) |
 | POST | `/api/admin/restaurants` | Create pending restaurant |
 | GET | `/api/admin/restaurants/{restaurant}` | Detail and branch summary |
@@ -24,6 +27,8 @@ All paths require a Sanctum session, JSON `Accept`, and CSRF on writes. Success 
 | POST | `/api/admin/branches/{branch}/reactivate` | Suspended → active |
 
 Category changes are audited as `business_category_created`, `business_category_updated`, `business_category_deactivated` and `business_category_reactivated`, with the before and after name, slug, description and active state. A save that changes nothing writes no entry. The administrator's screen is `/admin/categories`.
+
+Account suspensions are audited as `user_suspended` (with the reason) and `user_reactivated`; see [authentication.md](../authentication.md#suspended-accounts) for what a suspension does to open sessions and sign-in. The administrator's screen is `/admin/users`.
 
 Restaurant creation requires an active database `business_category_id`, `name`, and globally unique lowercase hyphenated `slug`. Optional fields: `description`, `contact_email`, `contact_phone`. Profile updates accept those same fields. The status and approval columns cannot be supplied as profile fields. Rejected restaurants are terminal in Day 4; a new submission would need a future explicit workflow. Reactivation retains the original approval actor and time; the reactivation audit event records the new actor and time. Suspending a restaurant does not erase branches or existing work.
 
