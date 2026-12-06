@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\BusinessCategory;
 use App\Models\OptionChoice;
@@ -20,6 +21,7 @@ use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 use Tests\Support\TestDatabaseSafety;
 use Tests\TestCase;
@@ -53,7 +55,7 @@ class DemoDataSeederTest extends TestCase
         $this->assertDatabaseCount('business_categories', 6);
         $this->assertDatabaseCount('restaurants', 5);
         $this->assertDatabaseCount('branches', 7);
-        $this->assertDatabaseCount('users', 5);
+        $this->assertDatabaseCount('users', 6);
         $this->assertDatabaseCount('staff_memberships', 14);
         // Seven days for every branch except the traditional kitchen, closed on Sundays.
         $this->assertDatabaseCount('opening_hours', 48);
@@ -298,6 +300,42 @@ class DemoDataSeederTest extends TestCase
         }
     }
 
+    public function test_the_demo_has_one_administrator_without_a_usable_password(): void
+    {
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+
+        $admin = User::where('email', 'admin@demo.sofra.invalid')->firstOrFail();
+        $this->assertTrue($admin->is_platform_admin);
+        $this->assertSame(1, User::where('is_platform_admin', true)->count());
+        // Unusable until sofra:demo-passwords: not empty, not a known value.
+        $this->assertNotEmpty($admin->password);
+        foreach (['', 'password', 'admin', 'DemoPassword123!'] as $guess) {
+            $this->assertFalse(Hash::check($guess, $admin->password));
+        }
+        $this->assertDatabaseHas('audit_logs', ['subject_type' => 'user', 'subject_id' => $admin->id, 'action' => 'administrator_provisioned_demo']);
+        $this->assertFalse(StaffMembership::where('user_id', $admin->id)->exists(), 'The administrator works across restaurants, not as branch staff.');
+
+        // A second run neither duplicates the account nor its audit entry.
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+        $this->assertSame(1, User::where('email', 'admin@demo.sofra.invalid')->count());
+        $this->assertSame(1, AuditLog::where('action', 'administrator_provisioned_demo')->count());
+    }
+
+    public function test_the_reserved_admin_address_is_never_promoted_from_another_account(): void
+    {
+        $someone = User::factory()->create(['email' => 'admin@demo.sofra.invalid']);
+
+        try {
+            $this->artisan('sofra:demo-seed')->run();
+            $this->fail('Seeding must stop when the reserved administrator address belongs to another account.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('reserved demo administrator address', $exception->getMessage());
+        }
+
+        $this->assertFalse($someone->fresh()->is_platform_admin);
+        $this->assertSame(0, User::where('is_platform_admin', true)->count());
+    }
+
     public function test_varied_demo_hours_change_who_is_open_through_the_day(): void
     {
         $this->artisan('sofra:demo-seed')->assertSuccessful();
@@ -363,7 +401,7 @@ class DemoDataSeederTest extends TestCase
 
         $this->artisan('sofra:demo-seed')->assertSuccessful();
 
-        $tables = ['business_categories', 'restaurants', 'branches', 'users', 'staff_memberships', 'menu_categories',
+        $tables = ['business_categories', 'restaurants', 'branches', 'users', 'audit_logs', 'staff_memberships', 'menu_categories',
             'stations', 'option_groups', 'option_choices', 'products', 'product_option_groups', 'orders',
             'order_items', 'order_item_options', 'order_status_history', 'ready_time_history',
             'order_item_preparation_events', 'payments', 'pickup_tokens', 'pickup_slots', 'idempotency_keys', 'notifications'];
