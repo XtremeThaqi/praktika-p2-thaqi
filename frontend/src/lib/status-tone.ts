@@ -17,6 +17,12 @@ export function orderStatusAccent(status: string): string {
   return 'border-l-sofra-line'
 }
 
+/** A stored status as sentence-case text: "approved" → "Approved", "in_progress" → "In progress". */
+export function statusLabel(status: string): string {
+  const text = status.replace(/_/g, ' ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
 export function restaurantStatusTone(status: string): StatusTone {
   if (status === 'approved' || status === 'active') return 'success'
   if (status === 'pending') return 'warning'

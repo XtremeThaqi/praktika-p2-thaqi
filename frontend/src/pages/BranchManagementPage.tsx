@@ -7,7 +7,7 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { PageHeader, SectionHeader } from '../components/ui/PageHeader'
 import { StaffNav } from '../components/ui/StaffNav'
 import { StatusBadge } from '../components/ui/StatusBadge'
-import { restaurantStatusTone } from '../lib/status-tone'
+import { restaurantStatusTone, statusLabel } from '../lib/status-tone'
 import { errorMessage, ui } from '../lib/management-ui'
 import { management, type Branch, type Interval, type PickupSettings } from '../lib/management'
 
@@ -117,7 +117,7 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
               eyebrow={branch.restaurant.name}
               title={branch.name}
               description="Contact details, pickup limits and weekly opening hours for this branch."
-              meta={<><span>{branch.city}</span><span aria-hidden="true">·</span><StatusBadge tone={restaurantStatusTone(branch.status)}>{branch.status}</StatusBadge><span aria-hidden="true">·</span><span>{branch.timezone}</span></>}
+              meta={<><span>{branch.city}</span><span aria-hidden="true">·</span><StatusBadge tone={restaurantStatusTone(branch.status)}>{statusLabel(branch.status)}</StatusBadge><span aria-hidden="true">·</span><span>{branch.timezone}</span></>}
               actions={user?.is_platform_admin && <button disabled={busy} className={branch.status === 'active' ? ui.danger : ui.primary} onClick={() => setPendingAction(branch.status === 'active' ? 'suspend' : 'reactivate')}>{branch.status === 'active' ? 'Suspend branch' : 'Reactivate branch'}</button>}
             />
           </div>
