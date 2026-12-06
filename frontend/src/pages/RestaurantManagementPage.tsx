@@ -7,7 +7,7 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { PageHeader, SectionHeader } from '../components/ui/PageHeader'
 import { StaffNav } from '../components/ui/StaffNav'
 import { StatusBadge } from '../components/ui/StatusBadge'
-import { restaurantStatusTone } from '../lib/status-tone'
+import { restaurantStatusTone, statusLabel } from '../lib/status-tone'
 import { errorMessage, ui } from '../lib/management-ui'
 import { management, type Category, type Restaurant } from '../lib/management'
 import { formatDate } from '../lib/time-format'
@@ -143,7 +143,7 @@ export function RestaurantManagementPage() {
       <section className={ui.card} aria-label="Restaurant list">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Search"><input className={ui.input} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} placeholder="Name or slug" /></Field>
-          <Field label="Status"><select className={ui.input} value={filter} onChange={(event) => { setFilter(event.target.value); setPage(1) }}><option value="all">All statuses</option>{['pending', 'approved', 'rejected', 'suspended'].map((status) => <option key={status} value={status}>{status}</option>)}</select></Field>
+          <Field label="Status"><select className={ui.input} value={filter} onChange={(event) => { setFilter(event.target.value); setPage(1) }}><option value="all">All statuses</option>{['pending', 'approved', 'rejected', 'suspended'].map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}</select></Field>
         </div>
         {loading
           ? <p role="status" className="py-10 text-sm text-sofra-muted">Loading restaurants…</p>
@@ -155,7 +155,7 @@ export function RestaurantManagementPage() {
                 <button className={`w-full py-4 text-left transition-colors duration-200 hover:text-sofra-burgundy ${selected?.id === restaurant.id ? 'text-sofra-burgundy' : ''}`} onClick={() => selectRestaurant(restaurant.id)}>
                   <span className="flex items-center justify-between gap-3">
                     <span className="font-semibold">{restaurant.name}</span>
-                    <StatusBadge tone={restaurantStatusTone(restaurant.status)}>{restaurant.status}</StatusBadge>
+                    <StatusBadge tone={restaurantStatusTone(restaurant.status)}>{statusLabel(restaurant.status)}</StatusBadge>
                   </span>
                   <span className="mt-1 block text-sm text-sofra-muted">{restaurant.category?.name || 'Uncategorized'} · {restaurant.branches_count} {restaurant.branches_count === 1 ? 'branch' : 'branches'}</span>
                 </button>
@@ -175,7 +175,7 @@ export function RestaurantManagementPage() {
           : <>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-display text-2xl leading-tight text-sofra-teal">{create ? 'New restaurant' : selected?.name}</h2>
-              {selected && <StatusBadge tone={restaurantStatusTone(selected.status)}>{selected.status}</StatusBadge>}
+              {selected && <StatusBadge tone={restaurantStatusTone(selected.status)}>{statusLabel(selected.status)}</StatusBadge>}
             </div>
             <form onSubmit={(event) => void saveRestaurant(event)} className="mt-5 grid gap-4 sm:grid-cols-2">
               <Field label="Restaurant name"><input required minLength={2} maxLength={160} className={ui.input} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></Field>
@@ -201,7 +201,7 @@ export function RestaurantManagementPage() {
                 <SectionHeader as="h3" title="Branches" description="Each branch keeps its own menu, orders and pickup settings." actions={<button className={ui.secondary} onClick={() => setBranchForm(!branchForm)}>{branchForm ? 'Cancel' : 'Add branch'}</button>} />
                 {selected.branches?.length
                   ? <ul className="mt-3 divide-y divide-sofra-line">{selected.branches.map((branch) => <li key={branch.id} id={`branch-${branch.id}`} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                    <span className="min-w-0"><span className="font-semibold">{branch.name}</span><span className="block text-sm text-sofra-muted">{branch.city} · {branch.status}</span></span>
+                    <span className="min-w-0"><span className="font-semibold">{branch.name}</span><span className="block text-sm text-sofra-muted">{branch.city} · {statusLabel(branch.status)}</span></span>
                     <Link className="text-sm font-semibold text-sofra-burgundy underline decoration-1 underline-offset-4" to={`/manage/branches/${branch.id}`}>Manage</Link>
                   </li>)}</ul>
                   : <p className="mt-3 text-sm text-sofra-muted">No branches yet.</p>}
