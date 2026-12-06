@@ -6,7 +6,10 @@ All paths require a Sanctum session, JSON `Accept`, and CSRF on writes. Success 
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/admin/business-categories` | Active categories from database |
+| GET | `/api/admin/business-categories` | Active categories from database (for restaurant forms) |
+| GET | `/api/admin/categories` | Every category, active first, with `restaurants_count` |
+| POST | `/api/admin/categories` | Create: `name` (2–160, unique), `slug` (lowercase-hyphen, unique), optional `description` (≤ 500). Starts active |
+| PATCH | `/api/admin/categories/{category}` | Change `name`, `slug`, `description` and/or `is_active`. Deactivating hides the type from discovery filters and new restaurants; restaurants already in it keep it. There is no delete |
 | GET | `/api/admin/restaurants` | Paginated list; optional `search`, `status`, `business_category_id`, `page`, `per_page` (1–50) |
 | POST | `/api/admin/restaurants` | Create pending restaurant |
 | GET | `/api/admin/restaurants/{restaurant}` | Detail and branch summary |
@@ -19,6 +22,8 @@ All paths require a Sanctum session, JSON `Accept`, and CSRF on writes. Success 
 | POST | `/api/admin/restaurants/{restaurant}/branches` | Create branch within restaurant |
 | POST | `/api/admin/branches/{branch}/suspend` | Active → suspended; `reason` required |
 | POST | `/api/admin/branches/{branch}/reactivate` | Suspended → active |
+
+Category changes are audited as `business_category_created`, `business_category_updated`, `business_category_deactivated` and `business_category_reactivated`, with the before and after name, slug, description and active state. A save that changes nothing writes no entry. The administrator's screen is `/admin/categories`.
 
 Restaurant creation requires an active database `business_category_id`, `name`, and globally unique lowercase hyphenated `slug`. Optional fields: `description`, `contact_email`, `contact_phone`. Profile updates accept those same fields. The status and approval columns cannot be supplied as profile fields. Rejected restaurants are terminal in Day 4; a new submission would need a future explicit workflow. Reactivation retains the original approval actor and time; the reactivation audit event records the new actor and time. Suspending a restaurant does not erase branches or existing work.
 
