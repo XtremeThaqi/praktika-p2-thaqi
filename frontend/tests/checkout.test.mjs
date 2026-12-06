@@ -5,6 +5,7 @@ import {
   checkoutErrorGuidance,
   checkoutPayloadFingerprint,
   createIdempotencyKeyStore,
+  extraFieldMessages,
   toCheckoutFailure,
 } from '../src/lib/checkout.ts'
 
@@ -280,4 +281,10 @@ test('422 failures surface the first field message and keep the key', () => {
 
   const fallback = checkoutErrorGuidance({ status: 422, code: null, message: 'Check the form.', fields: {} })
   assert.deepEqual(fallback, { message: 'Check the form.', recovery: 'fix-fields', regenerateKey: false })
+})
+
+test('extra validation messages drop field keys and do not repeat the headline', () => {
+  const fields = { 'lines.0.note': ['Too long.'], 'lines.1.note': ['Too long.', 'Not allowed.'], pickup_mode: ['Choose a pickup time.'] }
+  assert.deepEqual(extraFieldMessages(fields, 'Too long.'), ['Not allowed.', 'Choose a pickup time.'])
+  assert.deepEqual(extraFieldMessages({}, 'Anything'), [])
 })

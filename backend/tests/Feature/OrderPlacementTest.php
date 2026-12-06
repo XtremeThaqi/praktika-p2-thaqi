@@ -86,6 +86,19 @@ class OrderPlacementTest extends TestCase
         $this->assertSame(0, Order::count());
     }
 
+    public function test_dishes_sharing_an_option_group_can_take_the_same_choice_on_separate_lines(): void
+    {
+        $second = Product::factory()->create(['branch_id' => $this->branch->id, 'menu_category_id' => $this->product->menu_category_id, 'name' => 'Sofra Wrap', 'price_cents' => 700, 'is_available' => true]);
+        ProductOptionGroup::create(['branch_id' => $this->branch->id, 'product_id' => $second->id, 'option_group_id' => $this->group->id, 'min_selections' => 1, 'max_selections' => 1]);
+        $lines = [['product_id' => $this->product->id, 'choice_ids' => [$this->choice->id], 'quantity' => 1], ['product_id' => $second->id, 'choice_ids' => [$this->choice->id], 'quantity' => 1]];
+        $this->actingAs($this->customer())->withHeader('Idempotency-Key', 'shared-choice')->postJson('/api/orders', ['branch_id' => $this->branch->id, 'pickup_mode' => 'asap', 'expected_total_cents' => 1800, 'lines' => $lines])
+            ->assertCreated()->assertJsonPath('data.total_cents', 1800);
+        // The same choice twice within one line is still refused, and nothing is written.
+        $this->order($this->customer(), ['lines' => [['choice_ids' => [$this->choice->id, $this->choice->id]]]], 'repeated-choice')
+            ->assertUnprocessable()->assertJsonValidationErrors(['lines.0.choice_ids']);
+        $this->assertSame(1, Order::count());
+    }
+
     public function test_client_price_manipulation_and_changed_server_price_return_price_changed_without_writes(): void
     {
         $this->order($this->customer(), ['expected_total_cents' => 1], 'wrong-price')->assertStatus(409)->assertJsonPath('code', 'price_changed'); $this->assertSame(0, Order::count()); $this->assertDatabaseCount('idempotency_keys', 0);

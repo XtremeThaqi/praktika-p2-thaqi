@@ -261,3 +261,20 @@ export function formatPickupSlot(startsAt: string, endsAt: string, timeZone: str
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return ''
   return `${formatter.format(start)}–${formatter.format(end)}`
 }
+
+/**
+ * Extra validation messages to show under the headline, without the API's
+ * field keys ("lines.0.note") and without repeating the headline itself.
+ */
+export function extraFieldMessages(fields: Record<string, string[]>, headline: string): string[] {
+  const seen = new Set([headline])
+  const messages: string[] = []
+  for (const list of Object.values(fields)) {
+    for (const message of list) {
+      if (seen.has(message)) continue
+      seen.add(message)
+      messages.push(message)
+    }
+  }
+  return messages
+}
