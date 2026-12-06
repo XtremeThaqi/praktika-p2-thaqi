@@ -1,4 +1,5 @@
 import type { CustomerOrderDetail, CustomerOrderItem, CustomerNotification } from './api'
+import { formatWhen, formatWhenInSentence } from './time-format.ts'
 
 /**
  * The one set of status names customers see: tracking, account cards, order
@@ -58,38 +59,14 @@ export function isActiveOrder(status: string): boolean {
   return status === 'pending' || status === 'accepted' || status === 'preparing' || status === 'ready'
 }
 
-/** Locale-aware date and time, or null when the API has no usable value. */
-export function formatCustomerDateTime(iso: string | null | undefined, timeZone?: string): string | null {
-  if (!iso) return null
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return null
-  try {
-    return new Intl.DateTimeFormat(undefined, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      ...(timeZone ? { timeZone } : {}),
-    }).format(date)
-  } catch {
-    return null
-  }
+/** "15:21" today, "Tomorrow 10:30", or "4 Dec, 19:37"; null when the API has no usable value. */
+export function formatCustomerDateTime(iso: string | null | undefined, timeZone?: string, now: Date = new Date()): string | null {
+  return formatWhen(iso, timeZone, now)
 }
 
-/**
- * Time only when the moment falls on the same calendar day (in the branch's
- * timezone) as `now`, otherwise the full date and time.
- */
+/** Same rules as formatCustomerDateTime: the time alone for today, in the branch's timezone. */
 export function formatCustomerTimeOrDate(iso: string | null | undefined, timeZone?: string, now: Date = new Date()): string | null {
-  if (!iso) return null
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return null
-  try {
-    const zone = timeZone ? { timeZone } : {}
-    const day = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', ...zone })
-    if (day.format(date) !== day.format(now)) return formatCustomerDateTime(iso, timeZone)
-    return new Intl.DateTimeFormat(undefined, { timeStyle: 'short', ...zone }).format(date)
-  } catch {
-    return null
-  }
+  return formatWhen(iso, timeZone, now)
 }
 
 /**
@@ -103,7 +80,7 @@ export function pickupChoiceLabel(
   timeZone?: string,
 ): string {
   if (mode === 'asap') return 'As soon as possible'
-  const formatted = formatCustomerDateTime(requestedPickupAtUtc, timeZone)
+  const formatted = formatWhenInSentence(requestedPickupAtUtc, timeZone)
   return formatted ? `Scheduled for ${formatted}` : 'Scheduled pickup'
 }
 
@@ -164,16 +141,7 @@ export function notificationHref(
 
 /** Short, stable notification timestamp: no seconds in the customer view. */
 export function formatNotificationTime(iso: string, now: Date = new Date()): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return 'Recently'
-  const sameDay = date.toDateString() === now.toDateString()
-  try {
-    return new Intl.DateTimeFormat(undefined, sameDay
-      ? { hour: '2-digit', minute: '2-digit' }
-      : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(date)
-  } catch {
-    return 'Recently'
-  }
+  return formatWhen(iso, undefined, now) ?? 'Recently'
 }
 
 export function formatAddress(parts: Array<string | null | undefined>): string {
