@@ -2,7 +2,18 @@
 
 namespace Tests\Feature;
 
-use App\Models\{Branch, IdempotencyKey, MenuCategory, OpeningHour, Order, OrderItem, Payment, PickupSlot, PickupToken, Product, Restaurant, User};
+use App\Models\Branch;
+use App\Models\IdempotencyKey;
+use App\Models\MenuCategory;
+use App\Models\OpeningHour;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Payment;
+use App\Models\PickupSlot;
+use App\Models\PickupToken;
+use App\Models\Product;
+use App\Models\Restaurant;
+use App\Models\User;
 use App\Support\PickupTokenService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -35,16 +46,26 @@ class MariaDbOrderConcurrencyTest extends TestCase
             $workerPath = realpath(__DIR__.'/../Support/MariaDbSlotWorker.php');
             $first = $this->startWorker($workerPath, $slot->id, $directory, 'first', 2);
             $deadline = microtime(true) + 5;
-            while (! file_exists($directory.DIRECTORY_SEPARATOR.'first') && microtime(true) < $deadline) usleep(20_000);
+            while (! file_exists($directory.DIRECTORY_SEPARATOR.'first') && microtime(true) < $deadline) {
+                usleep(20_000);
+            }
             $second = $this->startWorker($workerPath, $slot->id, $directory, 'second', 0);
-            fclose($first['pipes'][0]); fclose($first['pipes'][1]); fclose($first['pipes'][2]);
-            fclose($second['pipes'][0]); fclose($second['pipes'][1]); fclose($second['pipes'][2]);
-            $this->assertSame(0, proc_close($first['process'])); $this->assertSame(0, proc_close($second['process']));
+            fclose($first['pipes'][0]);
+            fclose($first['pipes'][1]);
+            fclose($first['pipes'][2]);
+            fclose($second['pipes'][0]);
+            fclose($second['pipes'][1]);
+            fclose($second['pipes'][2]);
+            $this->assertSame(0, proc_close($first['process']));
+            $this->assertSame(0, proc_close($second['process']));
             $this->assertSame(1, PickupSlot::findOrFail($slot->id)->reserved_count);
-            $results = [file_get_contents($directory.DIRECTORY_SEPARATOR.'first-result'), file_get_contents($directory.DIRECTORY_SEPARATOR.'second-result')]; sort($results);
+            $results = [file_get_contents($directory.DIRECTORY_SEPARATOR.'first-result'), file_get_contents($directory.DIRECTORY_SEPARATOR.'second-result')];
+            sort($results);
             $this->assertSame(['full', 'reserved'], $results);
         } finally {
-            foreach (glob($directory.DIRECTORY_SEPARATOR.'*') ?: [] as $file) @unlink($file);
+            foreach (glob($directory.DIRECTORY_SEPARATOR.'*') ?: [] as $file) {
+                @unlink($file);
+            }
             @rmdir($directory);
         }
     }
@@ -85,20 +106,30 @@ class MariaDbOrderConcurrencyTest extends TestCase
             $deadline = now()->addMinutes(30)->utc()->toIso8601String();
             $first = $this->startWorkflowWorker($workerPath, $order->id, $actor->id, $deadline, $directory, 'first', 2);
             $waitDeadline = microtime(true) + 5;
-            while (! file_exists($directory.DIRECTORY_SEPARATOR.'first') && microtime(true) < $waitDeadline) usleep(20_000);
+            while (! file_exists($directory.DIRECTORY_SEPARATOR.'first') && microtime(true) < $waitDeadline) {
+                usleep(20_000);
+            }
             $second = $this->startWorkflowWorker($workerPath, $order->id, $actor->id, $deadline, $directory, 'second', 0);
-            fclose($first['pipes'][0]); fclose($first['pipes'][1]); fclose($first['pipes'][2]);
-            fclose($second['pipes'][0]); fclose($second['pipes'][1]); fclose($second['pipes'][2]);
-            $this->assertSame(0, proc_close($first['process'])); $this->assertSame(0, proc_close($second['process']));
+            fclose($first['pipes'][0]);
+            fclose($first['pipes'][1]);
+            fclose($first['pipes'][2]);
+            fclose($second['pipes'][0]);
+            fclose($second['pipes'][1]);
+            fclose($second['pipes'][2]);
+            $this->assertSame(0, proc_close($first['process']));
+            $this->assertSame(0, proc_close($second['process']));
 
-            $results = [file_get_contents($directory.DIRECTORY_SEPARATOR.'first-result'), file_get_contents($directory.DIRECTORY_SEPARATOR.'second-result')]; sort($results);
+            $results = [file_get_contents($directory.DIRECTORY_SEPARATOR.'first-result'), file_get_contents($directory.DIRECTORY_SEPARATOR.'second-result')];
+            sort($results);
             $this->assertSame(['accepted', 'conflict'], $results);
             $stored = Order::with('statusHistory')->findOrFail($order->id);
             $this->assertSame(Order::STATUS_ACCEPTED, $stored->status);
             $this->assertSame([1, 2], $stored->statusHistory->pluck('version')->all());
             $this->assertSame(1, $stored->statusHistory->where('to_status', 'accepted')->count());
         } finally {
-            foreach (glob($directory.DIRECTORY_SEPARATOR.'*') ?: [] as $file) @unlink($file);
+            foreach (glob($directory.DIRECTORY_SEPARATOR.'*') ?: [] as $file) {
+                @unlink($file);
+            }
             @rmdir($directory);
         }
     }
@@ -310,8 +341,10 @@ class MariaDbOrderConcurrencyTest extends TestCase
     private function startWorker(string $workerPath, int $slotId, string $directory, string $marker, int $holdSeconds): array
     {
         $command = implode(' ', array_map('escapeshellarg', [PHP_BINARY, $workerPath, (string) $slotId, $directory, $marker, (string) $holdSeconds]));
-        $pipes = []; $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $pipes = [];
+        $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         $this->assertIsResource($process);
+
         return ['process' => $process, 'pipes' => $pipes];
     }
 
@@ -319,8 +352,10 @@ class MariaDbOrderConcurrencyTest extends TestCase
     private function startWorkflowWorker(string $workerPath, int $orderId, int $actorId, string $deadline, string $directory, string $marker, int $holdSeconds): array
     {
         $command = implode(' ', array_map('escapeshellarg', [PHP_BINARY, $workerPath, (string) $orderId, (string) $actorId, $deadline, $directory, $marker, (string) $holdSeconds]));
-        $pipes = []; $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $pipes = [];
+        $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         $this->assertIsResource($process);
+
         return ['process' => $process, 'pipes' => $pipes];
     }
 
@@ -328,8 +363,10 @@ class MariaDbOrderConcurrencyTest extends TestCase
     private function startHandoverWorker(string $workerPath, int $orderId, int $actorId, string $code, string $directory, string $marker, int $holdSeconds): array
     {
         $command = implode(' ', array_map('escapeshellarg', [PHP_BINARY, $workerPath, (string) $orderId, (string) $actorId, $code, $directory, $marker, (string) $holdSeconds]));
-        $pipes = []; $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $pipes = [];
+        $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         $this->assertIsResource($process);
+
         return ['process' => $process, 'pipes' => $pipes];
     }
 
@@ -337,8 +374,10 @@ class MariaDbOrderConcurrencyTest extends TestCase
     private function startOrderPlacementWorker(string $workerPath, int $userId, int $branchId, int $productId, string $key, string $directory, string $marker): array
     {
         $command = implode(' ', array_map('escapeshellarg', [PHP_BINARY, $workerPath, (string) $userId, (string) $branchId, (string) $productId, $key, $directory, $marker]));
-        $pipes = []; $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $pipes = [];
+        $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         $this->assertIsResource($process);
+
         return ['process' => $process, 'pipes' => $pipes];
     }
 
