@@ -110,6 +110,7 @@ export function AdminUsersPage() {
   }
 
   const navItems = [
+    { label: 'Overview', to: '/admin/overview' },
     { label: 'Restaurants', to: '/admin/restaurants' },
     { label: 'Restaurant types', to: '/admin/categories' },
     { label: 'Users', to: '/admin/users', active: true },

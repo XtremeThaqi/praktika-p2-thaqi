@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AdminOverviewController;
 use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BranchManagementController;
@@ -56,6 +57,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
     Route::get('/admin/business-categories', [RestaurantManagementController::class, 'categories']);
     // Category maintenance (all categories, with counts); the route above stays the active list for forms.
+    Route::get('/admin/overview', [AdminOverviewController::class, 'show']);
     Route::get('/admin/users', [AdminUserController::class, 'index']);
     Route::post('/admin/users/{user}/suspend', [AdminUserController::class, 'suspend']);
     Route::post('/admin/users/{user}/reactivate', [AdminUserController::class, 'reactivate']);
