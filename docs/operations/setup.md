@@ -4,11 +4,11 @@ The detailed companion to the [root README](../../README.md): full local install
 
 ## Screenshots
 
-All screenshots use the fictional demo data from `php artisan sofra:demo-seed` (`Demo …` restaurants, `@demo.sofra.invalid` accounts). They were retaken on 6 December 2026 from a freshly rebuilt demo database, at 1280 px wide, one at 390 px. The one late order is the seeded overdue example; the food photos are the CC0 demo photos listed in `backend/database/seeders/assets/demo-photos/CREDITS.md`.
+All screenshots use the fictional demo data from `php artisan sofra:demo-seed` (`Demo …` restaurants, `@demo.sofra.invalid` accounts). They were retaken on 6 December 2026 from a freshly rebuilt demo database, at 1280 px wide, one at 390 px; the home and discovery shots were retaken that evening for the restaurant cards with photos, so most restaurants show as closed. The one late order is the seeded overdue example; the food photos are the CC0 demo photos listed in `backend/database/seeders/assets/demo-photos/CREDITS.md`.
 
 | | |
 | --- | --- |
-| ![Home page with restaurant search and a featured dish with its photo](../screenshots/home.png) **Home**: search and a featured dish with a photo | ![Restaurant discovery with category, city and open-now filters](../screenshots/discovery.png) **Discovery**: filters by type, city and opening hours |
+| ![Home page restaurant cards, each with a dish photo and an open or closed badge](../screenshots/home.png) **Home**: restaurant cards with a photo from each menu | ![Restaurant discovery with filters and restaurant cards with dish photos](../screenshots/discovery.png) **Discovery**: filters by type, city and opening hours |
 | ![Demo Pizzeria Ardhi menu with dish photos, descriptions and the branch switcher](../screenshots/menu.png) **Menu**: dish photos and descriptions, branch switcher, opening hours | ![Cart with two dishes, pay at the counter and a pickup time choice](../screenshots/cart.png) **Cart**: server-priced total, ASAP or a set time, pay at pickup |
 | ![Order tracking showing Preparing, the timeline and the ready time](../screenshots/tracking.png) **Tracking**: status first, ready time, hidden pickup code | ![The same tracking page on a 390 px phone screen](../screenshots/tracking-mobile.png) **Tracking on a phone** (390 px) |
 | ![Kitchen cards with large order numbers, one late order and live updates connected](../screenshots/kitchen.png) **Kitchen**: earliest deadline first, "Late by" once, one next step per order | ![Pickup counter with the code field first and ready orders below](../screenshots/pickup.png) **Pickup counter**: code field first, ready orders below, payment before handover |
