@@ -9,6 +9,7 @@ use App\Models\OptionGroup;
 use App\Models\Product;
 use App\Models\ProductOptionGroup;
 use App\Models\Station;
+use App\Support\DemoMode;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -272,7 +273,9 @@ class MenuDemoSeeder extends Seeder
             return;
         }
 
-        $path = "menus/{$branch->id}/{$product->id}/demo-{$file}";
+        // The live demo is seeded from another machine, and its server already has these
+        // photos in its image. A path without IDs stays right after every refresh.
+        $path = DemoMode::enabled() ? "demo-photos/{$file}" : "menus/{$branch->id}/{$product->id}/demo-{$file}";
         Storage::disk('public')->put($path, file_get_contents($source));
         $product->forceFill(['image_path' => $path])->save();
     }
