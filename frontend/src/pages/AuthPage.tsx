@@ -6,6 +6,10 @@ import { ApiError } from '../lib/api'
 import { safeAfterAuthPath } from '../lib/auth-redirect'
 import { authFailureCopy, firstAuthProblem, MIN_PASSWORD_LENGTH, validateAuthForm, type AuthField, type AuthFieldErrors } from '../lib/auth-form'
 import { buttonStyles } from '../components/ui/buttonStyles'
+import { DemoSignIn } from '../components/DemoSignIn'
+import { demoStartPath, isDemoSite, type DemoRole } from '../lib/demo'
+
+const demoSite = isDemoSite(import.meta.env.VITE_SOFRA_DEMO)
 
 const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
 
@@ -32,7 +36,7 @@ function Benefit({ icon, title, children }: { icon: ReactNode; title: string; ch
 }
 
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
-  const { user, loading, signIn, signUp } = useAuth()
+  const { user, loading, signIn, signUp, signInToDemo } = useAuth()
   const cart = useCart()
   const navigate = useNavigate()
   const location = useLocation()
@@ -42,6 +46,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [emailTaken, setEmailTaken] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [demoRole, setDemoRole] = useState<DemoRole | null>(null)
+  const [demoError, setDemoError] = useState('')
   const submittingRef = useRef(false)
   const summaryRef = useRef<HTMLDivElement>(null)
   // Where to go once signed in: back to the page that sent the customer here (the cart), if it is a safe in-app path.
@@ -52,7 +58,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
 
   if (loading) return <main className="sofra-container flex-1 py-20" role="status">Checking your session...</main>
   // Also reached right after a successful submit, when the user is set; so it must use the same destination.
-  if (user) return <Navigate to={destination} replace />
+  if (user) return <Navigate to={demoRole ? demoStartPath(demoRole, user, destination) : destination} replace />
 
   function update(field: AuthField, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
@@ -93,6 +99,23 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     }
   }
 
+  async function chooseDemoRole(role: DemoRole) {
+    if (submittingRef.current) return
+    submittingRef.current = true
+    setSubmitting(true)
+    setDemoError('')
+    setDemoRole(role)
+    try {
+      await signInToDemo(role)
+    } catch (cause) {
+      setDemoRole(null)
+      setDemoError(cause instanceof ApiError && cause.status > 0 ? cause.message : 'We couldn’t reach the demo server. Try again in a moment.')
+    } finally {
+      submittingRef.current = false
+      setSubmitting(false)
+    }
+  }
+
   const describedBy = (field: AuthField, hint = false) => [fields[field] ? `auth-${field}-error` : null, hint && !fields[field] ? `auth-${field}-hint` : null].filter(Boolean).join(' ') || undefined
   const passwordType = showPassword ? 'text' : 'password'
   // Switching between sign-in and registration keeps the way back to the cart.
@@ -108,6 +131,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           <svg viewBox="0 0 20 20" aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-sofra-teal" {...stroke}><path d="M3 4h2l1.6 8.2a1 1 0 0 0 1 .8h6.9a1 1 0 0 0 1-.8L17 7H6" /><circle cx="8.5" cy="16" r="1" /><circle cx="14" cy="16" r="1" /></svg>
           <p><span className="font-semibold">Your cart is kept.</span> {cart.count} {cart.count === 1 ? 'item' : 'items'} from {cartBranch.restaurantName}.{backToCheckout ? ' You’ll go straight back to checkout.' : ''}</p>
         </div>}
+
+        {demoSite && !registerMode && <DemoSignIn pending={demoRole} disabled={submitting} error={demoError} onChoose={(role) => void chooseDemoRole(role)} />}
+        {demoSite && registerMode && <p className="mt-5 rounded-sofra border border-sofra-teal/20 bg-sofra-teal-soft p-4 text-sm leading-6 text-sofra-ink"><span className="font-semibold">This is a public demo.</span> Please don’t use your real name, email or password. Accounts are deleted every night.</p>}
 
         <form onSubmit={submit} noValidate aria-busy={submitting} className="mt-6 space-y-5 rounded-sofra-lg border border-sofra-line bg-sofra-field p-5 shadow-sofra-sm sm:p-7">
           {error && <div ref={summaryRef} id="auth-form-error" tabIndex={-1} role="alert" className="flex gap-2 rounded-sofra border border-sofra-error/30 bg-sofra-error-soft p-3.5 text-sm leading-6 text-sofra-error outline-none">
@@ -138,7 +164,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           </Field>}
 
           {submitting && <p role="status" className="sr-only">{registerMode ? 'Creating your account...' : 'Signing you in...'}</p>}
-          <button disabled={submitting} type="submit" className={buttonStyles({ variant: 'primary', size: 'lg', className: 'w-full' })}>{submitting ? (registerMode ? 'Creating account...' : 'Signing in...') : registerMode ? 'Create account' : 'Sign in'}</button>
+          <button disabled={submitting} type="submit" className={buttonStyles({ variant: 'primary', size: 'lg', className: 'w-full' })}>{submitting && !demoRole ? (registerMode ? 'Creating account...' : 'Signing in...') : registerMode ? 'Create account' : 'Sign in'}</button>
         </form>
 
         <p className="mt-6 text-center text-sm text-sofra-muted">{registerMode ? 'Already have an account?' : 'New to Sofra?'} <Link {...otherLink} className="font-semibold text-sofra-teal underline underline-offset-4 hover:text-sofra-paprika-text">{registerMode ? 'Sign in' : 'Create an account'}</Link></p>

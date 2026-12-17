@@ -10,6 +10,7 @@ use App\Models\Restaurant;
 use App\Models\StaffMembership;
 use App\Models\Station;
 use App\Models\User;
+use App\Support\DemoMode;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
@@ -172,7 +173,7 @@ class FoundationDemoSeeder extends Seeder
                 if (! in_array($branch->timezone, timezone_identifiers_list(), true)) {
                     $branch->forceFill(['timezone' => 'Europe/Belgrade'])->save();
                 }
-                $this->ensureOpeningHours($branch, self::OPENING_HOURS[$data['restaurant'].'/'.$data['slug']]);
+                $this->ensureOpeningHours($branch, $this->openingHours($data['restaurant'].'/'.$data['slug']));
             }
         }
 
@@ -282,6 +283,18 @@ class FoundationDemoSeeder extends Seeder
         if (! $admin->is_platform_admin) {
             throw new \RuntimeException('The reserved demo administrator address '.self::ADMIN_EMAIL.' belongs to a non-administrator account.');
         }
+    }
+
+    /**
+     * On the live demo one restaurant never closes, so a visitor can order at any hour.
+     *
+     * @return array<int, array{string, string, bool}|null>
+     */
+    private function openingHours(string $branch): array
+    {
+        return DemoMode::enabled() && $branch === 'demo-pizzeria-ardhi/qender'
+            ? array_fill(1, 7, ['00:00', '00:00', true])
+            : self::OPENING_HOURS[$branch];
     }
 
     private function ensureOpeningHours(Branch $branch, array $schedule): void
