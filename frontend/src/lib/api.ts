@@ -1,3 +1,5 @@
+import { serverWake } from './server-wake.ts'
+
 export type HealthResponse = { status: 'ok'; service: string }
 export type Membership = { branch_id: number; branch_name: string; restaurant_id: number; restaurant_name: string; role: 'manager' | 'kitchen' | 'pickup'; station_id?: number | null; station_name?: string | null }
 export type Profile = { id: number; name: string; email: string; is_platform_admin: boolean; memberships: Membership[] }
@@ -33,8 +35,10 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     if (token) headers.set('X-XSRF-TOKEN', token)
   }
   let response: Response
+  const answered = serverWake.begin()
   try { response = await fetch(`${apiBaseUrl}${path}`, { ...options, headers, credentials: 'include' }) }
   catch { throw new ApiError(0, 'The server could not be reached. Check that the API is running.') }
+  finally { answered() }
   if (!response.ok) {
     if (response.status === 401 && path !== '/api/auth/login') window.dispatchEvent(new Event('sofra:session-expired'))
     const body = await response.json().catch(() => ({}))
