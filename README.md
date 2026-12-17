@@ -4,6 +4,8 @@ Order food from local restaurants and pick it up at the counter.
 
 Project 02 · Praktika Profesionale 2026/27 · Shkolla Digjitale Lipjan
 
+**Live demo: [sofra-erblin.vercel.app](https://sofra-erblin.vercel.app)**. Sign in by role, no password needed. The demo staff work at Demo Pizzeria Ardhi, Qendër (Lipjan), so order there to watch it arrive live. The first visit can take a minute while the free server wakes up.
+
 | Home | Tracking | Kitchen |
 | --- | --- | --- |
 | ![Home](docs/screenshots/home.png) | ![Tracking](docs/screenshots/tracking.png) | ![Kitchen](docs/screenshots/kitchen.png) |

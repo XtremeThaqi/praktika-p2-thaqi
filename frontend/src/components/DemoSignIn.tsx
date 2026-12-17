@@ -1,4 +1,4 @@
-import { DEMO_ROLES, type DemoRole } from '../lib/demo'
+import { DEMO_ROLES, DEMO_STAFF_BRANCH, type DemoRole } from '../lib/demo'
 
 type Props = { pending: DemoRole | null; disabled: boolean; error: string; onChoose: (role: DemoRole) => void }
 
@@ -16,6 +16,7 @@ export function DemoSignIn({ pending, disabled, error, onChoose }: Props) {
         </button>
       </li>)}
     </ul>
-    <p className="mt-4 text-xs leading-5 text-sofra-muted">To watch an order update live, open a second role in a private window or on your phone. One browser holds one sign-in.</p>
+    <p className="mt-4 text-sm leading-6 text-sofra-ink">The demo staff work at <span className="font-semibold">{DEMO_STAFF_BRANCH.label}</span>. Order there to see your order arrive live.</p>
+    <p className="mt-2 text-xs leading-5 text-sofra-muted">To watch an order update live, open a second role in a private window or on your phone. One browser holds one sign-in.</p>
   </section>
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { DEMO_ROLES, demoStartPath, isDemoSite } from '../src/lib/demo.ts'
+import { DEMO_ROLES, DEMO_STAFF_BRANCH, demoStartPath, isDemoSite, isDemoStaffBranch } from '../src/lib/demo.ts'
 
 const works = (role, branch_id) => ({ role, branch_id })
 
@@ -25,4 +25,18 @@ test('the buttons offer exactly the roles the server accepts', () => {
   const source = readFileSync(new URL('../../backend/app/Support/DemoMode.php', import.meta.url), 'utf8')
   const accepted = [...source.matchAll(/'(\w+)' => '[\w-]+@demo\.sofra\.invalid'/g)].map((match) => match[1])
   assert.deepEqual(DEMO_ROLES.map((entry) => entry.role).sort(), accepted.sort())
+})
+
+test('the live demo hint names the branch where the demo staff work', () => {
+  const seeder = readFileSync(new URL('../../backend/database/seeders/FoundationDemoSeeder.php', import.meta.url), 'utf8')
+  const { restaurantSlug, branchSlug, label } = DEMO_STAFF_BRANCH
+  assert.match(seeder, new RegExp(`'restaurant' => '${restaurantSlug}', 'slug' => '${branchSlug}', 'name' => 'Qendër'`))
+  assert.match(seeder, new RegExp(`'slug' => '${restaurantSlug}', 'name' => '${label.split(',')[0]}'`))
+  const center = seeder.match(new RegExp(`\\$(\\w+) = Branch::where\\('restaurant_id', \\$pizzeria->id\\)->where\\('slug', '${branchSlug}'\\)`))[1]
+  for (const email of ['manager', 'kitchen', 'pickup']) {
+    assert.match(seeder, new RegExp(`'email' => '${email}@demo\\.sofra\\.invalid', 'branch' => \\$${center}, `), email)
+  }
+  assert.equal(isDemoStaffBranch(restaurantSlug, branchSlug), true)
+  assert.equal(isDemoStaffBranch(restaurantSlug, 'stacion'), false)
+  assert.equal(isDemoStaffBranch('demo-laboratori-i-shpejte', branchSlug), false)
 })

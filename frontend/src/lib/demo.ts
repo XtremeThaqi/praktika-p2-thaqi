@@ -10,6 +10,13 @@ export const DEMO_ROLES: Array<{ role: DemoRole; label: string; does: string }> 
   { role: 'admin', label: 'Admin', does: 'Look around, read only' },
 ]
 
+/** Where the demo manager, kitchen and pickup counter work, so orders from here reach them. */
+export const DEMO_STAFF_BRANCH = { restaurantSlug: 'demo-pizzeria-ardhi', branchSlug: 'qender', label: 'Demo Pizzeria Ardhi, Qendër (Lipjan)' }
+
+export function isDemoStaffBranch(restaurantSlug: string | undefined, branchSlug: string | undefined): boolean {
+  return restaurantSlug === DEMO_STAFF_BRANCH.restaurantSlug && branchSlug === DEMO_STAFF_BRANCH.branchSlug
+}
+
 /** Set when the site is built as the public demo. The server has its own switch, SOFRA_DEMO_MODE. */
 export function isDemoSite(flag: unknown): boolean {
   return flag === 'true'
