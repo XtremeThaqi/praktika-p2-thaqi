@@ -14,6 +14,7 @@ import {
   type PublicProduct,
 } from '../lib/public-menu'
 import { openingState } from '../lib/restaurant-hours'
+import { isDemoSite, isDemoStaffBranch } from '../lib/demo'
 import { BranchPickupCard } from '../components/BranchPickupCard'
 import { ProductDetailDialog } from '../components/ProductDetailDialog'
 import { ProductMedia } from '../components/ProductMedia'
@@ -22,6 +23,8 @@ import { buttonStyles } from '../components/ui/buttonStyles'
 import { categoryIdFromHash, centeredScrollLeft, resolveActiveCategory } from '../lib/menu-navigation'
 
 type MenuState = 'loading' | 'ready' | 'notFound' | 'error'
+
+const demoSite = isDemoSite(import.meta.env.VITE_SOFRA_DEMO)
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -384,6 +387,7 @@ function MenuContent({ branchId }: { branchId: number }) {
             <h1 className="break-words font-display text-4xl leading-[1.02] tracking-[-0.025em] text-sofra-on-teal sm:text-6xl">{menu.restaurant.name}</h1>
             <p className="mt-2 text-lg text-sofra-on-teal sm:text-xl">{menu.branch.name} · {menu.branch.city}</p>
             {menu.restaurant.description && <p className="mt-4 max-w-2xl text-base leading-7 text-sofra-on-teal-muted">{menu.restaurant.description}</p>}
+            {demoSite && isDemoStaffBranch(menu.restaurant.slug, menu.branch.slug) && <p className="mt-4 inline-block rounded-sofra bg-sofra-saffron px-3 py-2 text-sm font-semibold text-sofra-ink">Try the live demo here: the demo staff receive orders from this branch.</p>}
           </div>
           <ul className="mt-7 flex flex-wrap gap-x-6 gap-y-3 text-sm text-sofra-on-teal-muted">
             {opening.state !== 'unknown' && <li className="inline-flex items-center gap-2 font-semibold text-sofra-on-teal">
