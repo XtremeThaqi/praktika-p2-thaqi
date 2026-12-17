@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Console\Commands\RefreshDemo;
 use App\Models\Branch;
 use App\Models\Order;
 use App\Models\Product;
@@ -9,9 +10,11 @@ use App\Models\User;
 use App\Support\DemoMode;
 use Carbon\Carbon;
 use Database\Seeders\FoundationDemoSeeder;
+use Illuminate\Broadcasting\Broadcasters\NullBroadcaster;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -24,7 +27,7 @@ class DemoModeTest extends TestCase
     {
         parent::setUp();
         Storage::fake('public');
-        Event::fake();
+        config()->set('broadcasting.default', 'null');
         config()->set('demo.enabled', true);
         config()->set('sanctum.stateful', ['localhost:5173']);
         $this->withHeader('Origin', 'http://localhost:5173');
@@ -191,5 +194,75 @@ class DemoModeTest extends TestCase
         config()->set('demo.enabled', false);
         $this->artisan('sofra:demo-seed')->assertFailed();
         $this->assertSame(0, User::count());
+    }
+
+    public function test_refresh_removes_what_visitors_did_and_restores_the_demo(): void
+    {
+        $branch = $this->seedDemo();
+        $orders = Order::count();
+        User::factory()->create(['email' => 'visitor@example.com']);
+        Product::where('branch_id', $branch->id)->update(['name' => 'Renamed by a visitor']);
+        $this->account('manager')->staffMemberships()->update(['is_active' => false]);
+
+        $this->artisan('sofra:demo-refresh')->assertSuccessful();
+
+        $this->assertSame($orders, Order::count());
+        $this->assertFalse(User::where('email', 'visitor@example.com')->exists());
+        $this->assertFalse(Product::where('name', 'Renamed by a visitor')->exists());
+        $this->assertTrue($this->account('manager')->staffMemberships()->get()->every->is_active);
+        foreach (Product::whereNotNull('image_path')->pluck('image_path') as $path) {
+            $this->assertStringStartsWith('demo-photos/', $path);
+            $this->assertFileExists(database_path('seeders/assets/'.$path));
+        }
+    }
+
+    public function test_refresh_sends_no_live_updates_and_turns_them_back_on(): void
+    {
+        $broadcaster = new class extends NullBroadcaster
+        {
+            public int $sent = 0;
+
+            public function broadcast(array $channels, $event, array $payload = []): void
+            {
+                $this->sent++;
+            }
+        };
+        Broadcast::extend('recording', fn () => $broadcaster);
+        config()->set('broadcasting.connections.recording', ['driver' => 'recording']);
+        config()->set('broadcasting.default', 'recording');
+
+        $this->artisan('sofra:demo-refresh')->assertSuccessful();
+
+        $this->assertSame(0, $broadcaster->sent);
+        $this->assertSame('recording', config('broadcasting.default'));
+    }
+
+    public function test_refresh_covers_every_table(): void
+    {
+        $tables = (new \ReflectionClass(RefreshDemo::class))->getConstant('TABLES');
+
+        $this->assertEqualsCanonicalizing(array_diff(Schema::getTableListing(Schema::getCurrentSchemaListing(), schemaQualified: false), ['migrations']), $tables);
+    }
+
+    public function test_refresh_refuses_outside_demo_mode_and_when_a_real_administrator_exists(): void
+    {
+        $real = User::factory()->create(['email' => 'owner@example.com']);
+        $real->forceFill(['is_platform_admin' => true])->save();
+        $this->artisan('sofra:demo-refresh')->assertFailed();
+
+        $real->forceFill(['is_platform_admin' => false])->save();
+        config()->set('demo.enabled', false);
+        $this->artisan('sofra:demo-refresh')->assertFailed();
+        $this->assertSame(1, User::count());
+    }
+
+    public function test_only_if_empty_leaves_existing_data_alone(): void
+    {
+        $this->artisan('sofra:demo-refresh', ['--only-if-empty' => true])->assertSuccessful();
+        $this->assertSame(18, Order::count());
+        $visitor = User::factory()->create();
+
+        $this->artisan('sofra:demo-refresh', ['--only-if-empty' => true])->assertSuccessful();
+        $this->assertModelExists($visitor);
     }
 }
