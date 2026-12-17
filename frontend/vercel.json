@@ -1,8 +1,8 @@
 {
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://sofra-demo-api.onrender.com/api/:path*" },
-    { "source": "/sanctum/:path*", "destination": "https://sofra-demo-api.onrender.com/sanctum/:path*" },
-    { "source": "/storage/:path*", "destination": "https://sofra-demo-api.onrender.com/storage/:path*" },
+    { "source": "/api/:path*", "destination": "https://sofra-api-qvhi.onrender.com/api/:path*" },
+    { "source": "/sanctum/:path*", "destination": "https://sofra-api-qvhi.onrender.com/sanctum/:path*" },
+    { "source": "/storage/:path*", "destination": "https://sofra-api-qvhi.onrender.com/storage/:path*" },
     { "source": "/:path*", "destination": "/index.html" }
   ],
   "headers": [

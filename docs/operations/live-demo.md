@@ -55,14 +55,14 @@ The container migrates the database on every start and fills it when it is empty
 
 ### 3. Vercel
 
-Root directory `frontend`. If the Render address is not `sofra-demo-api.onrender.com`, change it in `frontend/vercel.json` first.
+Root directory `frontend`. The API runs at `sofra-api-qvhi.onrender.com` and the site at `sofra-erblin.vercel.app`. If the Render address ever changes, change it in `frontend/vercel.json` too.
 
 | Variable | Value |
 | --- | --- |
 | `VITE_API_BASE_URL` | `/` |
 | `VITE_SOFRA_DEMO` | `true` |
 | `VITE_REVERB_APP_KEY` | the same as `REVERB_APP_KEY`. It is public; the secret is not |
-| `VITE_REVERB_HOST`, `VITE_REVERB_PORT`, `VITE_REVERB_SCHEME` | `sofra-demo-api.onrender.com`, `443`, `https` |
+| `VITE_REVERB_HOST`, `VITE_REVERB_PORT`, `VITE_REVERB_SCHEME` | `sofra-api-qvhi.onrender.com`, `443`, `https` |
 
 ### 4. GitHub Actions secrets
 
