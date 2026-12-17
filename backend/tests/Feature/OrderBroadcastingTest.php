@@ -208,6 +208,33 @@ class OrderBroadcastingTest extends TestCase
         Event::assertDispatchedTimes(OrderStateChanged::class, 7);
     }
 
+    public function test_event_lists_each_station_once_in_item_order_without_distinct(): void
+    {
+        $secondDrink = Product::factory()->create([
+            'branch_id' => $this->branch->id,
+            'menu_category_id' => $this->drinkProduct->menu_category_id,
+            'station_id' => $this->drinks->id,
+            'price_cents' => 200,
+            'is_available' => true,
+        ]);
+        $line = fn (Product $product) => ['product_id' => $product->id, 'choice_ids' => [], 'quantity' => 1];
+        $orderId = $this->actingAs($this->customer)->withHeader('Idempotency-Key', 'broadcast-stations')
+            ->postJson('/api/orders', [
+                'branch_id' => $this->branch->id,
+                'pickup_mode' => 'asap',
+                'expected_total_cents' => 1300,
+                'lines' => [$line($this->drinkProduct), $line($this->grillProduct), $line($secondDrink)],
+            ])->assertCreated()->json('data.id');
+        Event::fake([OrderStateChanged::class]);
+        DB::enableQueryLog();
+
+        $this->accept($orderId);
+
+        Event::assertDispatched(fn (OrderStateChanged $event) => $event->stationIds === [$this->drinks->id, $this->grill->id]);
+        // TiDB refuses DISTINCT here, while MariaDB and SQLite accept it.
+        $this->assertEmpty(preg_grep('/distinct.*order_items/i', array_column(DB::getQueryLog(), 'query')));
+    }
+
     public function test_repeated_packaging_confirmation_does_not_publish_a_duplicate_event(): void
     {
         $orderId = $this->placeOrder();

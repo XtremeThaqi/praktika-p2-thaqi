@@ -9,12 +9,16 @@ use Carbon\Carbon;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Tests\Support\TestDatabaseSafety;
 
 [$script, $orderId, $actorId, $deadline, $directory, $marker, $holdSeconds] = $argv + [null, null, null, null, null, null, '0'];
 $database = getenv('DB_DATABASE') ?: '';
 $host = getenv('DB_HOST') ?: '127.0.0.1';
 
-if ($database !== 'praktika_p2_test' || ! in_array($host, ['127.0.0.1', 'localhost', '::1'], true)) {
+require_once __DIR__.'/TestDatabaseSafety.php';
+$remoteHost = getenv(TestDatabaseSafety::REMOTE_HOST_VARIABLE) ?: null;
+
+if ($database !== 'praktika_p2_test' || ! TestDatabaseSafety::allowsHost($host, $remoteHost)) {
     fwrite(STDERR, "Unsafe MariaDB worker configuration.\n");
     exit(2);
 }

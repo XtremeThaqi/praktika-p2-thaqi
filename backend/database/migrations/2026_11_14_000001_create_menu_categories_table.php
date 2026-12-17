@@ -8,6 +8,8 @@ return new class extends Migration
 {
     public function up(): void
     {
+        $this->requireCheckConstraintsOnTiDb();
+
         $sqlite = DB::getDriverName() === 'sqlite';
         $id = $sqlite ? 'INTEGER PRIMARY KEY AUTOINCREMENT' : 'BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY';
         $fk = $sqlite ? 'INTEGER' : 'BIGINT UNSIGNED';
@@ -33,5 +35,21 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('menu_categories');
+    }
+
+    /**
+     * TiDB accepts CHECK in a table definition but throws it away while
+     * tidb_enable_check_constraint is off. This is the first migration with a
+     * CHECK, so stop here rather than build a schema without its rules.
+     */
+    private function requireCheckConstraintsOnTiDb(): void
+    {
+        if (DB::getDriverName() === 'sqlite' || ! str_contains((string) DB::scalar('select version()'), 'TiDB')) {
+            return;
+        }
+
+        if ((int) DB::scalar('select @@global.tidb_enable_check_constraint') !== 1) {
+            throw new RuntimeException('TiDB ignores CHECK constraints right now. Run SET GLOBAL tidb_enable_check_constraint = ON; and migrate again.');
+        }
     }
 };

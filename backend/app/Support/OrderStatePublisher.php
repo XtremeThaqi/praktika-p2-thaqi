@@ -17,11 +17,14 @@ class OrderStatePublisher
      */
     public function publish(Order $order, string $changeType): void
     {
+        // Deduplicated here, not with DISTINCT: items are sorted by id, and TiDB
+        // refuses DISTINCT when the sort column is not selected (error 3065).
         $stationIds = $order->items()
             ->whereNotNull('station_id')
-            ->distinct()
             ->pluck('station_id')
             ->map(fn ($stationId) => (int) $stationId)
+            ->unique()
+            ->values()
             ->all();
 
         $event = new OrderStateChanged(

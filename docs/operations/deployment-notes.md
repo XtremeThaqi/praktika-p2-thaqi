@@ -10,6 +10,8 @@ Besides the web server, live updates need two background processes in production
 
 Keep Reverb and the queue worker running under a supervisor (Supervisor, systemd or similar). After every deploy, run `php artisan reverb:restart` and `php artisan queue:restart`.
 
+The free public demo runs the API and Reverb in one container without a queue worker. See [live-demo.md](live-demo.md).
+
 ## Settings
 
 - `BROADCAST_CONNECTION=reverb`, plus `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`, `REVERB_HOST`, `REVERB_PORT` and `REVERB_SCHEME`.

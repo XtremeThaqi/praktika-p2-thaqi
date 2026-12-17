@@ -80,3 +80,54 @@ jobs:
       - run: npm test
       - run: npm run lint
       - run: npm run build
+
+  # Builds the image the live demo runs and checks the parts that only exist there:
+  # nginx in front of PHP and Reverb, the photos, migrations and the demo data.
+  demo-image:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.4
+        env:
+          MARIADB_DATABASE: sofra
+          MARIADB_ROOT_PASSWORD: local_ci_only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -plocal_ci_only"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t sofra-demo backend
+      - name: Start it like the live server
+        run: |
+          docker run -d --name demo --network host \
+            -e PORT=10000 -e APP_ENV=production -e APP_KEY="base64:$(openssl rand -base64 32)" \
+            -e APP_URL=http://127.0.0.1:10000 -e LOG_CHANNEL=stderr -e SOFRA_DEMO_MODE=true \
+            -e DB_CONNECTION=mysql -e DB_HOST=127.0.0.1 -e DB_DATABASE=sofra -e DB_USERNAME=root -e DB_PASSWORD=local_ci_only \
+            -e MYSQL_ATTR_SSL_CA= -e SESSION_DRIVER=database -e CACHE_STORE=file -e QUEUE_CONNECTION=sync \
+            -e BROADCAST_CONNECTION=reverb -e REVERB_APP_ID=ci -e REVERB_APP_KEY=ci-key -e REVERB_APP_SECRET=ci-secret \
+            -e REVERB_HOST=127.0.0.1 -e REVERB_PORT=8080 -e REVERB_SCHEME=http \
+            sofra-demo
+      - name: Check the API, the demo data, a photo and the WebSocket
+        run: |
+          base=http://127.0.0.1:10000
+          for i in $(seq 60); do
+            curl -fs "$base/api/public/branches" | jq -e '.data | length >= 6' > /dev/null && break
+            sleep 2
+          done
+          curl -fsS "$base/up" > /dev/null
+          curl -fsS "$base/api/public/branches" | jq -e '.data | length >= 6'
+          photo=$(curl -fsS "$base/api/public/branches" | jq -r '[.data[].cover_image_url | select(. != null)][0]')
+          curl -fsS -o /dev/null -w '%{content_type}\n' "$photo" | grep image/
+          # The socket stays open, so curl always ends by timing out.
+          curl -sS -i --max-time 5 --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+            -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
+            "$base/app/ci-key?protocol=7&client=ci&version=8" --output /tmp/ws || true
+          head -1 /tmp/ws | grep '101'
+          grep -a 'pusher:connection_established' /tmp/ws > /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$base/apps/ci/events")" = 404
+      - if: failure()
+        run: docker logs demo

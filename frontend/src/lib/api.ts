@@ -1,3 +1,5 @@
+import { serverWake } from './server-wake.ts'
+
 export type HealthResponse = { status: 'ok'; service: string }
 export type Membership = { branch_id: number; branch_name: string; restaurant_id: number; restaurant_name: string; role: 'manager' | 'kitchen' | 'pickup'; station_id?: number | null; station_name?: string | null }
 export type Profile = { id: number; name: string; email: string; is_platform_admin: boolean; memberships: Membership[] }
@@ -33,8 +35,10 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     if (token) headers.set('X-XSRF-TOKEN', token)
   }
   let response: Response
+  const answered = serverWake.begin()
   try { response = await fetch(`${apiBaseUrl}${path}`, { ...options, headers, credentials: 'include' }) }
   catch { throw new ApiError(0, 'The server could not be reached. Check that the API is running.') }
+  finally { answered() }
   if (!response.ok) {
     if (response.status === 401 && path !== '/api/auth/login') window.dispatchEvent(new Event('sofra:session-expired'))
     const body = await response.json().catch(() => ({}))
@@ -66,6 +70,10 @@ export async function updateProfile(name: string): Promise<Profile> {
 export async function login(email: string, password: string): Promise<Profile> {
   await ensureCsrf()
   return (await request<{ data: Profile }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })).data
+}
+export async function demoLogin(role: string): Promise<Profile> {
+  await ensureCsrf()
+  return (await request<{ data: Profile }>('/api/auth/demo-login', { method: 'POST', body: JSON.stringify({ role }) })).data
 }
 export async function register(name: string, email: string, password: string, password_confirmation: string): Promise<Profile> {
   await ensureCsrf()

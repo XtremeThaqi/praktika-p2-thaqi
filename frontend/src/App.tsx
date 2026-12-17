@@ -9,6 +9,7 @@ import { ProtectedRoute } from './components/ProtectedRoute'
 import { CartProvider } from './cart/CartProvider'
 import { RouteError } from './components/RouteError'
 import { RouteFallback } from './components/RouteFallback'
+import { ServerWakeNotice } from './components/ServerWakeNotice'
 import { buttonStyles } from './components/ui/buttonStyles'
 
 /**
@@ -59,7 +60,7 @@ const router = createBrowserRouter(createRoutesFromElements(
 ))
 
 function App() {
-  return <AuthProvider><CartProvider><RouterProvider router={router} /></CartProvider></AuthProvider>
+  return <AuthProvider><CartProvider><RouterProvider router={router} /><ServerWakeNotice /></CartProvider></AuthProvider>
 }
 
 export default App
