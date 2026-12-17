@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\BranchOverviewController;
 use App\Http\Controllers\Api\BranchReportController;
 use App\Http\Controllers\Api\BusinessCategoryController;
 use App\Http\Controllers\Api\CartQuoteController;
+use App\Http\Controllers\Api\DemoLoginController;
 use App\Http\Controllers\Api\KitchenOrderController;
 use App\Http\Controllers\Api\ManagerOrderController;
 use App\Http\Controllers\Api\MenuManagementController;
@@ -29,14 +30,15 @@ Route::get('/health', fn () => response()->json([
 
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:auth-register');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
+Route::post('/auth/demo-login', DemoLoginController::class)->middleware('throttle:demo-login'); // 404 unless demo mode is on
 
 // Public discovery and a read-only cart calculation; no order or cart is persisted.
 Route::get('/public/branches', [PublicMenuController::class, 'branches']);
 Route::get('/public/branches/{branch}/menu', [PublicMenuController::class, 'show']);
-Route::post('/public/branches/{branch}/cart/quote', CartQuoteController::class)->middleware('throttle:30,1');
+Route::post('/public/branches/{branch}/cart/quote', CartQuoteController::class)->middleware('throttle:cart-quote');
 Route::get('/public/branches/{branch}/pickup-slots', [OrderController::class, 'slots']);
 
-Route::middleware(['auth:sanctum', 'active'])->group(function () {
+Route::middleware(['auth:sanctum', 'active', 'demo'])->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::patch('/auth/profile', [AuthController::class, 'updateProfile']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);

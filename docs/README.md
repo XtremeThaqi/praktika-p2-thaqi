@@ -41,6 +41,7 @@ Back to the [project README](../README.md).
 - [setup.md](operations/setup.md)
 - [deployment-notes.md](operations/deployment-notes.md)
 - [demo-runbook.md](operations/demo-runbook.md)
+- [live-demo.md](operations/live-demo.md)
 
 ## project
 

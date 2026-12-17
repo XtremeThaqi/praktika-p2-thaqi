@@ -13,6 +13,7 @@ use App\Models\Product;
 use App\Models\Restaurant;
 use App\Models\StaffMembership;
 use App\Models\User;
+use App\Support\DemoMode;
 use Database\Seeders\FoundationDemoSeeder;
 use Database\Seeders\MenuDemoSeeder;
 use Database\Seeders\OrderDemoSeeder;
@@ -22,11 +23,11 @@ class SeedDemoData extends Command
 {
     protected $signature = 'sofra:demo-seed';
 
-    protected $description = 'Create the fictional local demonstration dataset (local environment only)';
+    protected $description = 'Create the fictional local demonstration dataset (local environment or live demo only)';
 
     public function handle(): int
     {
-        if (! app()->environment('local')) {
+        if (! app()->environment('local') && ! DemoMode::enabled()) {
             $this->error('This command is available only in the local environment.');
             $this->line('Use the normal migrations and trusted provisioning commands for other environments.');
 
