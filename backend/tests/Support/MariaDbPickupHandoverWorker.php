@@ -8,12 +8,16 @@ use App\Support\OrderWorkflow;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Tests\Support\TestDatabaseSafety;
 
 [$script, $orderId, $actorId, $code, $directory, $marker, $holdSeconds] = $argv + [null, null, null, null, null, null, '0'];
 $database = getenv('DB_DATABASE') ?: '';
 $host = getenv('DB_HOST') ?: '127.0.0.1';
 
-if ($database !== 'praktika_p2_test' || ! in_array($host, ['127.0.0.1', 'localhost', '::1'], true)) {
+require_once __DIR__.'/TestDatabaseSafety.php';
+$remoteHost = getenv(TestDatabaseSafety::REMOTE_HOST_VARIABLE) ?: null;
+
+if ($database !== 'praktika_p2_test' || ! TestDatabaseSafety::allowsHost($host, $remoteHost)) {
     fwrite(STDERR, "Unsafe MariaDB worker configuration.\n");
     exit(2);
 }
@@ -28,7 +32,7 @@ try {
 
     if (config('database.default') !== 'mysql'
         || (config('database.connections.mysql.database') ?? null) !== 'praktika_p2_test'
-        || ! in_array(config('database.connections.mysql.host') ?? null, ['127.0.0.1', 'localhost', '::1'], true)) {
+        || ! TestDatabaseSafety::allowsHost(config('database.connections.mysql.host'), $remoteHost)) {
         throw new RuntimeException('Refusing to run outside the isolated local MariaDB test database.');
     }
 
