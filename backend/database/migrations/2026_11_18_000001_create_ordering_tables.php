@@ -109,13 +109,29 @@ return new class extends Migration
             return;
         }
 
+        if ($this->isTiDb()) {
+            // TiDB has no triggers; one CHECK enforces the same rule on insert and update.
+            DB::statement('ALTER TABLE pickup_slots ADD CONSTRAINT pickup_slots_capacity_check CHECK (capacity > 0 AND reserved_count >= 0 AND reserved_count <= capacity)');
+
+            return;
+        }
+
         DB::unprepared("CREATE TRIGGER pickup_slots_capacity_insert BEFORE INSERT ON pickup_slots FOR EACH ROW BEGIN IF NEW.capacity <= 0 OR NEW.reserved_count < 0 OR NEW.reserved_count > NEW.capacity THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'pickup slot capacity invariant violated'; END IF; END");
         DB::unprepared("CREATE TRIGGER pickup_slots_capacity_update BEFORE UPDATE ON pickup_slots FOR EACH ROW BEGIN IF NEW.capacity <= 0 OR NEW.reserved_count < 0 OR NEW.reserved_count > NEW.capacity THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'pickup slot capacity invariant violated'; END IF; END");
     }
 
     private function dropPickupSlotConstraints(): void
     {
+        if ($this->isTiDb()) {
+            return; // The CHECK goes with its table.
+        }
+
         DB::unprepared('DROP TRIGGER IF EXISTS pickup_slots_capacity_insert');
         DB::unprepared('DROP TRIGGER IF EXISTS pickup_slots_capacity_update');
+    }
+
+    private function isTiDb(): bool
+    {
+        return DB::getDriverName() !== 'sqlite' && str_contains((string) DB::scalar('select version()'), 'TiDB');
     }
 };
