@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { isDemoSite, isDemoStaffBranch } from '../lib/demo'
 import type { PublicBranchSummary } from '../lib/public-menu'
 import { openingState } from '../lib/restaurant-hours'
 import { ProductMedia } from './ProductMedia'
@@ -11,6 +12,8 @@ function PinIcon() {
     </svg>
   )
 }
+
+const demoSite = isDemoSite(import.meta.env.VITE_SOFRA_DEMO)
 
 function dishCount(count: number) {
   return `${count} ${count === 1 ? 'dish' : 'dishes'}`
@@ -32,6 +35,7 @@ function opening(branch: PublicBranchSummary) {
 export function RestaurantCard({ branch }: { branch: PublicBranchSummary }) {
   const state = opening(branch)
   const closed = state?.open === false
+  const liveDemo = demoSite && isDemoStaffBranch(branch.restaurant.slug, branch.slug)
   return (
     <Link
       to={`/menu/${branch.id}`}
@@ -51,6 +55,7 @@ export function RestaurantCard({ branch }: { branch: PublicBranchSummary }) {
         </span>
         {branch.restaurant.description && <span className="mt-2 line-clamp-2 text-sm leading-6 text-sofra-muted">{branch.restaurant.description}</span>}
         <span aria-hidden="true" className="block min-h-3 flex-1" />
+        {liveDemo && <span className="mb-2 inline-flex w-fit items-center rounded-full bg-sofra-saffron/25 px-2.5 py-1 text-xs font-semibold text-sofra-ink">Try the live demo here</span>}
         <span className="text-sm tabular-nums text-sofra-muted">{dishCount(branch.available_products_count)}</span>
       </span>
       {/* After the text in reading order, shown over the photo. */}
