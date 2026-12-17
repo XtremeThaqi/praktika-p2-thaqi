@@ -69,6 +69,8 @@ php artisan sofra:demo-passwords    # asks for one password for all demo account
 | customer-one@demo.sofra.invalid | Customer |
 | customer-two@demo.sofra.invalid | Customer |
 
+The public demo signs in by role instead. [How it is hosted](docs/operations/live-demo.md).
+
 ## Tests
 
 ```powershell
