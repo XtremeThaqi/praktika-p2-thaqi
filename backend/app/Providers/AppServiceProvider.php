@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Database\TiDbAwareMySqlConnector;
 use App\Models\Branch;
 use App\Models\Restaurant;
 use App\Policies\BranchPolicy;
@@ -21,7 +22,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Laravel uses this class for every new MySQL connection, reconnects included.
+        $this->app->bind('db.connector.mysql', TiDbAwareMySqlConnector::class);
     }
 
     /**
