@@ -73,6 +73,34 @@ class TestDatabaseSafetyTest extends TestCase
         }
     }
 
+    public function test_a_remote_host_is_allowed_only_when_this_run_names_exactly_that_host(): void
+    {
+        $remote = $this->configuration('mysql', 'mysql', 'praktika_p2_test');
+        $remote['connections']['mysql']['host'] = 'db.example.invalid';
+        TestDatabaseSafety::assertSafe($remote, 'db.example.invalid');
+
+        // Naming a host never relaxes the other rules, and local databases keep working.
+        TestDatabaseSafety::assertSafe($this->configuration('mysql', 'mysql', 'praktika_p2_test'), 'db.example.invalid');
+        $liveDatabase = $remote;
+        $liveDatabase['connections']['mysql']['database'] = 'sofra';
+        $url = $remote;
+        $url['connections']['mysql']['url'] = 'mysql://db.example.invalid/sofra';
+
+        foreach ([
+            [$remote, null], [$remote, ''], [$remote, 'other.example.invalid'], [$remote, 'example.invalid'],
+            [$liveDatabase, 'db.example.invalid'], [$url, 'db.example.invalid'],
+        ] as [$configuration, $allowedHost]) {
+            try {
+                TestDatabaseSafety::assertSafe($configuration, $allowedHost);
+            } catch (RuntimeException $exception) {
+                $this->assertStringContainsString('Unsafe test database configuration', $exception->getMessage());
+
+                continue;
+            }
+            $this->fail('Unsafe remote database configuration was accepted.');
+        }
+    }
+
     public function test_setup_rejects_unsafe_configuration_before_refresh_database_is_called(): void
     {
         $probe = new class('testProbe') extends \Tests\TestCase
