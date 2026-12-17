@@ -22,6 +22,15 @@ export function connectionDescription(state: ConnectionState): string {
   return CONNECTION_DESCRIPTIONS[state]
 }
 
+/**
+ * Transports pusher-js may use. With TLS it still opens its socket through the
+ * transport named "ws" (as wss://), so listing only "wss" leaves it with nothing
+ * to connect with. "ws" never falls back to an unencrypted socket while TLS is on.
+ */
+export function enabledTransportsFor(scheme: 'http' | 'https'): Array<'ws' | 'wss'> {
+  return scheme === 'https' ? ['ws', 'wss'] : ['ws']
+}
+
 /** Map the transport states reported by Echo/Pusher to the labels Sofra shows. */
 export function connectionStateForTransport(status: string): ConnectionState {
   switch (status) {

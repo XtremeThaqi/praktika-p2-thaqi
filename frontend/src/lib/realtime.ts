@@ -5,6 +5,7 @@ import { createChannelAuthorizer, BROADCAST_AUTHORIZATION_PATH, type ChannelAuth
 import {
   connectionStateForTransport,
   createSubscriptionHub,
+  enabledTransportsFor,
   shouldAttemptTransportReconnect,
   type ConnectionState,
   type Unsubscribe,
@@ -103,7 +104,7 @@ function ensureClient(): EchoClient | null {
     wsPort: port,
     wssPort: port,
     forceTLS: scheme === 'https',
-    enabledTransports: scheme === 'https' ? ['wss'] : ['ws'],
+    enabledTransports: enabledTransportsFor(scheme),
     authorizer: createChannelAuthorizer(async ({ socket_id, channel_name }) => {
       await ensureCsrf()
       return request<ChannelAuthorizationData>(BROADCAST_AUTHORIZATION_PATH, {
