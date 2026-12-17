@@ -6,6 +6,7 @@ use App\Models\Branch;
 use App\Models\Restaurant;
 use App\Policies\BranchPolicy;
 use App\Policies\RestaurantPolicy;
+use App\Support\DemoMode;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -38,13 +39,17 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($key.'|'.$request->ip());
         });
 
-        RateLimiter::for('auth-register', fn (Request $request) => Limit::perHour(10)->by($request->ip()));
+        // Behind the demo's proxies every visitor arrives from the same few addresses
+        // and shares the demo accounts, so the limits there count everyone together.
+        RateLimiter::for('auth-register', fn (Request $request) => Limit::perHour(DemoMode::enabled() ? 60 : 10)->by($request->ip()));
+        RateLimiter::for('demo-login', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
+        RateLimiter::for('cart-quote', fn (Request $request) => Limit::perMinute(DemoMode::enabled() ? 240 : 30)->by($request->user()?->id ?? $request->ip()));
 
         RateLimiter::for('order-create', function (Request $request) {
             $user = $request->user();
             $identity = $user ? (string) $user->id : (string) $request->ip();
 
-            return Limit::perMinute(10)->by($identity.'|'.$request->ip());
+            return Limit::perMinute(DemoMode::enabled() ? 30 : 10)->by($identity.'|'.$request->ip());
         });
 
         // Adding staff by email is limited so it cannot be used to test many addresses.
@@ -54,7 +59,7 @@ class AppServiceProvider extends ServiceProvider
             $user = $request->user();
             $identity = $user ? (string) $user->id : (string) $request->ip();
 
-            return Limit::perMinute(20)->by($identity.'|'.$request->ip());
+            return Limit::perMinute(DemoMode::enabled() ? 60 : 20)->by($identity.'|'.$request->ip());
         });
     }
 }

@@ -67,6 +67,10 @@ export async function login(email: string, password: string): Promise<Profile> {
   await ensureCsrf()
   return (await request<{ data: Profile }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })).data
 }
+export async function demoLogin(role: string): Promise<Profile> {
+  await ensureCsrf()
+  return (await request<{ data: Profile }>('/api/auth/demo-login', { method: 'POST', body: JSON.stringify({ role }) })).data
+}
 export async function register(name: string, email: string, password: string, password_confirmation: string): Promise<Profile> {
   await ensureCsrf()
   return (await request<{ data: Profile }>('/api/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password, password_confirmation }) })).data

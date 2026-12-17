@@ -6,6 +6,7 @@ export type AuthContextValue = {
   loading: boolean
   signIn: (email: string, password: string) => Promise<void>
   signUp: (name: string, email: string, password: string, confirmation: string) => Promise<void>
+  signInToDemo: (role: string) => Promise<void>
   signOut: () => Promise<void>
   updateProfile: (name: string) => Promise<Profile>
   sessionExpired: () => void
