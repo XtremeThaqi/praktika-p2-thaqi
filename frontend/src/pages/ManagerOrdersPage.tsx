@@ -17,8 +17,8 @@ import { management, type Branch } from '../lib/management'
 import { orderManagement, type ManagedOrder } from '../lib/order-management'
 import { subscribeToManagerOrders, subscribeToRealtimeState } from '../lib/realtime'
 import { createCoalescedRunner, didReconnect, pollWhileVisible, STAFF_ORDERS_POLL_MS, type ConnectionState } from '../lib/realtime-state'
-import { formatInZone, localInputToUtc, ORDER_STATUSES, preparationLabel, serverClockOffset, statusLabel, suggestedEstimatedReadyLocal } from '../lib/order-workflow'
-import { deadlineTimer, pickupLine } from '../lib/staff-display'
+import { formatInZone, localInputToUtc, ORDER_STATUSES, serverClockOffset, statusLabel, suggestedEstimatedReadyLocal } from '../lib/order-workflow'
+import { closedWithoutPickup, deadlineTimer, itemPreparationLabel, managerPaymentLabel, pickupLine } from '../lib/staff-display'
 import { euro } from '../lib/public-menu'
 
 type Action = { kind: 'accept' | 'reject' | 'cancel' | 'deadline'; order: ManagedOrder }
@@ -199,6 +199,7 @@ export function ManagerOrdersPage() {
           {orders.map((order) => {
             const timer = deadlineTimer(order.estimated_ready_at_utc, serverNow)
             const open = order.status === 'accepted' || order.status === 'preparing'
+            const closed = closedWithoutPickup(order.status)
             return <li key={order.id} className={`${ui.card} border-l-2 ${orderStatusAccent(order.status)}`}>
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0">
@@ -218,12 +219,12 @@ export function ManagerOrdersPage() {
                 </div>
                 <div>
                   <dt className="font-semibold text-sofra-muted">Ready by</dt>
-                  <dd className="mt-1 leading-5 tabular-nums">{order.estimated_ready_at_utc ? formatInZone(order.estimated_ready_at_utc, branch?.timezone, serverNow) : 'Set when you accept'}</dd>
+                  <dd className="mt-1 leading-5 tabular-nums">{closed ? <><span aria-hidden="true">—</span><span className="sr-only">No ready time</span></> : order.estimated_ready_at_utc ? formatInZone(order.estimated_ready_at_utc, branch?.timezone, serverNow) : 'Set when you accept'}</dd>
                   {open && order.estimated_ready_at_utc && <dd className={`mt-1 text-sm ${timer.late ? 'font-semibold text-sofra-error' : 'text-sofra-muted'}`}>{timer.label}</dd>}
                 </div>
                 <div>
                   <dt className="font-semibold text-sofra-muted">Payment</dt>
-                  <dd className="mt-1"><StatusBadge tone={paymentStatusTone(order.payment?.status)}>{order.payment?.status === 'paid' ? 'Paid' : order.payment ? 'Pay at pickup' : 'No payment record'}</StatusBadge></dd>
+                  <dd className="mt-1"><StatusBadge tone={closed ? 'neutral' : paymentStatusTone(order.payment?.status)}>{managerPaymentLabel(order.status, order.payment)}</StatusBadge></dd>
                 </div>
               </dl>
 
@@ -232,7 +233,7 @@ export function ManagerOrdersPage() {
                   <div className="flex flex-wrap items-start justify-between gap-2"><p className="font-semibold">{item.quantity} × {item.product_name_snapshot}</p><span className="text-sm tabular-nums text-sofra-muted">{euro(item.line_total_cents)}</span></div>
                   {item.options.length > 0 && <p className="mt-1 text-sm leading-5 text-sofra-muted">{item.options.map((option) => option.choice_name_snapshot).join(' · ')}</p>}
                   {item.note && <p className="mt-1.5 border-l-2 border-sofra-warning pl-2.5 text-sm leading-5 text-sofra-ink">Note: {item.note}</p>}
-                  <p className="mt-1 text-xs text-sofra-muted">{item.station_name_snapshot ?? 'No station'} · {preparationLabel(item.preparation_status)}{item.completed_by ? ` · completed by ${item.completed_by.name}` : ''}</p>
+                  <p className="mt-1 text-xs text-sofra-muted">{item.station_name_snapshot ?? 'No station'} · {itemPreparationLabel(order.status, item.preparation_status)}{item.completed_by ? ` · completed by ${item.completed_by.name}` : ''}</p>
                 </li>)}
               </ul>
 
@@ -241,7 +242,7 @@ export function ManagerOrdersPage() {
                 <div className="flex flex-wrap gap-2">
                   {order.status === 'pending' && <><button className={ui.primary} onClick={() => { setSuccess(''); setAction({ kind: 'accept', order }) }}>Accept</button><button className={ui.danger} onClick={() => { setSuccess(''); setAction({ kind: 'reject', order }) }}>Reject</button></>}
                   {(order.status === 'accepted' || order.status === 'preparing') && <button className={ui.secondary} onClick={() => { setSuccess(''); setAction({ kind: 'deadline', order }) }}>Change ready time</button>}
-                  {(order.status === 'accepted' || order.status === 'preparing' || order.status === 'ready') && <button className={ui.danger} onClick={() => { setSuccess(''); setAction({ kind: 'cancel', order }) }}>Cancel order</button>}
+                  {(order.status === 'accepted' || order.status === 'preparing' || order.status === 'ready') && <button className={ui.dangerSecondary} onClick={() => { setSuccess(''); setAction({ kind: 'cancel', order }) }}>Cancel order</button>}
                 </div>
               </div>
 

@@ -82,6 +82,7 @@ export function OrderTrackingPage() {
   const [order, setOrder] = useState<CustomerOrderDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [notFound, setNotFound] = useState(false)
   const [connection, setConnection] = useState<ConnectionState>('reconnecting')
   const [downSince, setDownSince] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -106,8 +107,11 @@ export function OrderTrackingPage() {
       setOrder(data)
       setClockOffset(serverClockOffset(data.server_time_utc, Date.now()))
       setError('')
+      setNotFound(false)
     } catch (cause) {
-      if (guard.current.isCurrent(request)) setError(errorMessage(cause))
+      if (!guard.current.isCurrent(request)) return
+      setNotFound(cause instanceof ApiError && cause.status === 404)
+      setError(errorMessage(cause))
     } finally {
       if (guard.current.isCurrent(request)) setLoading(false)
     }
@@ -241,6 +245,16 @@ export function OrderTrackingPage() {
     return <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-14 sm:px-6" aria-busy="true">
       <p role="status" className="text-sofra-muted">Loading your order...</p>
       <div aria-hidden="true" className="mt-6 h-56 animate-pulse rounded-sofra-lg bg-sofra-ivory motion-reduce:animate-none" />
+    </main>
+  }
+
+  if (!order && notFound) {
+    return <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-14 sm:px-6">
+      <h1 className="font-display text-3xl leading-tight text-sofra-teal">We couldn’t find this order</h1>
+      <p className="mt-4 text-base leading-7 text-sofra-muted">It isn’t on this account, or the link is wrong. Every order you placed is listed in your account.</p>
+      <div className="mt-6 flex flex-wrap items-center gap-4">
+        <Link className={buttonStyles({ variant: 'primary' })} to="/account">Go to your orders</Link>
+      </div>
     </main>
   }
 
