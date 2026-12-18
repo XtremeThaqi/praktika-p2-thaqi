@@ -20,6 +20,7 @@ import { createCoalescedRunner, didReconnect, pollWhileVisible, STAFF_ORDERS_POL
 import { formatInZone, localInputToUtc, ORDER_STATUSES, serverClockOffset, statusLabel, suggestedEstimatedReadyLocal } from '../lib/order-workflow'
 import { closedWithoutPickup, deadlineTimer, itemPreparationLabel, managerPaymentLabel, pickupLine } from '../lib/staff-display'
 import { euro } from '../lib/public-menu'
+import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
 type Action = { kind: 'accept' | 'reject' | 'cancel' | 'deadline'; order: ManagedOrder }
 
@@ -40,6 +41,7 @@ export function ManagerOrdersPage() {
   const [now, setNow] = useState(() => Date.now())
   const [clockOffset, setClockOffset] = useState(0)
   const [connection, setConnection] = useState<ConnectionState>('reconnecting')
+  useDocumentTitle(pageTitle('Orders', branch?.name))
   const requestId = useRef(0)
   const previousConnection = useRef<ConnectionState | null>(null)
   const canManage = Boolean(user && (user.is_platform_admin || user.memberships.some((membership) => membership.branch_id === id && membership.role === 'manager')))
@@ -240,7 +242,7 @@ export function ManagerOrdersPage() {
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-sofra-muted">{order.items.length} {order.items.length === 1 ? 'item' : 'items'}</p>
                 <div className="flex flex-wrap gap-2">
-                  {order.status === 'pending' && <><button className={ui.primary} onClick={() => { setSuccess(''); setAction({ kind: 'accept', order }) }}>Accept</button><button className={ui.danger} onClick={() => { setSuccess(''); setAction({ kind: 'reject', order }) }}>Reject</button></>}
+                  {order.status === 'pending' && <><button className={ui.primary} onClick={() => { setSuccess(''); setAction({ kind: 'accept', order }) }}>Accept</button><button className={ui.dangerSecondary} onClick={() => { setSuccess(''); setAction({ kind: 'reject', order }) }}>Reject</button></>}
                   {(order.status === 'accepted' || order.status === 'preparing') && <button className={ui.secondary} onClick={() => { setSuccess(''); setAction({ kind: 'deadline', order }) }}>Change ready time</button>}
                   {(order.status === 'accepted' || order.status === 'preparing' || order.status === 'ready') && <button className={ui.dangerSecondary} onClick={() => { setSuccess(''); setAction({ kind: 'cancel', order }) }}>Cancel order</button>}
                 </div>

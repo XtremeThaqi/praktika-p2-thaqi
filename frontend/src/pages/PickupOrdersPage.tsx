@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { ConnectionStatus } from '../components/ConnectionStatus'
 import { Feedback } from '../components/ManagementUI'
+import { PickupQrScanner } from '../components/PickupQrScanner'
 import { EmptyState } from '../components/ui/EmptyState'
 import { PageHeader, SectionHeader } from '../components/ui/PageHeader'
 import { StaffNav } from '../components/ui/StaffNav'
@@ -24,6 +25,7 @@ import {
 import { subscribeToManagerOrders, subscribeToRealtimeState } from '../lib/realtime'
 import { createCoalescedRunner, didReconnect, pollWhileVisible, STAFF_ORDERS_POLL_MS, type ConnectionState } from '../lib/realtime-state'
 import { euro } from '../lib/public-menu'
+import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
 export function PickupOrdersPage() {
   const { branchId } = useParams()
@@ -43,8 +45,19 @@ export function PickupOrdersPage() {
   const [now, setNow] = useState(() => Date.now())
   const [clockOffset, setClockOffset] = useState(0)
   const [connection, setConnection] = useState<ConnectionState>('reconnecting')
+  useDocumentTitle(pageTitle('Pickup counter', branch?.name))
   const requestId = useRef(0)
   const codeRef = useRef<HTMLInputElement>(null)
+  const scanButtonRef = useRef<HTMLButtonElement>(null)
+  const [scannerOpen, setScannerOpen] = useState(false)
+  const focusAfterScanner = useRef<HTMLElement | null>(null)
+
+  // Runs after the scanner dialog has closed and handed focus back, so this focus wins.
+  useEffect(() => {
+    if (scannerOpen || !focusAfterScanner.current) return
+    focusAfterScanner.current.focus()
+    focusAfterScanner.current = null
+  }, [scannerOpen])
   const previousConnection = useRef<ConnectionState | null>(null)
   const membership = user?.memberships.find((entry) => entry.branch_id === id && entry.role === 'pickup')
   const canHandle = Boolean(user && (user.is_platform_admin || membership))
@@ -115,8 +128,24 @@ export function PickupOrdersPage() {
 
   async function verifyCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    await checkCode(codeInput)
+  }
+
+  function closeScanner(next: HTMLElement | null) {
+    focusAfterScanner.current = next
+    setScannerOpen(false)
+  }
+
+  function scanned(code: string) {
+    closeScanner(codeRef.current)
+    setCodeInput(formatPickupCode(code))
+    setCodeError('')
+    void checkCode(code)
+  }
+
+  async function checkCode(entered: string) {
     if (verifying) return
-    const normalized = normalizePickupCode(codeInput)
+    const normalized = normalizePickupCode(entered)
     if (!isCompletePickupCode(normalized)) {
       setCodeError('Enter the full 24-character pickup code shown under the customer QR.')
       setVerified(null)
@@ -235,8 +264,15 @@ export function PickupOrdersPage() {
           <p id="pickup-code-hint" className="mt-2 text-sm leading-5 text-sofra-muted">The 24 characters under the customer’s QR code. Spaces and dashes are fine.</p>
           {codeError && <p id="pickup-code-error" role="alert" className="mt-2 border-l-4 border-sofra-error bg-sofra-error-soft px-3 py-2 text-base leading-6 text-sofra-error">{codeError}</p>}
         </div>
-        <button type="submit" className={`${ui.primary} min-h-16 px-8 text-base`} disabled={verifying}>{verifying ? 'Checking…' : 'Check code'}</button>
+        <div className="flex flex-col gap-3 sm:flex-row md:flex-col">
+          <button type="submit" className={`${ui.primary} min-h-16 px-8 text-base`} disabled={verifying}>{verifying ? 'Checking…' : 'Check code'}</button>
+          <button ref={scanButtonRef} type="button" className={`${ui.secondary} min-h-16 px-8 text-base`} disabled={verifying} onClick={() => { setCodeError(''); setScannerOpen(true) }}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" /><path d="M8 8h3v3H8zM13 13h3v3h-3zM13 8h3M8 16h3" /></svg>
+            Scan QR code
+          </button>
+        </div>
       </form>
+      {scannerOpen && <PickupQrScanner onCode={scanned} onClose={(typeInstead) => closeScanner(typeInstead ? codeRef.current : scanButtonRef.current)} />}
     </section>
 
     {verified && <section className={`${ui.card} mt-6 border-l-4 ${verified.status === 'completed' ? 'border-l-sofra-success' : 'border-l-sofra-teal'}`} aria-labelledby="verified-heading">

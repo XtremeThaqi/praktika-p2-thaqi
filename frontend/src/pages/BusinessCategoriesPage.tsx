@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { ManagementActionDialog } from '../components/ManagementActionDialog'
 import { Feedback, Field } from '../components/ManagementUI'
+import { DEMO_READ_ONLY_ID, DemoReadOnlyNotice } from '../components/DemoReadOnlyNotice'
 import { EmptyState } from '../components/ui/EmptyState'
 import { PageHeader, SectionHeader } from '../components/ui/PageHeader'
 import { StaffNav } from '../components/ui/StaffNav'
@@ -11,9 +12,12 @@ import { ApiError } from '../lib/api'
 import { categoriesSummary, categoryDraftErrors, restaurantsLabel, slugFromName, type AdminCategory, type CategoryDraft } from '../lib/business-categories'
 import { management } from '../lib/management'
 import { errorMessage, ui } from '../lib/management-ui'
+import { isDemoSite } from '../lib/demo'
+import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
 type Errors = Partial<Record<keyof CategoryDraft, string>>
 
+const demoSite = isDemoSite(import.meta.env.VITE_SOFRA_DEMO)
 const emptyDraft: CategoryDraft = { name: '', slug: '', description: '' }
 
 function apiFieldErrors(cause: unknown): Errors | null {
@@ -105,6 +109,7 @@ export function BusinessCategoriesPage() {
   const [slugEdited, setSlugEdited] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
   const [toggling, setToggling] = useState<AdminCategory | null>(null)
+  useDocumentTitle(pageTitle('Restaurant types'))
 
   useEffect(() => {
     if (!isAdmin) return
@@ -196,7 +201,9 @@ export function BusinessCategoriesPage() {
         meta={!loading && !error ? <span>{categoriesSummary(categories)}</span> : undefined}
       />
     </div>
+    {demoSite && <DemoReadOnlyNotice>The demo administrator can look at everything but change nothing, because everyone shares this demo.</DemoReadOnlyNotice>}
 
+    <fieldset disabled={demoSite} aria-describedby={demoSite ? DEMO_READ_ONLY_ID : undefined} className="min-w-0">
     <form className={`${ui.card} mt-6`} onSubmit={(event) => void create(event)} noValidate aria-labelledby="add-type-title">
       <SectionHeader id="add-type-title" title="Add a type" description="Every change is recorded in the audit log." />
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -210,6 +217,7 @@ export function BusinessCategoriesPage() {
         <div className="sm:col-span-2"><button className={ui.primary} disabled={busy}>{busy ? 'Saving…' : 'Add type'}</button></div>
       </div>
     </form>
+    </fieldset>
 
     <div className="mt-6 space-y-2"><Feedback error={error} success={success} /></div>
 
@@ -218,7 +226,7 @@ export function BusinessCategoriesPage() {
 
     {!loading && categories.length > 0 && <section className="mt-8" aria-labelledby="types-list-title">
       <SectionHeader id="types-list-title" title="All types" />
-      <ul className="mt-4 grid gap-4 lg:grid-cols-2">
+      <fieldset disabled={demoSite} aria-describedby={demoSite ? DEMO_READ_ONLY_ID : undefined} className="min-w-0"><ul className="mt-4 grid gap-4 lg:grid-cols-2">
         {categories.map((category) => <CategoryRow
           key={`${category.id}-${category.name}-${category.slug}-${category.description ?? ''}-${category.is_active}`}
           category={category}
@@ -227,7 +235,7 @@ export function BusinessCategoriesPage() {
           onSave={(next) => save(category, next)}
           onToggle={() => { setSuccess(''); setError(''); setToggling(category) }}
         />)}
-      </ul>
+      </ul></fieldset>
     </section>}
 
     {toggling && <ManagementActionDialog

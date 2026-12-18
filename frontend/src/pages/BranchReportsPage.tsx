@@ -9,6 +9,7 @@ import { management, type Branch } from '../lib/management'
 import { errorMessage, ui } from '../lib/management-ui'
 import { euro } from '../lib/public-menu'
 import { defaultReportRange, reportMetrics, reportProductRows, reportViewState, validateReportRange, type BranchReport } from '../lib/reports'
+import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
 export function BranchReportsPage() {
   const { branchId } = useParams()
@@ -23,6 +24,7 @@ export function BranchReportsPage() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+  useDocumentTitle(pageTitle('Reports', branch?.name))
   const requestId = useRef(0)
   const canManage = Boolean(user && (user.is_platform_admin || user.memberships.some((membership) => membership.branch_id === id && membership.role === 'manager')))
 

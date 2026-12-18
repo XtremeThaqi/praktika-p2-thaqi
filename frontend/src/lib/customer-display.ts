@@ -99,6 +99,19 @@ export function paymentPresentation(orderStatus: string, paymentStatus?: string 
   return 'Payment at pickup.'
 }
 
+/**
+ * The branch's pickup instructions as this order needs them. Branches often
+ * write "pay when you collect"; once the order is paid, sentences about
+ * paying are left out, and nothing is shown when nothing else is left.
+ */
+export function pickupInstructionsFor(instructions: string | null | undefined, paymentStatus?: string | null): string | null {
+  const text = instructions?.trim() || null
+  if (!text || paymentStatus !== 'paid') return text
+  const sentences = text.match(/[^.!?]+(?:[.!?]+|$)/g) ?? [text]
+  const kept = sentences.map((sentence) => sentence.trim()).filter((sentence) => sentence && !/\bpa(?:y|ys|id|ying|yment|yments)\b/i.test(sentence))
+  return kept.join(' ') || null
+}
+
 /** Compact line summary for order cards. Item data comes from the order API. */
 export function itemsSummary(items: Array<Pick<CustomerOrderItem, 'quantity' | 'product_name_snapshot'>>, maxNames = 2): string | null {
   if (items.length === 0) return null

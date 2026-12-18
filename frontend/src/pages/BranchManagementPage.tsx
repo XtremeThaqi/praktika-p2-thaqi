@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { Feedback, Field } from '../components/ManagementUI'
 import { ManagementActionDialog } from '../components/ManagementActionDialog'
+import { DEMO_READ_ONLY_ID, DemoReadOnlyNotice } from '../components/DemoReadOnlyNotice'
 import { EmptyState } from '../components/ui/EmptyState'
 import { PageHeader, SectionHeader } from '../components/ui/PageHeader'
 import { StaffNav } from '../components/ui/StaffNav'
@@ -10,6 +11,10 @@ import { StatusBadge } from '../components/ui/StatusBadge'
 import { restaurantStatusTone, statusLabel } from '../lib/status-tone'
 import { errorMessage, ui } from '../lib/management-ui'
 import { management, type Branch, type Interval, type PickupSettings } from '../lib/management'
+import { isDemoSite } from '../lib/demo'
+import { pageTitle, useDocumentTitle } from '../lib/document-title'
+
+const demoSite = isDemoSite(import.meta.env.VITE_SOFRA_DEMO)
 
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const emptyInterval: Interval = { weekday: 1, opens_at: '09:00', closes_at: '17:00', closes_next_day: false }
@@ -39,6 +44,7 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
   const [savingSection, setSavingSection] = useState<Section | null>(null)
   const saveResultRef = useRef<HTMLParagraphElement>(null)
   const loadRequest = useRef(0)
+  useDocumentTitle(pageTitle('Branch settings', branch?.name))
 
   // After a save, take keyboard and screen reader users to its result.
   useEffect(() => { if (saveResult) saveResultRef.current?.focus() }, [saveResult])
@@ -140,11 +146,13 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
               title={branch.name}
               description="Contact details, pickup limits and weekly opening hours for this branch."
               meta={<><span>{branch.city}</span><span aria-hidden="true">·</span><StatusBadge tone={restaurantStatusTone(branch.status)}>{statusLabel(branch.status)}</StatusBadge><span aria-hidden="true">·</span><span>{branch.timezone}</span></>}
-              actions={user?.is_platform_admin && <button disabled={busy} className={branch.status === 'active' ? ui.danger : ui.primary} onClick={() => setPendingAction(branch.status === 'active' ? 'suspend' : 'reactivate')}>{branch.status === 'active' ? 'Suspend branch' : 'Reactivate branch'}</button>}
+              actions={user?.is_platform_admin && <button disabled={busy || demoSite} className={branch.status === 'active' ? ui.danger : ui.primary} onClick={() => setPendingAction(branch.status === 'active' ? 'suspend' : 'reactivate')}>{branch.status === 'active' ? 'Suspend branch' : 'Reactivate branch'}</button>}
             />
           </div>
+          {demoSite && <DemoReadOnlyNotice>Everyone shares this demo, so branch details, pickup settings and opening hours can be looked at but not changed.</DemoReadOnlyNotice>}
           <div className="mt-5 space-y-2"><Feedback error={error} success={success} /></div>
 
+          <fieldset disabled={demoSite} aria-describedby={demoSite ? DEMO_READ_ONLY_ID : undefined} className="min-w-0">
           <div className="mt-6 grid items-start gap-5 lg:grid-cols-2">
             <section className={ui.card}>
               <SectionHeader title="Branch profile" description="Contact details and pickup location." />
@@ -190,6 +198,7 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
               </section>
             </div>
           </div>
+          </fieldset>
         </>}
 
     {pendingAction && branch && <ManagementActionDialog key={`${branch.id}-${pendingAction}`} title={`${pendingAction === 'suspend' ? 'Suspend' : 'Reactivate'} ${branch.name}?`} description={pendingAction === 'suspend' ? 'This stops new pickup eligibility at this branch. Include a clear reason for the audit record.' : 'This restores the branch to active status. The restaurant must also be approved for pickup eligibility.'} confirmLabel={pendingAction === 'suspend' ? 'Suspend branch' : 'Reactivate branch'} requiresReason={pendingAction === 'suspend'} destructive={pendingAction === 'suspend'} onConfirm={confirmStatus} onDismiss={() => setPendingAction(null)} />}

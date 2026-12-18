@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { Feedback, Field } from '../components/ManagementUI'
 import { ManagementActionDialog } from '../components/ManagementActionDialog'
+import { DEMO_READ_ONLY_ID, DemoReadOnlyNotice } from '../components/DemoReadOnlyNotice'
 import { EmptyState } from '../components/ui/EmptyState'
 import { PageHeader, SectionHeader } from '../components/ui/PageHeader'
 import { StaffNav } from '../components/ui/StaffNav'
@@ -11,6 +12,10 @@ import { restaurantStatusTone, statusLabel } from '../lib/status-tone'
 import { errorMessage, ui } from '../lib/management-ui'
 import { management, type Category, type Restaurant } from '../lib/management'
 import { formatDate } from '../lib/time-format'
+import { isDemoSite } from '../lib/demo'
+import { pageTitle, useDocumentTitle } from '../lib/document-title'
+
+const demoSite = isDemoSite(import.meta.env.VITE_SOFRA_DEMO)
 
 type RestaurantDraft = { name: string; slug: string; business_category_id: string; description: string; contact_email: string; contact_phone: string }
 const blank: RestaurantDraft = { name: '', slug: '', business_category_id: '', description: '', contact_email: '', contact_phone: '' }
@@ -37,6 +42,7 @@ export function RestaurantManagementPage() {
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
   const listRequest = useRef(0)
   const detailRequest = useRef(0)
+  useDocumentTitle(pageTitle('Restaurants'))
 
   const load = useCallback(async () => {
     const request = ++listRequest.current
@@ -135,9 +141,10 @@ export function RestaurantManagementPage() {
         title="Restaurants"
         description="Review restaurant profiles and manage their approval."
         meta={<><span className="tabular-nums">{restaurants.length} in view</span><span aria-hidden="true">·</span><span>Page {page} of {Math.max(lastPage, 1)}</span></>}
-        actions={<button className={ui.primary} onClick={() => { detailRequest.current++; setBusy(false); setPendingAction(null); setCreate(true); setSelected(null); setDraft(blank); setError(''); setSuccess('') }}>Add restaurant</button>}
+        actions={<button className={ui.primary} disabled={demoSite} onClick={() => { detailRequest.current++; setBusy(false); setPendingAction(null); setCreate(true); setSelected(null); setDraft(blank); setError(''); setSuccess('') }}>Add restaurant</button>}
       />
     </div>
+    {demoSite && <DemoReadOnlyNotice>The demo administrator can look at everything but change nothing, because everyone shares this demo.</DemoReadOnlyNotice>}
 
     <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
       <section className={ui.card} aria-label="Restaurant list">
@@ -177,6 +184,7 @@ export function RestaurantManagementPage() {
               <h2 className="font-display text-2xl leading-tight text-sofra-teal">{create ? 'New restaurant' : selected?.name}</h2>
               {selected && <StatusBadge tone={restaurantStatusTone(selected.status)}>{statusLabel(selected.status)}</StatusBadge>}
             </div>
+            <fieldset disabled={demoSite} aria-describedby={demoSite ? DEMO_READ_ONLY_ID : undefined} className="min-w-0">
             <form onSubmit={(event) => void saveRestaurant(event)} className="mt-5 grid gap-4 sm:grid-cols-2">
               <Field label="Restaurant name"><input required minLength={2} maxLength={160} className={ui.input} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></Field>
               <Field label="Slug"><input required pattern="[a-z0-9]+(-[a-z0-9]+)*" className={ui.input} value={draft.slug} onChange={(event) => setDraft({ ...draft, slug: event.target.value })} /></Field>
@@ -214,6 +222,7 @@ export function RestaurantManagementPage() {
                 </form>}
               </div>
             </>}
+            </fieldset>
           </>}
       </section>
     </div>
