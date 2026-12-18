@@ -49,6 +49,7 @@ function MenuContent({ id }: { id: number }) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
   const [success, setSuccess] = useState('')
   const [pending, setPending] = useState<(() => void) | null>(null)
+  const [removingImage, setRemovingImage] = useState<Product | null>(null)
   const requestId = useRef(0)
   const busyRef = useRef(false)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -261,7 +262,7 @@ function MenuContent({ id }: { id: number }) {
                 <SectionHeader as="h3" title="Product image" description="JPEG, PNG or WebP, up to 5 MB." />
                 {selectedProduct.image_url && <div className="mt-3 h-32 w-32 overflow-hidden border border-sofra-line"><ProductMedia imageUrl={selectedProduct.image_url} name={selectedProduct.name} className="h-full w-full object-cover" /></div>}
                 <input ref={fileRef} aria-label="Upload product image" type="file" accept="image/jpeg,image/png,image/webp" className="mt-3 block w-full text-sm text-sofra-muted file:mr-3 file:border file:border-sofra-line file:bg-sofra-sand/40 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-sofra-teal" disabled={saving} onChange={(e) => void upload(e.target.files?.[0])} />
-                {selectedProduct.image_url && <button type="button" disabled={saving} className="mt-2 inline-flex min-h-11 items-center text-xs font-semibold text-sofra-error underline underline-offset-4" onClick={() => void perform(async () => setSelectedProduct(await menu.removeImage(id, selectedProduct.id)), 'Image removed.')}>Remove image</button>}
+                {selectedProduct.image_url && <button type="button" disabled={saving} className="mt-2 inline-flex min-h-11 items-center text-xs font-semibold text-sofra-error underline underline-offset-4" onClick={() => { setSuccess(''); setRemovingImage(selectedProduct) }}>Remove image</button>}
               </div>
               <div>
                 <SectionHeader as="h3" title="Customization groups" description="Set the number of distinct choices allowed per product." />
@@ -301,6 +302,7 @@ function MenuContent({ id }: { id: number }) {
       </section>
     </div>}
 
+    {removingImage && <ManagementActionDialog key={`remove-image-${removingImage.id}`} title={`Remove the photo of ${removingImage.name}?`} description="The photo is deleted from the menu and from storage. Customers see the dish without a picture until you upload a new one." confirmLabel="Remove photo" destructive requiresReason={false} onConfirm={async () => { const updated = await menu.removeImage(id, removingImage.id); setSelectedProduct(updated); setSuccess('Image removed.'); await refresh() }} onDismiss={() => setRemovingImage(null)} />}
     {pending && <ManagementActionDialog title="Discard unsaved changes?" description="Your edits in this form have not been saved." confirmLabel="Discard changes" destructive requiresReason={false} onConfirm={async () => { pending(); setPending(null) }} onDismiss={() => setPending(null)} />}
     {blocker.state === 'blocked' && <ManagementActionDialog title="Leave this menu?" description="Your edits in this form have not been saved." confirmLabel="Discard and leave" destructive requiresReason={false} onConfirm={async () => { blocker.proceed() }} onDismiss={() => { if (blocker.state === 'blocked') blocker.reset() }} />}
   </main>

@@ -720,6 +720,17 @@ class OrderManagementTest extends TestCase
 
         // Without the flag, ready still needs packaging first.
         $this->actingAs($this->kitchenAll)->postJson($this->kitchenUrl($orderId, '/ready'))->assertStatus(409);
+
+        // The kitchen screen loads every active ticket on one page.
+        $this->actingAs($this->kitchenAll)
+            ->getJson("/api/kitchen/branches/{$this->branch->id}/orders?per_page=100")
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $orderId)
+            ->assertJsonPath('meta.counts.preparing', 1);
+        $this->actingAs($this->kitchenAll)
+            ->getJson("/api/kitchen/branches/{$this->branch->id}/orders?per_page=101")
+            ->assertUnprocessable();
+
         $this->actingAs($this->kitchenAll)
             ->postJson($this->kitchenUrl($orderId, '/ready'), ['confirm_packaging' => true])
             ->assertOk()

@@ -116,12 +116,12 @@ export const orderManagement = {
   updateEstimatedReady: (branch: number, order: number, estimatedReadyAt: string, reason: string) => data<ManagedOrder>(managerPath(branch, `/${order}/estimated-ready-at`), { method: 'PATCH', body: JSON.stringify({ estimated_ready_at: estimatedReadyAt, reason }) }),
 
   kitchenOrders: (branch: number, statuses?: string[], page = 1) => request<OrderPage>(kitchenPath(branch, query(statuses, page))),
+  /** Every accepted, preparing and ready ticket (this station's, for a station cook) on one page. */
+  kitchenActiveOrders: (branch: number) => request<OrderPage>(kitchenPath(branch, query(undefined, 1, { per_page: String(STAFF_PAGE_SIZE) }))),
   kitchenOrder: (branch: number, order: number) => data<ManagedOrder>(kitchenPath(branch, `/${order}`)),
   startPreparation: (branch: number, order: number, send?: Send) => data<ManagedOrder>(kitchenPath(branch, `/${order}/start`), post(undefined, send)),
   /** "completed" works straight from pending: one tap per item. */
   updateItem: (branch: number, order: number, item: number, status: 'in_progress' | 'completed', send: Send = {}) => data<ManagedOrder>(kitchenPath(branch, `/${order}/items/${item}`), { method: 'PATCH', body: JSON.stringify({ status }), keepalive: send.keepalive }),
-  confirmPackaging: (branch: number, order: number) => data<ManagedOrder>(kitchenPath(branch, `/${order}/packaging`), post(undefined)),
   /** Confirms packaging and marks the order ready in one step. */
   packedAndReady: (branch: number, order: number, send?: Send) => data<ManagedOrder>(kitchenPath(branch, `/${order}/ready`), post({ confirm_packaging: true }, send)),
-  markReady: (branch: number, order: number) => data<ManagedOrder>(kitchenPath(branch, `/${order}/ready`), post(undefined)),
 }

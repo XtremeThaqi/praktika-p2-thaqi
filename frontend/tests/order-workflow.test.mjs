@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  canMarkReady, formatInZone, localInputToUtc, nextPreparationAction, OVERDUE_READY_LABEL,
+  canMarkReady, formatInZone, localInputToUtc, OVERDUE_READY_LABEL,
   preparationLabel, readyCountdown, statusLabel, suggestedEstimatedReadyLocal,
 } from '../src/lib/order-workflow.ts'
 
@@ -48,11 +48,6 @@ test('never treats an overdue deadline as completed preparation or as permission
   assert.equal(canMarkReady({ items_total: 2, items_completed: 2, all_items_completed: true, packaging_confirmed: true }), true)
 })
 
-test('advances item preparation only through pending to in-progress to completed', () => {
-  assert.equal(nextPreparationAction('pending'), 'in_progress')
-  assert.equal(nextPreparationAction('in_progress'), 'completed')
-  assert.equal(nextPreparationAction('completed'), null)
-})
 
 test('converts datetime-local values to UTC and suggests a future deadline', () => {
   assert.equal(localInputToUtc(''), null)
