@@ -13,6 +13,7 @@ use App\Support\OpeningSchedule;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -26,7 +27,8 @@ class PublicMenuController extends Controller
      * at this moment by their own hours and timezone) and sort (name, dishes).
      * meta.filters lists every category and city that has a discoverable branch,
      * each counted under the other active filters, so a choice never leads to
-     * a surprise empty page.
+     * a surprise empty page. With featured=1 the response also carries the home
+     * page's featured dishes (see featuredDishes), so it needs no menu requests.
      */
     public function branches(Request $request): JsonResponse
     {
@@ -38,6 +40,7 @@ class PublicMenuController extends Controller
             'open_now' => ['sometimes', 'boolean'],
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'between:1,24'],
+            'featured' => ['sometimes', 'boolean'],
         ]);
         $filters = array_map(fn ($value) => is_string($value) ? trim($value) : $value, $filters);
         $schedule = app(OpeningSchedule::class);
@@ -87,7 +90,10 @@ class PublicMenuController extends Controller
             ->orderBy('branches.id')
             ->paginate($filters['per_page'] ?? 12);
 
+        $extra = $request->boolean('featured') ? ['featured' => $this->featuredDishes($page->getCollection())] : [];
+
         return response()->json([
+            ...$extra,
             'data' => $page->getCollection()->map(fn (Branch $branch) => [
                 'id' => $branch->id,
                 'name' => $branch->name,
@@ -312,6 +318,58 @@ class PublicMenuController extends Controller
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * One dish from each of the page's first four branches: its first orderable dish
+     * with a photo in menu order, else its first orderable dish. Dishes with a photo
+     * come first (branch order kept), so the home page's spotlight has a photo
+     * whenever one exists. One query, whatever the number of branches.
+     *
+     * @param  Collection<int, Branch>  $branches
+     * @return list<array{branch_id: int, category: array{id: int, name: string}, product: array{id: int, name: string, price_cents: int, image_url: string|null}}>
+     */
+    private function featuredDishes(Collection $branches): array
+    {
+        $branches = $branches->take(4);
+        $dishes = $this->availableProducts(Product::query())
+            ->join('menu_categories as featured_categories', 'featured_categories.id', '=', 'products.menu_category_id')
+            ->whereIn('products.branch_id', $branches->pluck('id'))
+            ->select('products.id', 'products.name', 'products.price_cents', 'products.image_path', 'products.branch_id')
+            ->addSelect(['featured_categories.id as category_id', 'featured_categories.name as category_name'])
+            ->orderBy('featured_categories.sort_order')
+            ->orderBy('featured_categories.id')
+            ->orderBy('products.sort_order')
+            ->orderBy('products.id')
+            ->get()
+            ->groupBy('branch_id');
+
+        $withPhoto = [];
+        $withoutPhoto = [];
+        foreach ($branches as $branch) {
+            $menu = $dishes->get($branch->id);
+            if ($menu === null) {
+                continue;
+            }
+            $dish = $menu->first(fn (Product $product) => filled($product->image_path)) ?? $menu->first();
+            $entry = [
+                'branch_id' => $branch->id,
+                'category' => ['id' => $dish->category_id, 'name' => $dish->category_name],
+                'product' => [
+                    'id' => $dish->id,
+                    'name' => $dish->name,
+                    'price_cents' => $dish->price_cents,
+                    'image_url' => filled($dish->image_path) ? Storage::disk('public')->url($dish->image_path) : null,
+                ],
+            ];
+            if (filled($dish->image_path)) {
+                $withPhoto[] = $entry;
+            } else {
+                $withoutPhoto[] = $entry;
+            }
+        }
+
+        return [...$withPhoto, ...$withoutPhoto];
     }
 
     private function availableProducts(Builder $query): Builder

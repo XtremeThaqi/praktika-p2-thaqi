@@ -68,7 +68,7 @@ class AuthenticationTest extends TestCase
         $this->stateful()->getJson('/api/auth/me')->assertOk()->assertJsonStructure(['data' => ['id', 'name', 'email', 'is_platform_admin', 'memberships']])
             ->assertJsonMissingPath('data.password')->assertJsonMissingPath('data.remember_token');
         $this->stateful()->postJson('/api/auth/logout')->assertNoContent();
-        $this->stateful()->getJson('/api/auth/me')->assertUnauthorized();
+        $this->stateful()->getJson('/api/auth/me')->assertOk()->assertExactJson(['data' => null]);
     }
 
     public function test_invalid_credentials_are_generic_and_rate_limited(): void
@@ -85,8 +85,9 @@ class AuthenticationTest extends TestCase
 
     public function test_visitor_cannot_access_protected_routes_and_non_stateful_login_cannot_create_session(): void
     {
-        $this->getJson('/api/auth/me')->assertUnauthorized();
+        $this->getJson('/api/auth/me')->assertOk()->assertExactJson(['data' => null]);
         $this->getJson('/api/staff/branches')->assertUnauthorized();
+        $this->getJson('/api/orders')->assertUnauthorized();
         $this->postJson('/api/auth/login', ['email' => 'someone@example.com', 'password' => 'password'])->assertForbidden();
     }
 

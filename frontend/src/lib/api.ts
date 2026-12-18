@@ -62,7 +62,8 @@ export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   return data
 }
 
-export async function me(): Promise<Profile> { return (await request<{ data: Profile }>('/api/auth/me')).data }
+/** The signed-in user, or null for a guest (the API answers 200 with `data: null`). */
+export async function me(): Promise<Profile | null> { return (await request<{ data: Profile | null }>('/api/auth/me')).data ?? null }
 export async function updateProfile(name: string): Promise<Profile> {
   await ensureCsrf()
   return (await request<{ data: Profile }>('/api/auth/profile', { method: 'PATCH', body: JSON.stringify({ name }) })).data
