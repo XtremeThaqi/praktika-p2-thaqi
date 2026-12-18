@@ -100,6 +100,8 @@ export type PublicMenu = {
     contact_phone: string | null
     timezone: string
     opening_hours: PublicOpeningHour[]
+    /** Days ahead a pickup time can be booked. Optional: an older API leaves it out. */
+    advance_booking_days?: number
   }
   categories: PublicCategory[]
 }
