@@ -10,6 +10,8 @@ import { ApiError, createOrder, pickupSlots } from '../lib/api'
 import { quoteCart, type CartQuote } from '../lib/cart-api'
 import { MAX_QUANTITY, type CartBranch, type CartLine } from '../lib/cart-domain'
 import {
+  bookingDayProblem,
+  bookingWindowMessage,
   buildCheckoutPayload,
   checkoutErrorGuidance,
   checkoutPayloadFingerprint,
@@ -18,14 +20,18 @@ import {
   dateInTimeZone,
   extraFieldMessages,
   formatPickupSlot,
+  groupSlotsByPartOfDay,
+  partOfDayLabels,
   toCheckoutFailure,
   type CheckoutBlocker,
   type CheckoutRecovery,
   type CheckoutSlot,
   type IdempotencyKeyStore,
+  type PartOfDay,
   type PickupMode,
 } from '../lib/checkout'
 import { euro, publicMenu, type PublicMenu, type PublicProduct } from '../lib/public-menu'
+import { addDays, nextOpening, nextOpeningLabel, openingState } from '../lib/restaurant-hours'
 
 function EmptyCart() {
   return <main id="public-main" className="sofra-container flex-1 py-14 sm:py-20">
@@ -84,8 +90,8 @@ function PayAtCounter() {
 
 const choiceCard = 'group flex cursor-pointer items-start gap-3 rounded-sofra border border-sofra-field-border bg-sofra-field p-3.5 transition-colors duration-200 hover:border-sofra-teal has-checked:border-sofra-teal has-checked:bg-sofra-teal-soft has-focus-visible:ring-2 has-focus-visible:ring-sofra-paprika has-focus-visible:ring-offset-2 has-disabled:cursor-not-allowed has-disabled:border-sofra-line has-disabled:bg-sofra-paper has-disabled:hover:border-sofra-line'
 
-function ChoiceDot() {
-  return <span aria-hidden="true" className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-sofra-field-border bg-sofra-field transition-colors duration-200 group-has-checked:border-sofra-teal group-has-disabled:border-sofra-line">
+function ChoiceDot({ className = '' }: { className?: string }) {
+  return <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-sofra-field-border bg-sofra-field transition-colors duration-200 group-has-checked:border-sofra-teal group-has-disabled:border-sofra-line ${className}`.trim()}>
     <span className="h-2.5 w-2.5 scale-0 rounded-full bg-sofra-teal transition-transform duration-150 group-has-checked:scale-100" />
   </span>
 }
@@ -211,6 +217,10 @@ export function CartPage() {
   const [slotsError, setSlotsError] = useState('')
   const [slotsAttempt, setSlotsAttempt] = useState(0)
   const [selectedSlotStart, setSelectedSlotStart] = useState('')
+  // Desktop only: which part of the day's pickup times is shown. Null = pick one automatically.
+  const [slotPart, setSlotPart] = useState<PartOfDay | null>(null)
+  // Re-read every half minute, so "Closed now" and today's date follow the clock while the page is open.
+  const [now, setNow] = useState(() => new Date())
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const [submitFields, setSubmitFields] = useState<Record<string, string[]>>({})
@@ -228,8 +238,27 @@ export function CartPage() {
   const quoteError = quoteFailure?.key === quoteKey ? quoteFailure.message : ''
   const menu = menuResult?.branchId === branchId ? menuResult?.value ?? null : null
   const timezone = menu?.branch.timezone ?? null
+  const today = timezone ? dateInTimeZone(now, timezone) : ''
+  // ASAP is only taken while the branch is open (the API refuses it otherwise), so it is offered only when the hours say open.
+  const asapOpen = Boolean(menu && timezone && openingState(menu.branch.opening_hours, timezone, now).state === 'open')
+  const knownClosed = Boolean(menu && timezone) && !asapOpen
+  const reopens = knownClosed && menu && timezone ? nextOpening(menu.branch.opening_hours, timezone, now) : null
+  const reopensDate = reopens?.date ?? ''
+  const advanceDays = menu?.branch.advance_booking_days ?? null
+  const lastBookableDay = today && advanceDays !== null ? addDays(today, advanceDays) : null
+  const dayProblem = pickupMode === 'scheduled' ? bookingDayProblem(scheduledDate, today, lastBookableDay) : null
 
-  useEffect(() => { document.title = 'Checkout | Sofra'; return () => { document.title = 'Sofra' } }, [])
+  useEffect(() => { document.title = 'Your cart | Sofra'; return () => { document.title = 'Sofra' } }, [])
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  // A closed branch can't take an ASAP order: start on "At a set time", on the day it next opens.
+  useEffect(() => {
+    if (!knownClosed) return
+    setPickupMode((current) => current === 'asap' ? 'scheduled' : current)
+    if (reopensDate) setScheduledDate((current) => current || reopensDate)
+  }, [knownClosed, reopensDate])
   useEffect(() => {
     if (!branchId || !cart.cart.lines.length) return
     const controller = new AbortController()
@@ -259,7 +288,8 @@ export function CartPage() {
   }, [pickupMode, timezone])
 
   useEffect(() => {
-    if (pickupMode !== 'scheduled' || !branchId || !scheduledDate) {
+    // Outside the booking window the API returns no times, so there is nothing to ask for.
+    if (pickupMode !== 'scheduled' || !branchId || !scheduledDate || dayProblem) {
       setSlots([])
       setSlotsLoading(false)
       setSlotsError('')
@@ -278,9 +308,9 @@ export function CartPage() {
         : cause instanceof Error ? cause.message : 'Pickup times could not be loaded.')
     }).finally(() => { if (!controller.signal.aborted) setSlotsLoading(false) })
     return () => controller.abort()
-  }, [pickupMode, branchId, scheduledDate, slotsAttempt])
+  }, [pickupMode, branchId, scheduledDate, slotsAttempt, dayProblem])
 
-  useEffect(() => { setSelectedSlotStart('') }, [pickupMode, scheduledDate])
+  useEffect(() => { setSelectedSlotStart(''); setSlotPart(null) }, [pickupMode, scheduledDate])
   useEffect(() => {
     if (!selectedSlotStart) return
     if (!slots.some((slot) => slot.starts_at === selectedSlotStart && slot.available)) setSelectedSlotStart('')
@@ -315,9 +345,14 @@ export function CartPage() {
   const changed = quote?.lines.filter((line) => line.valid && line.unit_price_cents !== cart.cart.lines.find((saved) => saved.id === line.id)?.snapshot.unitCents) ?? []
   const reviewed = Boolean(quote?.valid && quote.subtotal_cents !== null && !changed.length && !checking && !quoteError && quote.lines.length === cart.cart.lines.length)
   const selectedSlot = selectedSlotStart ? slots.find((slot) => slot.starts_at === selectedSlotStart) ?? null : null
-  const scheduledReady = pickupMode === 'asap' || Boolean(selectedSlot?.available && selectedSlot.remaining > 0)
+  // ASAP needs the branch open right now; a set time needs a free slot.
+  const scheduledReady = pickupMode === 'asap' ? asapOpen : Boolean(selectedSlot?.available && selectedSlot.remaining > 0)
   const canSubmit = Boolean(user && !authLoading && reviewed && scheduledReady && !submitting && !checking && !quoteError)
-  const today = timezone ? dateInTimeZone(new Date(), timezone) : ''
+  const slotGroups = timezone ? groupSlotsByPartOfDay(slots, timezone) : []
+  const selectedPart = selectedSlot ? slotGroups.find((group) => group.slots.includes(selectedSlot))?.part : undefined
+  const activePart = slotGroups.some((group) => group.part === slotPart)
+    ? slotPart
+    : selectedPart ?? slotGroups.find((group) => group.available > 0)?.part ?? slotGroups[0]?.part ?? null
   const needsSignIn = !authLoading && !user
   const acknowledge = () => { if (!quote?.valid) return; cart.acknowledgePrices(Object.fromEntries(quote.lines.filter((line) => line.unit_price_cents !== null).map((line) => [line.id, line.unit_price_cents as number]))) }
 
@@ -367,6 +402,11 @@ export function CartPage() {
     if (pickupMode === 'scheduled' && (!selectedSlot || !selectedSlot.available)) {
       setSubmitRecovery('refresh-slots')
       setSubmitError('Choose an available pickup time before placing the order.')
+      return
+    }
+    if (pickupMode === 'asap' && !asapOpen) {
+      setSubmitRecovery('none')
+      setSubmitError('The restaurant is closed right now. Choose a pickup time instead.')
       return
     }
 
@@ -540,9 +580,11 @@ export function CartPage() {
             <legend id="pickup-time" tabIndex={-1} className="text-base font-semibold text-sofra-ink outline-none">When do you want to pick it up?</legend>
             <div className="mt-3 grid gap-2 text-sm text-sofra-ink">
               <label className={choiceCard}>
-                <input type="radio" name="pickup-mode" value="asap" checked={pickupMode === 'asap'} onChange={() => setPickupMode('asap')} className="sr-only" />
+                <input type="radio" name="pickup-mode" value="asap" checked={pickupMode === 'asap'} disabled={knownClosed} onChange={() => setPickupMode('asap')} className="sr-only" />
                 <ChoiceDot />
-                <span><span className="block font-semibold">As soon as possible</span><span className="mt-0.5 block text-sm leading-5 text-sofra-muted">The restaurant confirms a ready time when it accepts your order.</span></span>
+                <span><span className={`block font-semibold ${knownClosed ? 'text-sofra-muted' : ''}`}>As soon as possible</span><span className="mt-0.5 block text-sm leading-5 text-sofra-muted">{knownClosed
+                  ? <><span className="font-semibold text-sofra-ink">Closed now</span>{reopens ? ` · ${nextOpeningLabel(reopens)}` : ''}</>
+                  : 'The restaurant confirms a ready time when it accepts your order.'}</span></span>
               </label>
               <label className={choiceCard}>
                 <input type="radio" name="pickup-mode" value="scheduled" checked={pickupMode === 'scheduled'} onChange={() => setPickupMode('scheduled')} className="sr-only" />
@@ -553,37 +595,55 @@ export function CartPage() {
 
             {pickupMode === 'scheduled' && <div className="mt-4 space-y-3">
               <label htmlFor="pickup-date" className="block text-sm font-semibold text-sofra-ink">Pickup day
-                <input id="pickup-date" type="date" value={scheduledDate} min={today || undefined} disabled={!timezone || submitting} onChange={(event) => { setScheduledDate(event.target.value); setSelectedSlotStart('') }} className="sofra-field mt-2" />
+                <input id="pickup-date" type="date" value={scheduledDate} min={today || undefined} max={lastBookableDay ?? undefined} aria-describedby={dayProblem ? 'pickup-date-problem' : undefined} disabled={!timezone || submitting} onChange={(event) => { setScheduledDate(event.target.value); setSelectedSlotStart('') }} className="sofra-field mt-2" />
               </label>
+              {dayProblem && <p id="pickup-date-problem" className="text-sm text-sofra-error" role="status">
+                {dayProblem === 'past' ? 'Choose today or a later day.' : `${bookingWindowMessage(advanceDays ?? 0)} Choose an earlier day.`}
+              </p>}
               {!timezone && <p className="text-sm text-sofra-muted" role="status">Loading pickup times...</p>}
               {slotsLoading && <p className="text-sm text-sofra-muted" role="status">Loading available times...</p>}
               {slotsError && <CartNotice tone="error" role="alert" title="Pickup times couldn’t be loaded" actions={<>
                 <button type="button" onClick={() => setSlotsAttempt((value) => value + 1)} className={buttonStyles({ variant: 'secondary', size: 'sm' })}>Try again</button>
-                <button type="button" onClick={switchToAsap} className={buttonStyles({ variant: 'text', size: 'sm' })}>Pick up as soon as possible</button>
+                {asapOpen && <button type="button" onClick={switchToAsap} className={buttonStyles({ variant: 'text', size: 'sm' })}>Pick up as soon as possible</button>}
               </>}>{slotsError}</CartNotice>}
-              {!slotsLoading && !slotsError && timezone && slots.length === 0 && <p className="text-sm text-sofra-muted">No pickup times are left on this day. Try another day.</p>}
+              {!slotsLoading && !slotsError && !dayProblem && timezone && slots.length === 0 && <p className="text-sm text-sofra-muted">No pickup times are left on this day. Try another day.</p>}
               {timezone && slots.length > 0 && <fieldset>
                 <legend id="available-times" tabIndex={-1} className="text-sm font-semibold text-sofra-ink outline-none">Available times</legend>
-                <div className="mt-2 grid grid-cols-2 gap-2">
+                {/* Desktop: one part of the day at a time, so the summary stays short. Mobile keeps the full list. */}
+                {slotGroups.length > 1 && <div role="group" aria-label="Part of the day" className="mt-2 hidden gap-1 rounded-sofra border border-sofra-line bg-sofra-field p-1 lg:flex">
+                  {slotGroups.map((group) => {
+                    const active = group.part === activePart
+                    return <button key={group.part} type="button" aria-pressed={active} onClick={() => setSlotPart(group.part)}
+                      className={`min-h-11 flex-1 rounded-sofra-sm px-2 py-1 text-sm font-semibold leading-tight transition-colors duration-200 ${active ? 'bg-sofra-teal text-sofra-on-teal' : 'text-sofra-teal hover:bg-sofra-teal-soft'}`}>
+                      {partOfDayLabels[group.part]}
+                      <span className={`block text-xs font-normal ${active ? 'text-sofra-on-teal-muted' : 'text-sofra-muted'}`}>{group.available} free</span>
+                    </button>
+                  })}
+                </div>}
+                <div className="mt-2 grid grid-cols-2 gap-2 lg:max-h-40 lg:grid-cols-3 lg:overflow-y-auto lg:p-0.5">
                   {slots.map((slot) => {
                     const label = formatPickupSlot(slot.starts_at, slot.ends_at, timezone)
-                    return <label key={slot.starts_at} className={`${choiceCard} items-center p-2.5`}>
+                    const otherPart = activePart !== null && !slotGroups.find((group) => group.part === activePart)?.slots.includes(slot)
+                    return <label key={slot.starts_at} className={`${choiceCard} items-center p-2.5 lg:justify-center lg:px-1 lg:py-2 ${otherPart ? 'lg:hidden' : ''}`}>
                       <input type="radio" name="pickup-slot" value={slot.starts_at} checked={selectedSlotStart === slot.starts_at} disabled={!slot.available || submitting} onChange={() => setSelectedSlotStart(slot.starts_at)} className="sr-only" />
-                      <ChoiceDot />
+                      <ChoiceDot className="lg:hidden" />
                       <span className={`text-sm tabular-nums ${slot.available ? 'text-sofra-ink' : 'text-sofra-muted line-through'}`}>{label}</span>
-                      {!slot.available && <span className="ml-auto text-xs text-sofra-muted">Full</span>}
+                      {!slot.available && <span className="ml-auto text-xs text-sofra-muted lg:sr-only">Full</span>}
                     </label>
                   })}
                 </div>
+                {selectedSlot && <p className="mt-2 hidden text-sm text-sofra-muted lg:block">Pickup at <span className="font-semibold tabular-nums text-sofra-ink">{formatPickupSlot(selectedSlot.starts_at, selectedSlot.ends_at, timezone)}</span></p>}
               </fieldset>}
             </div>}
 
-            <div className="mt-5">
+            {/* Desktop: stays on screen at the bottom while the summary is taller than the window. */}
+            <div className="mt-5 lg:sticky lg:bottom-0 lg:z-10 lg:-mx-6 lg:border-t lg:border-sofra-line lg:bg-sofra-ivory lg:px-6 lg:pb-5 lg:pt-4">
               <button type="button" onClick={() => void submitOrder()} disabled={!canSubmit} aria-describedby={submitError ? 'checkout-error' : undefined} className={buttonStyles({ variant: 'primary', size: 'lg', className: 'w-full' })}>
                 {submitting ? 'Placing order...' : total !== null ? `Place order · ${euro(total)}` : 'Place order'}
               </button>
               {!submitting && !reviewed && <p className="mt-2 text-sm text-sofra-muted">{checking ? 'Checking current prices...' : changed.length ? 'Accept the new prices first.' : quote && !quote.valid ? 'Remove or edit the items that can’t be ordered first.' : quoteError ? 'Your cart needs to be checked again first.' : 'Checking your cart...'}</p>}
               {!submitting && reviewed && pickupMode === 'scheduled' && !selectedSlot && <p className="mt-2 text-sm text-sofra-muted">Choose an available pickup time to continue.</p>}
+              {!submitting && reviewed && pickupMode === 'asap' && !asapOpen && <p className="mt-2 text-sm text-sofra-muted">{knownClosed ? 'The restaurant is closed now. Choose a pickup time instead.' : 'Checking opening hours...'}</p>}
             </div>
           </fieldset>}
 
@@ -591,7 +651,7 @@ export function CartPage() {
             {submitRecovery === 'sign-in' && <Link to="/login" state={{ from: '/cart' }} className={buttonStyles({ variant: 'primary', size: 'sm' })}>Sign in and come back</Link>}
             {submitRecovery === 'refresh-slots' && <>
               <button type="button" onClick={() => focusSection('available-times')} className={buttonStyles({ variant: 'primary', size: 'sm' })}>See available times</button>
-              <button type="button" onClick={switchToAsap} className={buttonStyles({ variant: 'secondary', size: 'sm' })}>Pick up as soon as possible</button>
+              {asapOpen && <button type="button" onClick={switchToAsap} className={buttonStyles({ variant: 'secondary', size: 'sm' })}>Pick up as soon as possible</button>}
             </>}
             {submitRecovery === 'refresh-quote' && <button type="button" onClick={() => focusSection('cart-items')} className={buttonStyles({ variant: 'primary', size: 'sm' })}>Review cart</button>}
             {submitRecovery === 'retry' && <button type="button" disabled={submitting} onClick={() => void submitOrder()} className={buttonStyles({ variant: 'primary', size: 'sm' })}>Try again</button>}

@@ -215,3 +215,61 @@ export function openingState(hours: OpeningHour[], timeZone: string, now: Date =
 
   return { state: 'closed', label: 'Closed now', closesAt: null }
 }
+
+export type NextOpening = {
+  /** The branch's local day it opens, as YYYY-MM-DD. */
+  date: string
+  /** The local opening time, "HH:MM". */
+  time: string
+  /** 0 = later today, 1 = tomorrow, up to 7. */
+  daysAhead: number
+  weekday: number
+}
+
+function zonedDate(now: Date, timeZone: string): string | null {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now)
+    const find = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
+    return `${find('year')}-${find('month')}-${find('day')}`
+  } catch {
+    return null
+  }
+}
+
+/** A YYYY-MM-DD calendar date moved by whole days, without any timezone involved. */
+export function addDays(date: string, days: number): string {
+  const [year, month, day] = date.split('-').map(Number)
+  const moved = new Date(Date.UTC(year, month - 1, day + days))
+  return moved.toISOString().slice(0, 10)
+}
+
+/**
+ * When a closed branch next opens: the first shift that starts later today, or
+ * on one of the following seven days. Null when the hours or timezone cannot be
+ * read, or no shift is listed at all.
+ */
+export function nextOpening(hours: OpeningHour[], timeZone: string, now: Date = new Date()): NextOpening | null {
+  if (hours.length === 0 || !timeZone) return null
+  const local = zonedParts(now, timeZone)
+  const today = zonedDate(now, timeZone)
+  if (!local || !today) return null
+  const starts = hours
+    .filter((hour) => Number.isInteger(hour.weekday) && hour.weekday >= 1 && hour.weekday <= 7)
+    .map((hour) => ({ weekday: hour.weekday, time: hour.opens_at, opens: toMinutes(hour.opens_at) }))
+    .filter((entry): entry is { weekday: number; time: string; opens: number } => entry.opens !== null)
+  for (let daysAhead = 0; daysAhead <= 7; daysAhead += 1) {
+    const weekday = ((local.weekday - 1 + daysAhead) % 7) + 1
+    const first = starts
+      .filter((entry) => entry.weekday === weekday && (daysAhead > 0 || entry.opens > local.minutes))
+      .sort((left, right) => left.opens - right.opens)[0]
+    if (first) return { date: addDays(today, daysAhead), time: first.time, daysAhead, weekday }
+  }
+  return null
+}
+
+/** "opens 11:00", "opens tomorrow 11:00" or "opens Monday 11:00". */
+export function nextOpeningLabel(next: NextOpening): string {
+  if (next.daysAhead === 0) return `opens ${next.time}`
+  if (next.daysAhead === 1) return `opens tomorrow ${next.time}`
+  return `opens ${weekdayLabel(next.weekday)} ${next.time}`
+}

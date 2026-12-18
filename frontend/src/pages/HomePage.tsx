@@ -4,31 +4,24 @@ import { Button } from '../components/ui/Button'
 import { buttonStyles } from '../components/ui/buttonStyles'
 import { PlateIllustration, ProductMedia } from '../components/ProductMedia'
 import { RestaurantCard, RestaurantCardSkeleton } from '../components/RestaurantCard'
-import { featuredDishes } from '../lib/featured-dishes'
 import {
   euro,
   publicMenu,
   type PublicBranchSummary,
-  type PublicCategory,
-  type PublicMenu,
-  type PublicProduct,
+  type PublicFeaturedDish,
 } from '../lib/public-menu'
 
 type LoadState = 'loading' | 'ready' | 'error'
 
-type FeaturedDish = {
-  branch: PublicBranchSummary
-  category: PublicCategory
-  product: PublicProduct
-}
+type FeaturedDish = Omit<PublicFeaturedDish, 'branch_id'> & { branch: PublicBranchSummary }
 
 type Discovery = {
   branches: PublicBranchSummary[]
   total: number
-  menus: Array<{ branch: PublicBranchSummary; menu: PublicMenu }>
+  featured: FeaturedDish[]
 }
 
-const emptyDiscovery: Discovery = { branches: [], total: 0, menus: [] }
+const emptyDiscovery: Discovery = { branches: [], total: 0, featured: [] }
 
 function DishCard({ dish }: { dish: FeaturedDish }) {
   return (
@@ -132,23 +125,21 @@ export function HomePage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    const params = new URLSearchParams({ page: '1', per_page: '6' })
+    // featured=1: the featured dishes come with the restaurants, in the same response.
+    const params = new URLSearchParams({ page: '1', per_page: '6', featured: '1' })
     // A retry or first load starts a fresh request; the sections show a skeleton until it settles.
     // oxlint-disable-next-line react/set-state-in-effect
     setState('loading')
     setError('')
 
     publicMenu.branches(params, controller.signal)
-      .then(async (result) => {
+      .then((result) => {
         if (controller.signal.aborted) return
-        const picks = result.data.slice(0, 4)
-        const settled = await Promise.allSettled(picks.map(async (branch) => ({
-          branch,
-          menu: await publicMenu.menu(branch.id, controller.signal),
-        })))
-        if (controller.signal.aborted) return
-        const menus = settled.flatMap((entry) => entry.status === 'fulfilled' ? [entry.value] : [])
-        setDiscovery({ branches: result.data, total: result.meta.total, menus })
+        const featured = (result.featured ?? []).flatMap(({ branch_id, ...dish }) => {
+          const branch = result.data.find((entry) => entry.id === branch_id)
+          return branch ? [{ ...dish, branch }] : []
+        })
+        setDiscovery({ branches: result.data, total: result.meta.total, featured })
         setState('ready')
       })
       .catch((cause: unknown) => {
@@ -166,7 +157,7 @@ export function HomePage() {
     navigate(term ? `/menu?${new URLSearchParams({ search: term }).toString()}` : '/menu')
   }
 
-  const featured: FeaturedDish[] = featuredDishes(discovery.menus)
+  const featured = discovery.featured
   const spotlight = featured[0] ?? null
   const moreDishes = featured.slice(1)
   const total = discovery.total
