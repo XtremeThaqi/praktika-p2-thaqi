@@ -41,6 +41,7 @@ class OrderWorkflow
         }, 3);
 
         $this->publisher->publish($order, 'accepted');
+        $this->notifications->publish($order, 'accepted');
 
         return $order;
     }
@@ -57,6 +58,7 @@ class OrderWorkflow
         }, 3);
 
         $this->publisher->publish($order, 'rejected');
+        $this->notifications->publish($order, 'rejected');
 
         return $order;
     }
@@ -79,6 +81,9 @@ class OrderWorkflow
         }, 3);
 
         $this->publisher->publish($order, 'cancelled');
+        if ($manager) {
+            $this->notifications->publish($order, 'cancelled');
+        }
 
         return $order;
     }
@@ -257,7 +262,7 @@ class OrderWorkflow
 
     public function recordPayment(int $orderId, int $branchId, User $actor): Order
     {
-        return DB::transaction(function () use ($orderId, $branchId, $actor) {
+        [$order, $recorded] = DB::transaction(function () use ($orderId, $branchId, $actor) {
             $order = $this->lockOrder($orderId, $branchId);
             $this->requireStatus($order, [Order::STATUS_READY], 'Only ready orders can be paid at pickup.');
 
@@ -266,7 +271,7 @@ class OrderWorkflow
                 throw new ConflictHttpException('This order has no payment record.');
             }
             if ($payment->status === Payment::STATUS_PAID) {
-                return $order->fresh();
+                return [$order->fresh(), false];
             }
             if ($payment->status !== Payment::STATUS_UNPAID) {
                 throw new ConflictHttpException('This payment cannot be recorded from its current state.');
@@ -277,8 +282,16 @@ class OrderWorkflow
             $payment->recorded_by = $actor->id;
             $payment->save();
 
-            return $order->fresh();
+            return [$order->fresh(), true];
         }, 3);
+
+        // The status stays ready, but the customer's page must stop asking
+        // them to pay at the counter. A repeated request publishes nothing.
+        if ($recorded) {
+            $this->publisher->publish($order, 'payment_recorded');
+        }
+
+        return $order;
     }
 
     public function handover(int $orderId, int $branchId, User $actor, string $pickupCode): Order

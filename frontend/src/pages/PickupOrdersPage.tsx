@@ -22,7 +22,7 @@ import {
   type PickupOrder,
 } from '../lib/pickup'
 import { subscribeToManagerOrders, subscribeToRealtimeState } from '../lib/realtime'
-import { createCoalescedRunner, didReconnect, type ConnectionState } from '../lib/realtime-state'
+import { createCoalescedRunner, didReconnect, pollWhileVisible, STAFF_ORDERS_POLL_MS, type ConnectionState } from '../lib/realtime-state'
 import { euro } from '../lib/public-menu'
 
 export function PickupOrdersPage() {
@@ -103,9 +103,12 @@ export function PickupOrdersPage() {
       previousConnection.current = state
       if (reconnected) refreshGate.request(() => loadRef.current())
     })
+    // A fallback in case a live event is missed: re-check now and then.
+    const stopPolling = pollWhileVisible(() => refreshGate.request(() => loadRef.current()), STAFF_ORDERS_POLL_MS)
     return () => {
       unsubscribeOrders()
       unsubscribeState()
+      stopPolling()
       refreshGate.dispose()
     }
   }, [canHandle, id])

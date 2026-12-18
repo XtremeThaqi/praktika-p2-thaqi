@@ -7,8 +7,11 @@ use App\Models\Branch;
 use App\Models\Order;
 use App\Models\Restaurant;
 use App\Models\User;
+use App\Notifications\OrderAcceptedNotification;
+use App\Notifications\OrderCancelledNotification;
 use App\Notifications\OrderDeadlineChangedNotification;
 use App\Notifications\OrderReadyNotification;
+use App\Notifications\OrderRejectedNotification;
 use App\Support\OrderNotificationPublisher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\Events\BroadcastNotificationCreated;
@@ -33,7 +36,7 @@ class CustomerNotificationBroadcastTest extends TestCase
 
     private function orderFor(User $customer): Order
     {
-        $restaurant = Restaurant::factory()->create(['status' => Restaurant::STATUS_APPROVED, 'approved_at' => now()]);
+        $restaurant = Restaurant::factory()->create(['name' => 'Demo Pizzeria Ardhi', 'status' => Restaurant::STATUS_APPROVED, 'approved_at' => now()]);
         $branch = Branch::factory()->create(['restaurant_id' => $restaurant->id]);
 
         return Order::create(['branch_id' => $branch->id, 'customer_id' => $customer->id, 'pickup_mode' => 'asap', 'status' => 'ready', 'status_version' => 4, 'total_cents' => 350]);
@@ -62,6 +65,9 @@ class CustomerNotificationBroadcastTest extends TestCase
         $this->assertSame("users.{$customer->id}", $customer->receivesBroadcastNotificationsOn());
         $this->assertSame(['database', 'broadcast'], (new OrderReadyNotification($this->orderFor($customer)))->via($customer));
         $this->assertSame(['database', 'broadcast'], (new OrderDeadlineChangedNotification($this->orderFor($customer)))->via($customer));
+        $this->assertSame(['database', 'broadcast'], (new OrderAcceptedNotification($this->orderFor($customer)))->via($customer));
+        $this->assertSame(['database', 'broadcast'], (new OrderRejectedNotification($this->orderFor($customer)))->via($customer));
+        $this->assertSame(['database', 'broadcast'], (new OrderCancelledNotification($this->orderFor($customer)))->via($customer));
     }
 
     public function test_a_ready_order_saves_the_notification_and_broadcasts_it_privately(): void
@@ -87,6 +93,8 @@ class CustomerNotificationBroadcastTest extends TestCase
                 && $payload['id'] === $saved->id
                 && $payload['kind'] === 'order_ready'
                 && $payload['title'] === 'Order ready for pickup'
+                && $payload['message'] === "Order #{$order->id} from Demo Pizzeria Ardhi is ready for pickup."
+                && $payload['restaurant_name'] === 'Demo Pizzeria Ardhi'
                 && $payload['order_id'] === $order->id
                 && $payload['tracking_path'] === "/orders/{$order->id}";
         });
@@ -98,7 +106,7 @@ class CustomerNotificationBroadcastTest extends TestCase
         Event::fake([BroadcastNotificationCreated::class, OrderStateChanged::class]);
         $customer = User::factory()->create();
 
-        app(OrderNotificationPublisher::class)->publish($this->orderFor($customer), 'cancelled');
+        app(OrderNotificationPublisher::class)->publish($this->orderFor($customer), 'preparation_started');
 
         $this->assertSame(0, $customer->notifications()->count());
         Event::assertNotDispatched(BroadcastNotificationCreated::class);

@@ -12,6 +12,10 @@ use App\Models\Restaurant;
 use App\Models\StaffMembership;
 use App\Models\Station;
 use App\Models\User;
+use App\Notifications\OrderAcceptedNotification;
+use App\Notifications\OrderCancelledNotification;
+use App\Notifications\OrderReadyNotification;
+use App\Notifications\OrderRejectedNotification;
 use Carbon\Carbon;
 use Illuminate\Contracts\Broadcasting\Broadcaster;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -323,7 +327,10 @@ class OrderBroadcastingTest extends TestCase
         $orderId = $this->placeOrder();
         $this->accept($orderId);
 
-        $this->assertSame([['transaction_level' => 0, 'status' => Order::STATUS_ACCEPTED, 'version' => 2]], $seen);
+        $this->assertSame([
+            ['transaction_level' => 0, 'status' => Order::STATUS_PENDING, 'version' => 1],
+            ['transaction_level' => 0, 'status' => Order::STATUS_ACCEPTED, 'version' => 2],
+        ], $seen);
     }
 
     public function test_item_and_packaging_events_are_dispatched_after_commit(): void
@@ -345,6 +352,7 @@ class OrderBroadcastingTest extends TestCase
         $this->actingAs($this->kitchen)->postJson($this->kitchenUrl($orderId, '/packaging'))->assertOk();
 
         $this->assertSame([
+            ['placed', 0],
             ['accepted', 0],
             ['preparation_started', 0],
             ['item_updated', 0],
@@ -434,9 +442,13 @@ class OrderBroadcastingTest extends TestCase
 
         $this->assertDatabaseHas('notifications', [
             'notifiable_id' => $this->customer->id,
+            'type' => 'App\\Notifications\\OrderAcceptedNotification',
+        ]);
+        $this->assertDatabaseHas('notifications', [
+            'notifiable_id' => $this->customer->id,
             'type' => 'App\\Notifications\\OrderDeadlineChangedNotification',
         ]);
-        $this->assertDatabaseCount('notifications', 1);
+        $this->assertDatabaseCount('notifications', 2);
 
         $this->actingAs($this->kitchen)->postJson($this->kitchenUrl($orderId, '/start'))->assertOk();
         $itemId = Order::findOrFail($orderId)->items()->firstOrFail()->id;
@@ -449,7 +461,7 @@ class OrderBroadcastingTest extends TestCase
             'notifiable_id' => $this->customer->id,
             'type' => 'App\\Notifications\\OrderReadyNotification',
         ]);
-        $this->assertDatabaseCount('notifications', 2);
+        $this->assertDatabaseCount('notifications', 3);
     }
 
     public function test_notification_storage_failure_does_not_fail_an_already_committed_ready_mutation(): void
@@ -538,20 +550,22 @@ class OrderBroadcastingTest extends TestCase
             'estimated_ready_at' => $this->readyAt(45),
             'reason' => 'Kitchen needs ten more minutes.',
         ])->assertOk();
-        $notification = $this->customer->notifications()->firstOrFail();
+        $notification = $this->customer->notifications()->where('type', 'App\\Notifications\\OrderDeadlineChangedNotification')->firstOrFail();
         $other = User::factory()->create();
 
         $this->actingAs($other)->getJson('/api/notifications')->assertOk()->assertJsonPath('meta.total', 0);
         $this->actingAs($other)->patchJson("/api/notifications/{$notification->id}/read")->assertNotFound();
-        $this->actingAs($this->customer)->getJson('/api/notifications')->assertOk()->assertJsonPath('meta.unread_count', 1);
+        // Accepted and deadline changed.
+        $this->actingAs($this->customer)->getJson('/api/notifications')->assertOk()->assertJsonPath('meta.unread_count', 2);
         $this->actingAs($this->customer)->patchJson("/api/notifications/{$notification->id}/read")->assertOk()->assertJsonPath('data.read_at', fn ($value) => is_string($value));
-        $this->actingAs($this->customer)->getJson('/api/notifications/unread-count')->assertOk()->assertJsonPath('data.unread_count', 0);
+        $this->actingAs($this->customer)->getJson('/api/notifications/unread-count')->assertOk()->assertJsonPath('data.unread_count', 1);
     }
 
     public function test_failed_and_unchanged_deadline_mutations_do_not_create_notifications(): void
     {
         $orderId = $this->placeOrder();
         $this->accept($orderId);
+        $this->customer->notifications()->delete();
         $this->actingAs($this->manager)->patchJson($this->managerUrl($orderId, '/estimated-ready-at'), [
             'estimated_ready_at' => now()->addMinutes(25)->utc()->toIso8601String(),
             'reason' => 'This is the same deadline.',
@@ -563,5 +577,117 @@ class OrderBroadcastingTest extends TestCase
             'reason' => 'This deadline is in the past.',
         ])->assertStatus(422);
         $this->assertDatabaseCount('notifications', 0);
+    }
+
+    public function test_placing_an_order_publishes_one_placed_event_for_staff_screens(): void
+    {
+        Event::fake([OrderStateChanged::class]);
+
+        $orderId = $this->placeOrder();
+
+        Event::assertDispatchedTimes(OrderStateChanged::class, 1);
+        Event::assertDispatched(function (OrderStateChanged $event) use ($orderId): bool {
+            $payload = $event->broadcastWith();
+            $channels = array_map(fn ($channel) => $channel->name, $event->broadcastOn());
+
+            return $payload['change_type'] === 'placed'
+                && $payload['order_id'] === $orderId
+                && $payload['status'] === Order::STATUS_PENDING
+                && $payload['status_version'] === 1
+                && in_array("private-branches.{$this->branch->id}.orders", $channels, true)
+                && in_array("private-orders.{$orderId}", $channels, true);
+        });
+
+        // Replaying the same request returns the saved order and publishes nothing new.
+        $this->actingAs($this->customer)
+            ->withHeader('Idempotency-Key', 'broadcast-order-'.$this->sequence)
+            ->postJson('/api/orders', $this->orderPayload())
+            ->assertOk()
+            ->assertJsonPath('idempotent', true);
+        Event::assertDispatchedTimes(OrderStateChanged::class, 1);
+    }
+
+    public function test_a_refused_order_publishes_no_placed_event(): void
+    {
+        Event::fake([OrderStateChanged::class]);
+
+        $this->actingAs($this->customer)
+            ->withHeader('Idempotency-Key', 'broadcast-price-changed')
+            ->postJson('/api/orders', ['expected_total_cents' => 1] + $this->orderPayload())
+            ->assertStatus(409);
+
+        Event::assertNotDispatched(OrderStateChanged::class);
+    }
+
+    public function test_taking_payment_at_pickup_publishes_one_live_update(): void
+    {
+        $orderId = $this->prepareReadyOrder();
+        $this->actingAs($this->kitchen)->postJson($this->kitchenUrl($orderId, '/ready'))->assertOk();
+        $pickup = $this->staff(StaffMembership::ROLE_PICKUP);
+        Event::fake([OrderStateChanged::class]);
+
+        $url = "/api/pickup/branches/{$this->branch->id}/orders/{$orderId}/payment";
+        $this->actingAs($pickup)->postJson($url)->assertOk()->assertJsonPath('data.payment.status', 'paid');
+
+        Event::assertDispatchedTimes(OrderStateChanged::class, 1);
+        Event::assertDispatched(fn (OrderStateChanged $event) => $event->changeType === 'payment_recorded'
+            && $event->orderId === $orderId
+            && $event->status === Order::STATUS_READY
+            && in_array("private-orders.{$orderId}", array_map(fn ($channel) => $channel->name, $event->broadcastOn()), true));
+
+        // A repeated request changes nothing, so it publishes nothing.
+        $this->actingAs($pickup)->postJson($url)->assertOk();
+        Event::assertDispatchedTimes(OrderStateChanged::class, 1);
+    }
+
+    public function test_accepting_rejecting_and_cancelling_notify_the_customer_with_the_restaurant_name(): void
+    {
+        $restaurant = $this->branch->restaurant()->firstOrFail();
+        $restaurant->update(['name' => 'Demo Pizzeria Ardhi']);
+        $saved = fn (string $type) => $this->customer->notifications()->where('type', $type)->firstOrFail()->data;
+
+        $accepted = $this->placeOrder();
+        $this->assertSame(0, $this->customer->notifications()->count());
+        $this->accept($accepted);
+        $this->assertSame(1, $this->customer->notifications()->count());
+        $data = $saved(OrderAcceptedNotification::class);
+        $this->assertSame('order_accepted', $data['kind']);
+        $this->assertSame("Order #{$accepted} from Demo Pizzeria Ardhi was accepted.", $data['message']);
+        $this->assertSame('Demo Pizzeria Ardhi', $data['restaurant_name']);
+        $this->assertSame("/orders/{$accepted}", $data['tracking_path']);
+
+        $rejected = $this->placeOrder();
+        $this->actingAs($this->manager)->postJson($this->managerUrl($rejected, '/reject'), [
+            'reason' => 'The kitchen is closed for this slot.',
+        ])->assertOk();
+        $this->assertSame(2, $this->customer->notifications()->count());
+        $data = $saved(OrderRejectedNotification::class);
+        $this->assertSame('order_rejected', $data['kind']);
+        $this->assertStringStartsWith("Order #{$rejected} from Demo Pizzeria Ardhi was rejected.", $data['message']);
+
+        $this->actingAs($this->manager)->postJson($this->managerUrl($accepted, '/cancel'), [
+            'reason' => 'The branch cannot fulfil this order.',
+        ])->assertOk();
+        $this->assertSame(3, $this->customer->notifications()->count());
+        $data = $saved(OrderCancelledNotification::class);
+        $this->assertSame('order_cancelled', $data['kind']);
+        $this->assertSame($accepted, $data['order_id']);
+        $this->assertStringStartsWith("Order #{$accepted} from Demo Pizzeria Ardhi was cancelled by the restaurant.", $data['message']);
+
+        // A customer who cancels their own order is not told about it.
+        $ownCancel = $this->placeOrder();
+        $this->actingAs($this->customer)->postJson("/api/orders/{$ownCancel}/cancel")->assertOk();
+        $this->assertSame(3, $this->customer->notifications()->count());
+    }
+
+    public function test_the_ready_notification_names_the_restaurant(): void
+    {
+        $this->branch->restaurant()->firstOrFail()->update(['name' => 'Demo Pizzeria Ardhi']);
+        $orderId = $this->prepareReadyOrder();
+
+        $this->actingAs($this->kitchen)->postJson($this->kitchenUrl($orderId, '/ready'))->assertOk();
+
+        $ready = $this->customer->notifications()->where('type', OrderReadyNotification::class)->firstOrFail();
+        $this->assertSame("Order #{$orderId} from Demo Pizzeria Ardhi is ready for pickup.", $ready->data['message']);
     }
 }

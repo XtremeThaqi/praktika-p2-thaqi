@@ -8,6 +8,8 @@ import {
   createSubscriptionHub,
   didReconnect,
   isStaleOrderEvent,
+  pollWhileVisible,
+  STAFF_ORDERS_POLL_MS,
 } from '../src/lib/realtime-state.ts'
 
 test('maps transport and app connection states to readable labels', () => {
@@ -167,4 +169,41 @@ test('the same listener subscribed twice receives one event and one stop', () =>
   assert.equal(stops, 0)
   releaseSecond()
   assert.equal(stops, 1)
+})
+
+test('staff screens re-check every minute only while the tab is visible', () => {
+  const listeners = new Set()
+  const source = {
+    visibilityState: 'visible',
+    addEventListener: (_type, listener) => listeners.add(listener),
+    removeEventListener: (_type, listener) => listeners.delete(listener),
+  }
+  let tick = null
+  let interval = 0
+  let cleared = false
+  const timers = {
+    setInterval: (callback, ms) => { tick = callback; interval = ms; return 7 },
+    clearInterval: (id) => { cleared = id === 7 },
+  }
+  let checks = 0
+
+  const stop = pollWhileVisible(() => { checks += 1 }, STAFF_ORDERS_POLL_MS, source, timers)
+  assert.equal(interval, 60_000)
+  assert.equal(checks, 0, 'no extra load on start; the page loads itself')
+
+  tick()
+  assert.equal(checks, 1)
+
+  source.visibilityState = 'hidden'
+  tick()
+  listeners.forEach((listener) => listener())
+  assert.equal(checks, 1, 'a hidden tab does no work')
+
+  source.visibilityState = 'visible'
+  listeners.forEach((listener) => listener())
+  assert.equal(checks, 2, 'coming back re-checks at once')
+
+  stop()
+  assert.equal(listeners.size, 0)
+  assert.equal(cleared, true)
 })
