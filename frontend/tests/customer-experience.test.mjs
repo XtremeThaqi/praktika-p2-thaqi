@@ -217,13 +217,16 @@ test('notifications route to orders and show short timestamps', () => {
 
 test('customer navigation exposes only values the header renders', () => {
   const guest = customerNavActions({ signedIn: false, isStaff: false, itemCount: 0 })
-  assert.deepEqual(guest, { signedIn: false, showStaffBranches: false, showCartCount: false, showHowItWorks: true, showCustomerLinks: true })
+  assert.deepEqual(guest, { signedIn: false, showStaffBranches: false, showCartCount: false, showHowItWorks: true, showCustomerLinks: true, afterSignIn: null })
 
   const customer = customerNavActions({ signedIn: true, isStaff: false, itemCount: 3 })
-  assert.deepEqual(customer, { signedIn: true, showStaffBranches: false, showCartCount: true, showHowItWorks: false, showCustomerLinks: true })
+  assert.deepEqual(customer, { signedIn: true, showStaffBranches: false, showCartCount: true, showHowItWorks: false, showCustomerLinks: true, afterSignIn: null })
 
   const staff = customerNavActions({ signedIn: true, isStaff: true, itemCount: 0 })
-  assert.deepEqual(staff, { signedIn: true, showStaffBranches: true, showCartCount: false, showHowItWorks: false, showCustomerLinks: true })
+  assert.deepEqual(staff, { signedIn: true, showStaffBranches: true, showCartCount: false, showHowItWorks: false, showCustomerLinks: true, afterSignIn: null })
+
+  // A guest with a cart goes back to it after signing in or joining.
+  assert.equal(customerNavActions({ signedIn: false, isStaff: false, itemCount: 2 }).afterSignIn, '/cart')
 })
 
 test('staff workspaces get a header without cart, menus, orders or notifications', () => {

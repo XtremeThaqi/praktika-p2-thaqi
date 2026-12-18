@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useCart } from '../cart/context'
 import { MAX_QUANTITY, makeLine, validateSelection, type CartBranch, type CartLine } from '../lib/cart-domain'
-import { selectionExtrasCents, toggleChoiceSelection } from '../lib/menu-selection'
+import { defaultChoiceIds, priceBreakdown, selectionExtrasCents, toggleChoiceSelection } from '../lib/menu-selection'
 import { euro, groupRule, priceDelta, type PublicGroup, type PublicProduct } from '../lib/public-menu'
 import { ProductMedia } from './ProductMedia'
 import { buttonStyles } from './ui/buttonStyles'
@@ -10,7 +10,10 @@ type Props = { product: PublicProduct; categoryName: string; restaurantName: str
 
 export function ProductDetailDialog({ product, categoryName, restaurantName, branch, initialLine, onDismiss, onSaved }: Props) {
   const cart = useCart()
-  const [selected, setSelected] = useState<number[]>(() => initialLine?.choiceIds.filter((id) => product.groups.some((group) => group.choices.some((choice) => choice.id === id))) ?? [])
+  const [selected, setSelected] = useState<number[]>(() => initialLine
+    ? initialLine.choiceIds.filter((id) => product.groups.some((group) => group.choices.some((choice) => choice.id === id)))
+    // A new dish starts on the free choice of each required single-choice group.
+    : defaultChoiceIds(product))
   const [quantity, setQuantity] = useState(initialLine?.quantity ?? 1)
   const [note, setNote] = useState(initialLine?.note ?? '')
   const [error, setError] = useState('')
@@ -28,6 +31,7 @@ export function ProductDetailDialog({ product, categoryName, restaurantName, bra
   const selectedSet = new Set(selected)
   const extras = selectionExtrasCents(product, selected)
   const unit = product.price_cents + extras
+  const breakdown = priceBreakdown(product.price_cents, extras, quantity, euro)
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -158,7 +162,7 @@ export function ProductDetailDialog({ product, categoryName, restaurantName, bra
             </div>
           </div>
           <div className="sm:text-right">
-            {extras !== 0 && <p className="text-xs tabular-nums text-sofra-muted">Base {euro(product.price_cents)} + options {euro(extras)}</p>}
+            {breakdown && <p className="text-xs tabular-nums text-sofra-muted">{breakdown}</p>}
             <button ref={addRef} type="button" aria-disabled={Boolean(selectionError)} onClick={save} className={buttonStyles({ variant: 'primary', className: 'mt-2 w-full tabular-nums sm:w-auto' })}>{initialLine ? 'Update cart' : 'Add to cart'} · {euro(Math.max(0, unit * quantity))}</button>
             <p className="mt-2 text-xs text-sofra-muted">You pay at pickup. No card details are taken now.</p>
           </div>

@@ -14,6 +14,8 @@ export type CustomerNavActions = {
   showHowItWorks: boolean
   /** Menus, Your orders, notifications and Cart: hidden on staff workspaces. */
   showCustomerLinks: boolean
+  /** Where Sign in and Join send the customer afterwards: back to the cart when it has items. */
+  afterSignIn: '/cart' | null
 }
 
 /** Kitchen, pickup, manager and administrator screens. */
@@ -34,5 +36,6 @@ export function customerNavActions({ signedIn, isStaff, itemCount, pathname = '/
     showCartCount: itemCount > 0 && !staffScreen,
     showHowItWorks: !signedIn,
     showCustomerLinks: !staffScreen,
+    afterSignIn: !signedIn && itemCount > 0 ? '/cart' : null,
   }
 }
