@@ -128,7 +128,8 @@ class KitchenOrderController extends Controller
         $stationId = $access->stationId($request->user(), $branch);
         $access->assertOrderVisible($model, $stationId);
 
-        $updated = $workflow->markReady($order, $branch->id, $request->user());
+        $data = $request->validate(['confirm_packaging' => ['sometimes', 'boolean']]);
+        $updated = $workflow->markReady($order, $branch->id, $request->user(), (bool) ($data['confirm_packaging'] ?? false));
 
         return response()->json(['data' => $payload->kitchen($updated, $stationId)]);
     }

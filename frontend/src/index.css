@@ -227,6 +227,28 @@
 .sofra-rise:nth-child(3) { animation-delay: 80ms; }
 .sofra-rise:nth-child(4) { animation-delay: 120ms; }
 
+/* Undo toast: the bar shrinks over the remaining undo window (duration set inline). */
+@keyframes sofra-undo-bar {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+.sofra-undo-bar {
+  animation-name: sofra-undo-bar;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+/* A new order that just arrived live: a few soft pulses, then it stays marked by its badge. */
+@keyframes sofra-arrival {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(233 169 58 / 0); }
+  50% { box-shadow: 0 0 0 6px rgb(233 169 58 / 0.55); }
+}
+
+.sofra-arrival {
+  animation: sofra-arrival 1.2s ease-in-out 4;
+}
+
 .no-scrollbar {
   scrollbar-width: none;
 }
