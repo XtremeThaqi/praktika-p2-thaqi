@@ -138,3 +138,22 @@ test('the cancel button follows the backend’s can_cancel, never a guess', asyn
   assert.equal(cancelRefusedMessage('preparing', false), 'The restaurant accepted your order just before you cancelled, so it can no longer be cancelled here.')
   assert.equal(cancelRefusedMessage('rejected', true), 'This order was already rejected, so there was nothing to cancel.')
 })
+
+test('an order that will not open says when a staff account is signed in', async () => {
+  const { orderNotFoundCopy } = await import('../src/lib/order-tracking.ts')
+  const customer = { name: 'Arta Krasniqi', is_platform_admin: false, memberships: [] }
+  const pickup = { name: 'Demo Pickup', is_platform_admin: false, memberships: [{ branch_id: 1, role: 'pickup' }] }
+  const admin = { name: 'Demo Administrator', is_platform_admin: true, memberships: [] }
+
+  const own = orderNotFoundCopy(customer)
+  assert.equal(own.title, 'We couldn’t find this order')
+  assert.equal(own.staffName, null)
+  assert.equal(orderNotFoundCopy(null).staffName, null)
+
+  const staff = orderNotFoundCopy(pickup)
+  assert.equal(staff.title, 'This order is on another account')
+  assert.equal(staff.staffName, 'Demo Pickup')
+  assert.match(staff.body, /signed in as Demo Pickup, a staff account/)
+  assert.match(staff.body, /Sign in as the customer/)
+  assert.equal(orderNotFoundCopy(admin).staffName, 'Demo Administrator')
+})
