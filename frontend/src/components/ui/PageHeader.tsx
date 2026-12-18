@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 
 type Props = {
   eyebrow?: string
@@ -36,15 +36,17 @@ type SectionHeaderProps = {
   eyebrow?: string
   id?: string
   as?: 'h2' | 'h3'
+  /** Makes the heading focusable, for a screen that moves the reader to it. */
+  headingRef?: Ref<HTMLHeadingElement>
 }
 
-export function SectionHeader({ title, description, actions, eyebrow, id, as = 'h2' }: SectionHeaderProps) {
+export function SectionHeader({ title, description, actions, eyebrow, id, as = 'h2', headingRef }: SectionHeaderProps) {
   const Heading = as
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         {eyebrow && <p className="text-sm font-semibold text-sofra-muted">{eyebrow}</p>}
-        <Heading id={id} className={`${eyebrow ? 'mt-1.5' : ''} font-display text-xl leading-tight text-sofra-teal sm:text-2xl`}>{title}</Heading>
+        <Heading ref={headingRef} id={id} tabIndex={headingRef ? -1 : undefined} className={`${eyebrow ? 'mt-1.5' : ''} scroll-mt-24 font-display text-xl leading-tight text-sofra-teal outline-none sm:text-2xl`}>{title}</Heading>
         {description && <div className="mt-1.5 text-sm leading-6 text-sofra-muted">{description}</div>}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}

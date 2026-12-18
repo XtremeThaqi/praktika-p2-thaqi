@@ -11,6 +11,7 @@ import { errorMessage, ui } from '../lib/management-ui'
 import { management, type Branch } from '../lib/management'
 import { menu, cents, euros, type Category, type Station, type Group, type Product, type Choice, type Assignment } from '../lib/menu'
 import { ApiError } from '../lib/api'
+import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
 type Section = 'products' | 'categories' | 'option-groups' | 'stations'
 type Draft = { id?: number; name: string; slug: string; description: string; sort_order: number; is_active: boolean; is_available: boolean; menu_category_id: number; station_id: number | null; price: string; prep_minutes: number; ingredients: string; allergens: string }
@@ -51,6 +52,21 @@ function MenuContent({ id }: { id: number }) {
   const requestId = useRef(0)
   const busyRef = useRef(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  useDocumentTitle(pageTitle('Menu', branch?.name))
+  const editorHeading = useRef<HTMLHeadingElement>(null)
+  const [editorOpened, setEditorOpened] = useState(0)
+
+  // Below the lg breakpoint the editor sits under the list, out of sight: take the reader to it.
+  useEffect(() => {
+    if (editorOpened === 0 || window.matchMedia('(min-width: 64rem)').matches) return
+    // Queued, so it runs after the "Discard unsaved changes?" dialog hands focus back to the list.
+    queueMicrotask(() => {
+      const heading = editorHeading.current
+      if (!heading) return
+      heading.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+      heading.focus({ preventScroll: true })
+    })
+  }, [editorOpened])
 
   const dirty = (draft !== null && JSON.stringify(draft) !== original) || choiceDraft !== null || (selectedProduct !== null && JSON.stringify(assignments.map(({ id, min_selections, max_selections, sort_order }) => ({ id, min_selections, max_selections, sort_order }))) !== JSON.stringify(selectedProduct.groups.map(({ id, min_selections, max_selections, sort_order }) => ({ id, min_selections, max_selections, sort_order }))))
   const blocker = useBlocker(dirty)
@@ -87,6 +103,7 @@ function MenuContent({ id }: { id: number }) {
       setSection(sectionName); setDraft(item ? fields(item, sectionName) : { ...empty, menu_category_id: categories[0]?.id || 0 }); setOriginal(item ? JSON.stringify(fields(item, sectionName)) : JSON.stringify({ ...empty, menu_category_id: categories[0]?.id || 0 })); setSuccess(''); setError(''); setChoiceDraft(null)
       const product = sectionName === 'products' && item ? item as Product : null
       setSelectedProduct(product); setAssignments(product?.groups || [])
+      setEditorOpened((count) => count + 1)
     })
   }
   function changeSection(value: Section) { switchTo(() => { setSection(value); setDraft(null); setSelectedProduct(null); setChoiceDraft(null); setError(''); setSuccess('') }) }
@@ -207,6 +224,7 @@ function MenuContent({ id }: { id: number }) {
           ? <p className="py-10 text-sm text-sofra-muted">Select an item to edit, or add a new one.</p>
           : <>
             <SectionHeader
+              headingRef={editorHeading}
               title={draft.id ? `Edit ${draft.name}` : `New ${sectionNoun[section]}`}
               description={draft.id ? 'Changes publish to the branch menu when saved.' : 'The item is created in this branch only.'}
               actions={<button type="button" className={ui.secondary} onClick={() => switchTo(() => { setDraft(null); setSelectedProduct(null); setChoiceDraft(null) })}>Cancel</button>}

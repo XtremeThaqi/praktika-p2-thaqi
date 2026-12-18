@@ -10,6 +10,7 @@ use App\Models\PickupSlot;
 use App\Support\ManagementInput;
 use App\Support\MenuPrice;
 use App\Support\OrderPayload;
+use App\Support\OrderStatePublisher;
 use App\Support\OrderWorkflow;
 use App\Support\PickupTokenService;
 use Carbon\Carbon;
@@ -52,7 +53,7 @@ class OrderController extends Controller
         return response()->json(['data' => $slots]);
     }
 
-    public function store(Request $request, ManagementInput $input, MenuPrice $prices, PickupTokenService $pickupTokens): JsonResponse
+    public function store(Request $request, ManagementInput $input, MenuPrice $prices, PickupTokenService $pickupTokens, OrderStatePublisher $publisher): JsonResponse
     {
         $input->only($request, ['branch_id', 'pickup_mode', 'scheduled_slot_start', 'expected_total_cents', 'lines']);
         $data = $request->validate(['branch_id' => ['required', 'integer', 'min:1'], 'pickup_mode' => ['required', 'in:asap,scheduled'], 'scheduled_slot_start' => ['nullable', 'date'], 'expected_total_cents' => ['required', 'integer', 'min:0'], 'lines' => ['required', 'array', 'min:1', 'max:20'], 'lines.*' => ['required', 'array:product_id,choice_ids,quantity,note'], 'lines.*.product_id' => ['required', 'integer', 'min:1'], 'lines.*.choice_ids' => ['present', 'array', 'max:60', fn ($attribute, $value, $fail) => is_array($value) && count($value) !== count(array_unique($value, SORT_REGULAR)) ? $fail('Choose each option only once.') : null], 'lines.*.choice_ids.*' => ['integer', 'min:1'], 'lines.*.quantity' => ['required', 'integer', 'between:1,20'], 'lines.*.note' => ['nullable', 'string', 'max:500']]);
@@ -68,7 +69,7 @@ class OrderController extends Controller
             sort($line['choice_ids'], SORT_NUMERIC);
         } $hash = hash('sha256', json_encode($normalized, JSON_THROW_ON_ERROR));
         try {
-            return DB::transaction(function () use ($request, $data, $key, $hash, $prices, $pickupTokens) {
+            return DB::transaction(function () use ($request, $data, $key, $hash, $prices, $pickupTokens, $publisher) {
                 $existing = IdempotencyKey::where('user_id', $request->user()->id)->where('key', $key)->lockForUpdate()->first();
                 if ($existing) {
                     if (! hash_equals($existing->request_hash, $hash)) {
@@ -125,6 +126,8 @@ return response()->json(['data' => $existing->order->load('items.options', 'paym
                 $order->statusHistory()->create(['version' => 1, 'to_status' => 'pending', 'changed_at_utc' => now()->utc()]);
                 $order->payment()->create(['status' => 'unpaid', 'amount_cents' => $total]);
                 $pickupTokens->issue($order);
+                // Sent after the commit, so staff screens hear about the new order at once.
+                $publisher->publish($order, 'placed');
                 IdempotencyKey::create(['user_id' => $request->user()->id, 'branch_id' => $branch->id, 'order_id' => $order->id, 'key' => $key, 'request_hash' => $hash, 'expires_at' => now()->addHours(24)]);
 
                 return response()->json(['data' => $order->load('items.options', 'payment')], 201);

@@ -10,6 +10,7 @@ import { management } from '../lib/management'
 import { errorMessage, ui } from '../lib/management-ui'
 import { statusLabel } from '../lib/order-workflow'
 import { orderStatusTone } from '../lib/status-tone'
+import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
 const REFRESH_MS = 30_000
 
@@ -30,6 +31,7 @@ export function BranchOverviewPage() {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+  useDocumentTitle(pageTitle('Overview', overview?.branch.name))
   const requestId = useRef(0)
   const canManage = Boolean(user && (user.is_platform_admin || user.memberships.some((membership) => membership.branch_id === id && membership.role === 'manager')))
 

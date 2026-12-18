@@ -2,10 +2,11 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { ApiError, customerOrders, staffBranches, type CustomerOrderDetail, type StaffBranch } from '../lib/api'
-import { accountSummary, customerStatusLabel, formatCustomerDateTime, formatCustomerTimeOrDate, groupCustomerOrders, itemsSummary, orderCardTitle, ORDER_STEPS, orderStepIndex, pickupChoiceLabel, staffRoleLabel } from '../lib/customer-display'
+import { accountSummary, customerStatusLabel, pickupInstructionsFor, formatCustomerDateTime, formatCustomerTimeOrDate, groupCustomerOrders, itemsSummary, orderCardTitle, ORDER_STEPS, orderStepIndex, pickupChoiceLabel, staffRoleLabel } from '../lib/customer-display'
 import { euro } from '../lib/public-menu'
 import { PlateIllustration } from '../components/ProductMedia'
 import { buttonStyles } from '../components/ui/buttonStyles'
+import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
 const PAST_PREVIEW = 5
 const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
@@ -20,6 +21,7 @@ function ReadyOrderCard({ order }: { order: CustomerOrderDetail }) {
   const summary = itemsSummary(order.items, 3)
   const { title, place } = orderCardTitle(order)
   const paid = order.payment?.status === 'paid'
+  const instructions = pickupInstructionsFor(order.branch?.pickup_instructions, order.payment?.status)
   return <article aria-labelledby={`ready-${order.id}`} className="rounded-sofra-lg bg-sofra-teal p-6 text-sofra-on-teal shadow-sofra-lg sm:p-8">
     <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between md:gap-10">
       <div className="min-w-0">
@@ -27,7 +29,7 @@ function ReadyOrderCard({ order }: { order: CustomerOrderDetail }) {
         <h2 id={`ready-${order.id}`} className="mt-4 font-display text-3xl leading-tight sm:text-4xl">Your order is ready</h2>
         <p className="mt-2 text-sofra-on-teal-muted"><span className="font-semibold text-sofra-on-teal">{title}</span>{place && ` · ${place}`}</p>
         {summary && <p className="mt-3 leading-7">{summary}</p>}
-        {order.branch?.pickup_instructions && <p className="mt-4 max-w-prose rounded-sofra bg-sofra-teal-deep p-3.5 text-sm leading-6"><span className="font-semibold">At the restaurant: </span>{order.branch.pickup_instructions}</p>}
+        {instructions && <p className="mt-4 max-w-prose rounded-sofra bg-sofra-teal-deep p-3.5 text-sm leading-6"><span className="font-semibold">At the restaurant: </span>{instructions}</p>}
       </div>
       <div className="shrink-0 border-t border-sofra-on-teal/20 pt-5 md:border-0 md:pt-0 md:text-right">
         <p className="text-sm text-sofra-on-teal-muted">{paid ? 'Paid' : 'Pay at the counter'}</p>
@@ -125,6 +127,7 @@ function OrdersSkeleton() {
 
 export function AccountPage() {
   const { user, sessionExpired, updateProfile } = useAuth()
+  useDocumentTitle(pageTitle('Your account'))
   const [branches, setBranches] = useState<StaffBranch[]>([])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [error, setError] = useState('')

@@ -2,40 +2,20 @@
 
 namespace App\Notifications;
 
-use App\Models\Order;
-use Illuminate\Bus\Queueable;
-use Illuminate\Notifications\Messages\BroadcastMessage;
-use Illuminate\Notifications\Notification;
-
-class OrderDeadlineChangedNotification extends Notification
+class OrderDeadlineChangedNotification extends OrderCustomerNotification
 {
-    use Queueable;
-
-    public function __construct(private readonly Order $order) {}
-
-    public function via(object $notifiable): array
+    protected function kind(): string
     {
-        return ['database', 'broadcast'];
+        return 'deadline_changed';
     }
 
-    public function toDatabase(object $notifiable): array
+    protected function title(): string
     {
-        return [
-            'kind' => 'deadline_changed',
-            'title' => 'Estimated pickup time changed',
-            'message' => 'The restaurant updated your estimated pickup time.',
-            'order_id' => $this->order->id,
-            'estimated_ready_at_utc' => $this->order->estimated_ready_at_utc?->utc()->toIso8601String(),
-            'tracking_path' => "/orders/{$this->order->id}",
-        ];
+        return 'Estimated pickup time changed';
     }
 
-    /**
-     * The same fields as the saved notification, so the bell can show it at
-     * once. Laravel adds the notification id and type.
-     */
-    public function toBroadcast(object $notifiable): BroadcastMessage
+    protected function message(): string
     {
-        return new BroadcastMessage($this->toDatabase($notifiable));
+        return "{$this->restaurantName()} updated the estimated pickup time for order #{$this->order->id}.";
     }
 }

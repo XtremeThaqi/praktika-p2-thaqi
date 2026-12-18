@@ -634,4 +634,62 @@ class OrderManagementTest extends TestCase
             ->assertJsonPath('data.station_id', null);
         $this->assertNull(StaffMembership::findOrFail($created->json('data.id'))->station_id);
     }
+
+    public function test_manager_list_puts_new_orders_first_then_active_by_deadline_then_finished(): void
+    {
+        $customer = $this->customer();
+        $ids = [];
+        foreach ([
+            'completed_old' => [Order::STATUS_COMPLETED, -300, 10],
+            'pending_new' => [Order::STATUS_PENDING, -5, null],
+            'ready_late' => [Order::STATUS_READY, -60, -10],
+            'cancelled_new' => [Order::STATUS_CANCELLED, -2, 20],
+            'accepted_later' => [Order::STATUS_ACCEPTED, -3, 40],
+            'pending_old' => [Order::STATUS_PENDING, -20, null],
+            'preparing_soon' => [Order::STATUS_PREPARING, -30, 5],
+            'accepted_no_deadline' => [Order::STATUS_ACCEPTED, -1, null],
+            'rejected_mid' => [Order::STATUS_REJECTED, -100, null],
+        ] as $name => [$status, $placedMinutes, $readyMinutes]) {
+            $id = $this->placeOrder($customer);
+            Order::whereKey($id)->update([
+                'status' => $status,
+                'created_at' => now()->addMinutes($placedMinutes),
+                'estimated_ready_at_utc' => $readyMinutes === null ? null : now()->addMinutes($readyMinutes)->utc(),
+            ]);
+            $ids[$name] = $id;
+        }
+
+        $listed = $this->actingAs($this->manager)
+            ->getJson("/api/manage/branches/{$this->branch->id}/orders")
+            ->assertOk()
+            ->json('data.*.id');
+
+        $this->assertSame([
+            $ids['pending_old'],
+            $ids['pending_new'],
+            $ids['ready_late'],
+            $ids['preparing_soon'],
+            $ids['accepted_later'],
+            $ids['accepted_no_deadline'],
+            $ids['cancelled_new'],
+            $ids['rejected_mid'],
+            $ids['completed_old'],
+        ], $listed);
+    }
+
+    public function test_api_not_found_answers_are_generic_and_never_name_a_model(): void
+    {
+        $orderId = $this->placeOrder($this->customer());
+        $stranger = $this->customer();
+
+        $missing = $this->actingAs($stranger)->getJson('/api/orders/999999')->assertNotFound();
+        $someoneElses = $this->actingAs($stranger)->getJson("/api/orders/{$orderId}")->assertNotFound();
+        $this->assertSame(['message' => 'Not found.'], $missing->json());
+        $this->assertSame($missing->json(), $someoneElses->json());
+
+        $this->actingAs($this->manager)->getJson($this->managerUrl(999999))
+            ->assertNotFound()
+            ->assertExactJson(['message' => 'Not found.']);
+        $this->getJson('/api/no-such-endpoint')->assertNotFound()->assertExactJson(['message' => 'Not found.']);
+    }
 }

@@ -24,6 +24,18 @@ export function isCompletePickupCode(value: string): boolean {
     && [...normalized].every((character) => PICKUP_CODE_ALPHABET.includes(character))
 }
 
+/**
+ * The pickup code in a scanned QR, or null when the QR holds something else,
+ * such as a web address. Stricter than typing: after spaces and dashes are
+ * removed, exactly a full code must be left.
+ */
+export function pickupCodeFromScan(text: string): string | null {
+  const compact = text.trim().replace(/[\s-]/g, '')
+  if (compact.length !== PICKUP_CODE_LENGTH || !/^[a-z0-9]+$/i.test(compact)) return null
+  const normalized = normalizePickupCode(compact)
+  return isCompletePickupCode(normalized) ? normalized : null
+}
+
 /** Groups the code in fours so it is easier to read aloud and type. */
 export function formatPickupCode(value: string): string {
   const normalized = normalizePickupCode(value)
