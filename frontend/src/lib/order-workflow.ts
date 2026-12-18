@@ -57,12 +57,6 @@ export function canMarkReady(summary: PreparationSummary): boolean {
   return summary.items_total > 0 && summary.all_items_completed && summary.packaging_confirmed
 }
 
-export function nextPreparationAction(status: PreparationStatus): 'in_progress' | 'completed' | null {
-  if (status === 'pending') return 'in_progress'
-  if (status === 'in_progress') return 'completed'
-  return null
-}
-
 function localDateTimeValue(ms: number): string {
   const date = new Date(ms)
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)

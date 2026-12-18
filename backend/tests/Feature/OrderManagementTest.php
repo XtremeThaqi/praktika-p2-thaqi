@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\MenuCategory;
 use App\Models\OpeningHour;
 use App\Models\Order;
+use App\Models\OrderStatusHistory;
 use App\Models\PickupSlot;
 use App\Models\Product;
 use App\Models\ReadyTimeHistory;
@@ -691,5 +692,98 @@ class OrderManagementTest extends TestCase
             ->assertNotFound()
             ->assertExactJson(['message' => 'Not found.']);
         $this->getJson('/api/no-such-endpoint')->assertNotFound()->assertExactJson(['message' => 'Not found.']);
+    }
+
+    public function test_kitchen_finishes_a_pending_item_in_one_step_and_packs_and_readies_together(): void
+    {
+        $orderId = $this->placeOrder($this->customer(), [$this->grillProduct, $this->drinkProduct]);
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($orderId, '/accept'), ['estimated_ready_at' => $this->readyAt()])
+            ->assertOk();
+        $this->actingAs($this->kitchenAll)->postJson($this->kitchenUrl($orderId, '/start'))->assertOk();
+
+        $items = Order::findOrFail($orderId)->items()->get();
+        foreach ($items as $item) {
+            $this->actingAs($this->kitchenAll)
+                ->patchJson($this->kitchenUrl($orderId, "/items/{$item->id}"), ['status' => 'completed'])
+                ->assertOk();
+        }
+        $first = $items->first()->fresh();
+        $this->assertSame('completed', $first->preparation_status);
+        $this->assertNotNull($first->preparation_started_at_utc);
+        $this->assertSame($this->kitchenAll->id, $first->completed_by);
+        $this->assertDatabaseHas('order_item_preparation_events', ['order_item_id' => $first->id, 'from_status' => 'pending', 'to_status' => 'completed']);
+
+        $this->actingAs($this->kitchenAll)
+            ->patchJson($this->kitchenUrl($orderId, "/items/{$first->id}"), ['status' => 'completed'])
+            ->assertStatus(409);
+
+        // Without the flag, ready still needs packaging first.
+        $this->actingAs($this->kitchenAll)->postJson($this->kitchenUrl($orderId, '/ready'))->assertStatus(409);
+
+        // The kitchen screen loads every active ticket on one page.
+        $this->actingAs($this->kitchenAll)
+            ->getJson("/api/kitchen/branches/{$this->branch->id}/orders?per_page=100")
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $orderId)
+            ->assertJsonPath('meta.counts.preparing', 1);
+        $this->actingAs($this->kitchenAll)
+            ->getJson("/api/kitchen/branches/{$this->branch->id}/orders?per_page=101")
+            ->assertUnprocessable();
+
+        $this->actingAs($this->kitchenAll)
+            ->postJson($this->kitchenUrl($orderId, '/ready'), ['confirm_packaging' => true])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'ready')
+            ->assertJsonPath('data.packaging_confirmed_by.id', $this->kitchenAll->id);
+    }
+
+    public function test_packed_and_ready_still_needs_every_item_completed(): void
+    {
+        $orderId = $this->placeOrder($this->customer(), [$this->grillProduct, $this->drinkProduct]);
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($orderId, '/accept'), ['estimated_ready_at' => $this->readyAt()])
+            ->assertOk();
+        $this->actingAs($this->kitchenAll)->postJson($this->kitchenUrl($orderId, '/start'))->assertOk();
+
+        $this->actingAs($this->kitchenAll)
+            ->postJson($this->kitchenUrl($orderId, '/ready'), ['confirm_packaging' => true])
+            ->assertStatus(409);
+        $order = Order::findOrFail($orderId);
+        $this->assertSame('preparing', $order->status);
+        $this->assertNull($order->packaging_confirmed_at_utc);
+    }
+
+    public function test_manager_can_list_only_the_orders_finished_today(): void
+    {
+        $customer = $this->customer();
+        $yesterday = $this->placeOrder($customer);
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($yesterday, '/reject'), ['reason' => 'Closed early yesterday'])
+            ->assertOk();
+        // Rejected just before midnight in the branch's time zone (Belgrade, UTC+1 in November).
+        OrderStatusHistory::where('order_id', $yesterday)->where('to_status', 'rejected')
+            ->update(['changed_at_utc' => Carbon::parse('2026-11-18 23:59:00', 'Europe/Belgrade')->utc()]);
+
+        $today = $this->placeOrder($customer);
+        $this->actingAs($this->manager)
+            ->postJson($this->managerUrl($today, '/reject'), ['reason' => 'Out of ingredients today'])
+            ->assertOk();
+        $open = $this->placeOrder($customer);
+
+        $this->actingAs($this->manager)
+            ->getJson("/api/manage/branches/{$this->branch->id}/orders?finished=today&per_page=100")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $today)
+            ->assertJsonMissingPath('data.0.customer.email');
+        $this->actingAs($this->manager)
+            ->getJson("/api/manage/branches/{$this->branch->id}/orders?per_page=101")
+            ->assertUnprocessable();
+        $this->actingAs($this->manager)
+            ->getJson("/api/manage/branches/{$this->branch->id}/orders?finished=week")
+            ->assertUnprocessable();
+
+        $this->assertSame('pending', Order::findOrFail($open)->status, 'an open order is never listed as finished');
     }
 }
