@@ -16,6 +16,7 @@ import { subscribeToKitchenOrders, subscribeToRealtimeState } from '../lib/realt
 import { createCoalescedRunner, didReconnect, type ConnectionState } from '../lib/realtime-state'
 import { formatInZone, nextPreparationAction, preparationLabel, serverClockOffset, statusLabel } from '../lib/order-workflow'
 import { byDeadline, deadlineTimer, kitchenStep, pickupLine } from '../lib/staff-display'
+import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
 type KitchenFilter = 'active' | 'accepted' | 'preparing' | 'ready'
 
@@ -37,6 +38,7 @@ export function KitchenOrdersPage() {
   const [now, setNow] = useState(() => Date.now())
   const [clockOffset, setClockOffset] = useState(0)
   const [connection, setConnection] = useState<ConnectionState>('reconnecting')
+  useDocumentTitle(pageTitle('Kitchen', branch?.name))
   const requestId = useRef(0)
   const previousConnection = useRef<ConnectionState | null>(null)
   const membership = user?.memberships.find((entry) => entry.branch_id === id && entry.role === 'kitchen')

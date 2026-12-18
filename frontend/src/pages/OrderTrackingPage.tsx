@@ -16,10 +16,11 @@ import {
   type ConnectionState,
 } from '../lib/realtime-state'
 import { serverClockOffset } from '../lib/order-workflow'
-import { formatCustomerTimeOrDate, orderCardTitle, paymentPresentation } from '../lib/customer-display'
+import { formatCustomerTimeOrDate, orderCardTitle, paymentPresentation, pickupInstructionsFor } from '../lib/customer-display'
 import { orderProgress, stageStateLabel, type ProgressStageState } from '../lib/order-progress'
 import { cancelRefusedMessage, canCustomerCancel, liveIndicator, orderActivity, pickupTimeCard, trackingSummary, type TrackingTone } from '../lib/order-tracking'
 import { euro } from '../lib/public-menu'
+import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
 /** While live updates are down, try the socket again and re-read the order this often. */
 const RETRY_INTERVAL_MS = 15_000
@@ -79,6 +80,7 @@ const CARD_TONE: Record<TrackingTone, string> = {
 export function OrderTrackingPage() {
   const { orderId } = useParams()
   const id = Number(orderId)
+  useDocumentTitle(Number.isInteger(id) && id > 0 ? pageTitle(`Order #${id}`) : pageTitle('Order'))
   const [order, setOrder] = useState<CustomerOrderDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -346,7 +348,7 @@ export function OrderTrackingPage() {
           idPrefix="order"
           title={stopped || summary.tone === 'done' ? `${order.branch.name} branch` : 'Where to collect'}
           subtitle={stopped || summary.tone === 'done' ? undefined : order.branch.name}
-          instructions={stopped || summary.tone === 'done' ? null : order.branch.pickup_instructions}
+          instructions={stopped || summary.tone === 'done' ? null : pickupInstructionsFor(order.branch.pickup_instructions, order.payment?.status)}
         />}
 
         <section aria-labelledby="preparation-heading" className="rounded-sofra border border-sofra-line bg-sofra-field p-5">

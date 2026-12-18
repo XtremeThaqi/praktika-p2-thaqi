@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { ManagementActionDialog } from '../components/ManagementActionDialog'
 import { Feedback, Field } from '../components/ManagementUI'
+import { DEMO_READ_ONLY_ID, DemoReadOnlyNotice } from '../components/DemoReadOnlyNotice'
 import { EmptyState } from '../components/ui/EmptyState'
 import { PageHeader, SectionHeader } from '../components/ui/PageHeader'
 import { StaffNav } from '../components/ui/StaffNav'
@@ -11,7 +12,10 @@ import { accountKind, membershipLabels, resultsLabel, suspendBlockedReason, user
 import { management } from '../lib/management'
 import { errorMessage, ui } from '../lib/management-ui'
 import { formatDate } from '../lib/time-format'
+import { isDemoSite } from '../lib/demo'
+import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
+const demoSite = isDemoSite(import.meta.env.VITE_SOFRA_DEMO)
 const emptyFilters: UserFilters = { search: '', status: '', type: '', page: 1 }
 
 function shortDate(iso: string | null): string {
@@ -65,6 +69,7 @@ export function AdminUsersPage() {
   const [reloadKey, setReloadKey] = useState(0)
   const [action, setAction] = useState<{ kind: 'suspend' | 'reactivate'; account: AdminUser } | null>(null)
   const requestId = useRef(0)
+  useDocumentTitle(pageTitle('User accounts'))
 
   useEffect(() => {
     if (!isAdmin) return
@@ -129,6 +134,7 @@ export function AdminUsersPage() {
         meta={!loading && !error ? <span>{resultsLabel(meta.total)}{filtered ? ' match these filters' : ''}</span> : undefined}
       />
     </div>
+    {demoSite && <DemoReadOnlyNotice>The demo administrator can look at everything but change nothing, because everyone shares this demo.</DemoReadOnlyNotice>}
 
     <form className={`${ui.card} mt-6`} onSubmit={applySearch} role="search" aria-labelledby="find-accounts-title">
       <SectionHeader id="find-accounts-title" title="Find accounts" />
@@ -163,7 +169,7 @@ export function AdminUsersPage() {
 
     {!loading && !error && accounts.length > 0 && <section className="mt-8" aria-labelledby="accounts-title">
       <SectionHeader id="accounts-title" title="Accounts" />
-      <ul className="mt-4 grid gap-4 lg:grid-cols-2">
+      <fieldset disabled={demoSite} aria-describedby={demoSite ? DEMO_READ_ONLY_ID : undefined} className="min-w-0"><ul className="mt-4 grid gap-4 lg:grid-cols-2">
         {accounts.map((account) => <UserRow
           key={account.id}
           account={account}
@@ -172,7 +178,7 @@ export function AdminUsersPage() {
           onSuspend={() => { setSuccess(''); setAction({ kind: 'suspend', account }) }}
           onReactivate={() => { setSuccess(''); setAction({ kind: 'reactivate', account }) }}
         />)}
-      </ul>
+      </ul></fieldset>
       {meta.last_page > 1 && <nav aria-label="Account pages" className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <button type="button" className={ui.secondary} disabled={meta.current_page <= 1} onClick={() => setFilters({ ...filters, page: meta.current_page - 1 })}>Previous</button>
         <span className="text-sm tabular-nums text-sofra-muted">Page {meta.current_page} of {meta.last_page}</span>

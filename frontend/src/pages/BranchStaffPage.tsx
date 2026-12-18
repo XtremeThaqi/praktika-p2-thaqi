@@ -2,18 +2,23 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { ManagementActionDialog } from '../components/ManagementActionDialog'
+import { DEMO_READ_ONLY_ID, DemoReadOnlyNotice } from '../components/DemoReadOnlyNotice'
 import { Feedback, Field } from '../components/ManagementUI'
 import { EmptyState } from '../components/ui/EmptyState'
 import { PageHeader, SectionHeader } from '../components/ui/PageHeader'
 import { StaffNav } from '../components/ui/StaffNav'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { ApiError } from '../lib/api'
+import { isDemoSite } from '../lib/demo'
 import { management, type Branch } from '../lib/management'
 import { errorMessage, ui } from '../lib/management-ui'
 import { menu, type Station } from '../lib/menu'
 import { assignableRoles, canEditMember, roleLabel, rosterSummary, sortRoster, staffEmailError, type StaffMember, type StaffRole } from '../lib/staff-roster'
+import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
 type Draft = { role: StaffRole; station_id: number | null }
+
+const demoSite = isDemoSite(import.meta.env.VITE_SOFRA_DEMO)
 
 function StationSelect({ stations, value, onChange, disabled }: { stations: Station[]; value: number | null; onChange: (value: number | null) => void; disabled?: boolean }) {
   return <select className={ui.input} value={value ?? ''} disabled={disabled} onChange={(event) => onChange(event.target.value ? Number(event.target.value) : null)}>
@@ -94,6 +99,7 @@ export function BranchStaffPage() {
   const [toggling, setToggling] = useState<StaffMember | null>(null)
   const requestId = useRef(0)
   const emailRef = useRef<HTMLInputElement>(null)
+  useDocumentTitle(pageTitle('Staff', branch?.name))
 
   useEffect(() => {
     if (!Number.isInteger(id) || id < 1 || !canManage) return
@@ -212,6 +218,9 @@ export function BranchStaffPage() {
       />
     </div>
 
+    {demoSite && <DemoReadOnlyNotice>Everyone shares this demo, so nobody can be added to the branch or have their access changed here.</DemoReadOnlyNotice>}
+
+    <fieldset disabled={demoSite} aria-describedby={demoSite ? DEMO_READ_ONLY_ID : undefined} className="min-w-0">
     <form className={`${ui.card} mt-6`} onSubmit={(event) => void addStaff(event)} noValidate aria-labelledby="add-staff-title">
       <SectionHeader id="add-staff-title" title="Add someone" description="They sign in with their own account. Every change is recorded in the audit log." />
       <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto] lg:items-start">
@@ -229,13 +238,14 @@ export function BranchStaffPage() {
         <button className={`${ui.primary} sm:col-span-2 sm:justify-self-start lg:col-span-1 lg:mt-7`} disabled={busy}>{busy ? 'Saving…' : 'Add to branch'}</button>
       </div>
     </form>
+    </fieldset>
 
     <div className="mt-6 space-y-2"><Feedback error={error} success={success} /></div>
 
     {loading && <p role="status" className="mt-10 text-sm text-sofra-muted">Loading staff…</p>}
     {!loading && error && !branch && <EmptyState className="mt-8" eyebrow="Staff unavailable" title="The staff list could not be loaded." description={error} action={<button type="button" className={ui.secondary} onClick={() => setReloadKey((value) => value + 1)}>Try again</button>} />}
 
-    {!loading && branch && <section className="mt-8" aria-labelledby="staff-list-title">
+    {!loading && branch && <fieldset disabled={demoSite} aria-describedby={demoSite ? DEMO_READ_ONLY_ID : undefined} className="min-w-0"><section className="mt-8" aria-labelledby="staff-list-title">
       <SectionHeader id="staff-list-title" title="People with access" />
       {roster.length === 0
         ? <p className="mt-4 text-sm text-sofra-muted">No one has access to this branch yet.</p>
@@ -252,7 +262,7 @@ export function BranchStaffPage() {
             onToggle={() => { setSuccess(''); setError(''); setToggling(member) }}
           />)}
         </ul>}
-    </section>}
+    </section></fieldset>}
 
     {toggling && <ManagementActionDialog
       title={toggling.is_active ? `Turn off ${toggling.user.name}'s access?` : `Turn ${toggling.user.name}'s access back on?`}

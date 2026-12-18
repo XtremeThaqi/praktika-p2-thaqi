@@ -59,6 +59,7 @@ export {
   formatPickupCode,
   isCompletePickupCode,
   normalizePickupCode,
+  pickupCodeFromScan,
   pickupCodeMessage,
 } from './pickup-code'
 
