@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { byDeadline, deadlineTimer, formatDuration, itemPreparationLabel, kitchenStep, managerPaymentLabel, pickupLine } from '../src/lib/staff-display.ts'
+import { byDeadline, deadlineTimer, formatDuration, itemPreparationLabel, managerPaymentLabel, pickupLine } from '../src/lib/staff-display.ts'
 
 const now = Date.parse('2026-12-06T16:00:00Z') // 17:00 in Belgrade
 
@@ -47,17 +47,6 @@ test('ASAP orders never read "Not set"; scheduled ones show their time', () => {
   assert.equal(pickupLine('scheduled', '2026-12-07T09:30:00Z', 'Europe/Belgrade', now), 'Pickup tomorrow 10:30')
   assert.equal(pickupLine('scheduled', '2026-12-09T09:30:00Z', 'Europe/Belgrade', now), 'Pickup 9 Dec, 10:30')
   assert.equal(pickupLine('scheduled', null, 'Europe/Belgrade', now), 'Scheduled pickup')
-})
-
-test('a kitchen card has one next step, following the same rules as the API', () => {
-  const prep = (overrides) => ({ items_total: 2, all_items_completed: false, packaging_confirmed: false, ...overrides })
-  assert.equal(kitchenStep({ status: 'accepted', preparation: prep() }), 'start')
-  assert.equal(kitchenStep({ status: 'preparing', preparation: prep() }), 'items')
-  assert.equal(kitchenStep({ status: 'preparing', preparation: prep({ all_items_completed: true }) }), 'packaging')
-  assert.equal(kitchenStep({ status: 'preparing', preparation: prep({ all_items_completed: true, packaging_confirmed: true }) }), 'ready')
-  assert.equal(kitchenStep({ status: 'preparing', preparation: prep({ items_total: 0, all_items_completed: true, packaging_confirmed: true }) }), 'items', 'An empty order is never offered Mark ready.')
-  assert.equal(kitchenStep({ status: 'ready', preparation: prep() }), 'done')
-  assert.equal(kitchenStep({ status: 'completed', preparation: prep() }), null)
 })
 
 test('orders are sorted by deadline, earliest first, without a deadline last', () => {

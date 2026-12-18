@@ -88,26 +88,40 @@ export type OrderPage = {
 }
 
 const data = async <T>(url: string, options: RequestInit = {}): Promise<T> => (await request<{ data: T }>(url, options)).data
-const query = (statuses?: string[], page = 1) => {
-  const params = new URLSearchParams({ page: String(page) })
+const query = (statuses?: string[], page = 1, extra: Record<string, string> = {}) => {
+  const params = new URLSearchParams({ page: String(page), ...extra })
   if (statuses?.length) params.set('status', statuses.join(','))
   return `?${params.toString()}`
 }
 const managerPath = (branch: number, suffix = '') => `/api/manage/branches/${branch}/orders${suffix}`
 const kitchenPath = (branch: number, suffix = '') => `/api/kitchen/branches/${branch}/orders${suffix}`
+/** keepalive lets a step that waited for its undo window finish while the page closes. */
+type Send = { keepalive?: boolean }
+const post = (body: unknown, send: Send = {}): RequestInit => ({ method: 'POST', body: body === undefined ? undefined : JSON.stringify(body), keepalive: send.keepalive })
+
+export const ACTIVE_MANAGER_STATUSES = ['pending', 'accepted', 'preparing', 'ready']
+/** Enough for a busy evening on one screen; the API allows up to 100. */
+export const STAFF_PAGE_SIZE = 100
 
 export const orderManagement = {
   managerOrders: (branch: number, statuses?: string[], page = 1) => request<OrderPage>(managerPath(branch, query(statuses, page))),
+  /** Everything still open, on one page. */
+  managerActiveOrders: (branch: number) => request<OrderPage>(managerPath(branch, query(ACTIVE_MANAGER_STATUSES, 1, { per_page: String(STAFF_PAGE_SIZE) }))),
+  /** Completed, rejected and cancelled since midnight in the branch's time zone. */
+  managerFinishedToday: (branch: number) => request<OrderPage>(managerPath(branch, query(undefined, 1, { finished: 'today', per_page: String(STAFF_PAGE_SIZE) }))),
   managerOrder: (branch: number, order: number) => data<ManagedOrder>(managerPath(branch, `/${order}`)),
-  accept: (branch: number, order: number, estimatedReadyAt: string) => data<ManagedOrder>(managerPath(branch, `/${order}/accept`), { method: 'POST', body: JSON.stringify({ estimated_ready_at: estimatedReadyAt }) }),
-  reject: (branch: number, order: number, reason: string) => data<ManagedOrder>(managerPath(branch, `/${order}/reject`), { method: 'POST', body: JSON.stringify({ reason }) }),
-  cancel: (branch: number, order: number, reason: string) => data<ManagedOrder>(managerPath(branch, `/${order}/cancel`), { method: 'POST', body: JSON.stringify({ reason }) }),
+  accept: (branch: number, order: number, estimatedReadyAt: string, send?: Send) => data<ManagedOrder>(managerPath(branch, `/${order}/accept`), post({ estimated_ready_at: estimatedReadyAt }, send)),
+  reject: (branch: number, order: number, reason: string) => data<ManagedOrder>(managerPath(branch, `/${order}/reject`), post({ reason })),
+  cancel: (branch: number, order: number, reason: string) => data<ManagedOrder>(managerPath(branch, `/${order}/cancel`), post({ reason })),
   updateEstimatedReady: (branch: number, order: number, estimatedReadyAt: string, reason: string) => data<ManagedOrder>(managerPath(branch, `/${order}/estimated-ready-at`), { method: 'PATCH', body: JSON.stringify({ estimated_ready_at: estimatedReadyAt, reason }) }),
 
   kitchenOrders: (branch: number, statuses?: string[], page = 1) => request<OrderPage>(kitchenPath(branch, query(statuses, page))),
+  /** Every accepted, preparing and ready ticket (this station's, for a station cook) on one page. */
+  kitchenActiveOrders: (branch: number) => request<OrderPage>(kitchenPath(branch, query(undefined, 1, { per_page: String(STAFF_PAGE_SIZE) }))),
   kitchenOrder: (branch: number, order: number) => data<ManagedOrder>(kitchenPath(branch, `/${order}`)),
-  startPreparation: (branch: number, order: number) => data<ManagedOrder>(kitchenPath(branch, `/${order}/start`), { method: 'POST' }),
-  updateItem: (branch: number, order: number, item: number, status: 'in_progress' | 'completed') => data<ManagedOrder>(kitchenPath(branch, `/${order}/items/${item}`), { method: 'PATCH', body: JSON.stringify({ status }) }),
-  confirmPackaging: (branch: number, order: number) => data<ManagedOrder>(kitchenPath(branch, `/${order}/packaging`), { method: 'POST' }),
-  markReady: (branch: number, order: number) => data<ManagedOrder>(kitchenPath(branch, `/${order}/ready`), { method: 'POST' }),
+  startPreparation: (branch: number, order: number, send?: Send) => data<ManagedOrder>(kitchenPath(branch, `/${order}/start`), post(undefined, send)),
+  /** "completed" works straight from pending: one tap per item. */
+  updateItem: (branch: number, order: number, item: number, status: 'in_progress' | 'completed', send: Send = {}) => data<ManagedOrder>(kitchenPath(branch, `/${order}/items/${item}`), { method: 'PATCH', body: JSON.stringify({ status }), keepalive: send.keepalive }),
+  /** Confirms packaging and marks the order ready in one step. */
+  packedAndReady: (branch: number, order: number, send?: Send) => data<ManagedOrder>(kitchenPath(branch, `/${order}/ready`), post({ confirm_packaging: true }, send)),
 }

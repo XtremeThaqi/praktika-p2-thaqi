@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  canConfirmPickupHandover,
-  canRecordPickupPayment,
+  canHandOverNow,
+  handoverLabel,
   formatPickupCode,
   isCompletePickupCode,
   normalizePickupCode,
@@ -61,17 +61,18 @@ test('formats the code in readable groups of four', () => {
   assert.equal(formatPickupCode('abcd1234efgh5678jkmnpqrs'), 'ABCD 1234 EFGH 5678 JKMN PQRS')
 })
 
-test('records payment only for a ready unpaid order', () => {
-  assert.equal(canRecordPickupPayment(order()), true)
-  assert.equal(canRecordPickupPayment(order({ payment: { status: 'paid' } })), false)
-  assert.equal(canRecordPickupPayment(order({ status: 'preparing' })), false)
-  assert.equal(canRecordPickupPayment(order({ payment: null })), false)
+test('a checked code hands a ready order over in one step, paid or not', () => {
+  assert.equal(canHandOverNow(order()), true)
+  assert.equal(canHandOverNow(order({ payment: { status: 'paid' } })), true)
+  assert.equal(canHandOverNow(order({ status: 'preparing' })), false)
+  assert.equal(canHandOverNow(order({ status: 'completed', payment: { status: 'paid' } })), false)
+  assert.equal(canHandOverNow(order({ payment: null })), false, 'an order without a payment record cannot be charged')
 })
 
-test('allows handover only for a ready paid order', () => {
-  assert.equal(canConfirmPickupHandover(order({ payment: { status: 'paid' } })), true)
-  assert.equal(canConfirmPickupHandover(order()), false)
-  assert.equal(canConfirmPickupHandover(order({ status: 'completed', payment: { status: 'paid' } })), false)
+test('the handover button names the amount it takes', () => {
+  const euro = (cents) => `€${(cents / 100).toFixed(2)}`
+  assert.equal(handoverLabel(order({ total_cents: 1250, payment: { status: 'unpaid', amount_cents: 1250 } }), euro), 'Take €12.50 & hand over')
+  assert.equal(handoverLabel(order({ payment: { status: 'paid', amount_cents: 1250 } }), euro), 'Hand over order')
 })
 
 test('explains why a pickup code is shown, used or unavailable', () => {

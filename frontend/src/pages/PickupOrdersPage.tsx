@@ -14,9 +14,9 @@ import { errorMessage, ui } from '../lib/management-ui'
 import { formatInZone, serverClockOffset, statusLabel } from '../lib/order-workflow'
 import { byDeadline, pickupLine } from '../lib/staff-display'
 import {
-  canConfirmPickupHandover,
-  canRecordPickupPayment,
+  canHandOverNow,
   formatPickupCode,
+  handoverLabel,
   isCompletePickupCode,
   normalizePickupCode,
   pickupStation,
@@ -161,7 +161,7 @@ export function PickupOrdersPage() {
       const order = await pickupStation.verify(id, normalized)
       setVerified(order)
       setVerifiedCode(normalized)
-      setSuccess(`Pickup code verified for order #${order.id}. Verifying does not complete the order.`)
+      setSuccess(`Code matches order #${order.id}.`)
     } catch (cause) {
       setVerified(null)
       setVerifiedCode('')
@@ -175,36 +175,23 @@ export function PickupOrdersPage() {
     }
   }
 
-  async function recordPayment(order: PickupOrder) {
-    if (busyOrder !== null) return
-    setBusyOrder(order.id)
-    setError('')
-    setSuccess('')
-    try {
-      const updated = await pickupStation.recordPayment(id, order.id)
-      setVerified(updated)
-      setSuccess(`Payment recorded for order #${order.id}. Confirm the handover when the customer receives the order.`)
-      await load()
-    } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 409) await load()
-      setError(errorMessage(cause))
-    } finally {
-      setBusyOrder(null)
-    }
-  }
-
-  async function confirmHandover(order: PickupOrder) {
+  // The checked code is the confirmation: one tap takes the payment (if unpaid) and hands over, in one server step.
+  async function handOver(order: PickupOrder) {
     if (busyOrder !== null || !verifiedCode) return
     setBusyOrder(order.id)
     setError('')
     setSuccess('')
+    const wasPaid = order.payment?.status === 'paid'
     try {
-      const updated = await pickupStation.handover(id, order.id, verifiedCode)
+      const updated = await pickupStation.payAndHandover(id, order.id, verifiedCode)
       setVerified(updated)
       setVerifiedCode('')
       setCodeInput('')
-      setSuccess(`Order #${order.id} was handed over and completed. This pickup code cannot be reused.`)
+      setSuccess(wasPaid
+        ? `Order #${order.id} handed over. The pickup code can’t be used again.`
+        : `${euro(updated.payment?.amount_cents ?? order.total_cents)} taken and order #${order.id} handed over. The pickup code can’t be used again.`)
       await load()
+      codeRef.current?.focus({ preventScroll: true })
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) await load()
       setError(errorMessage(cause))
@@ -234,7 +221,7 @@ export function PickupOrdersPage() {
       <PageHeader
         eyebrow={branch?.restaurant.name ?? 'Pickup'}
         title={branch ? `Pickup · ${branch.name}` : 'Pickup'}
-        description="Check the customer’s code, take payment, then hand the order over."
+        description="Scan or type the customer’s code. When it matches, one tap takes the payment and hands the order over."
         actions={<button className={ui.secondary} disabled={loading} onClick={() => void load()}>{loading ? 'Refreshing…' : 'Refresh'}</button>}
       />
     </div>
@@ -305,10 +292,8 @@ export function PickupOrdersPage() {
       </ul>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        {canRecordPickupPayment(verified) && <button className={`${ui.primary} min-h-14 text-base`} disabled={verifiedBusy || loading} onClick={() => void recordPayment(verified)}>{verifiedBusy ? 'Recording…' : `Take payment · ${euro(verified.total_cents)}`}</button>}
-        {canConfirmPickupHandover(verified) && <button className={`${ui.primary} min-h-14 text-base`} disabled={verifiedBusy || loading} onClick={() => void confirmHandover(verified)}>{verifiedBusy ? 'Completing…' : 'Hand over order'}</button>}
+        {canHandOverNow(verified) && <button className={`${ui.primary} min-h-16 w-full px-8 text-lg sm:w-auto`} disabled={verifiedBusy || loading} onClick={() => void handOver(verified)}>{verifiedBusy ? 'Handing over…' : handoverLabel(verified, euro)}</button>}
         {verified.status === 'completed' && <p role="status" className="border-l-4 border-sofra-success bg-sofra-success-soft px-3 py-2 text-base leading-6 text-sofra-success">Handed over. This code can’t be used again.</p>}
-        {verified.status === 'ready' && verified.payment?.status !== 'paid' && <p className="text-sm text-sofra-muted">Take the payment first, then hand the order over.</p>}
         {verified.status !== 'ready' && verified.status !== 'completed' && <p role="status" className="border-l-4 border-sofra-warning bg-sofra-warning-soft px-3 py-2 text-base leading-6 text-sofra-warning">Not ready yet. You can hand it over once the kitchen marks it ready.</p>}
       </div>
     </section>}

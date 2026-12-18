@@ -683,4 +683,71 @@ class PickupHandoverTest extends TestCase
         $this->assertNotNull(PickupToken::where('order_id', $orderId)->firstOrFail()->used_at_utc);
         $this->assertDatabaseHas('order_status_history', ['order_id' => $orderId, 'to_status' => Order::STATUS_COMPLETED]);
     }
+
+    public function test_one_step_payment_and_handover_records_both_or_nothing(): void
+    {
+        [$orderId, $code] = $this->readyOrder();
+
+        // A wrong code takes no payment either.
+        $this->actingAs($this->pickup)
+            ->postJson($this->pickupUrl("/orders/{$orderId}/handover"), ['code' => 'AAAA-BBBB-CCCC-DDDD-EEEE-FFFF', 'record_payment' => true])
+            ->assertNotFound();
+        $this->assertSame(Payment::STATUS_UNPAID, Order::findOrFail($orderId)->payment()->firstOrFail()->status);
+        $this->assertSame(Order::STATUS_READY, Order::findOrFail($orderId)->status);
+
+        $this->actingAs($this->pickup)
+            ->postJson($this->pickupUrl("/orders/{$orderId}/handover"), ['code' => $code, 'record_payment' => true])
+            ->assertOk()
+            ->assertJsonPath('data.status', Order::STATUS_COMPLETED)
+            ->assertJsonPath('data.payment.status', Payment::STATUS_PAID)
+            ->assertJsonPath('data.payment.recorded_by.id', $this->pickup->id);
+        $this->assertNotNull(PickupToken::where('order_id', $orderId)->firstOrFail()->used_at_utc);
+
+        $this->actingAs($this->pickup)
+            ->postJson($this->pickupUrl("/orders/{$orderId}/handover"), ['code' => $code, 'record_payment' => true])
+            ->assertStatus(409);
+    }
+
+    public function test_one_step_payment_and_handover_sends_one_completed_event_after_commit(): void
+    {
+        [$orderId, $code] = $this->readyOrder();
+
+        Event::swap($this->realEvents);
+        $this->app->instance('events', $this->realEvents);
+        Model::setEventDispatcher($this->realEvents);
+        config(['broadcasting.default' => 'null']);
+        Broadcast::purge('null');
+
+        // What the customer's live page would see when it re-reads the order on the event.
+        $seen = [];
+        Event::listen(OrderStateChanged::class, function (OrderStateChanged $event) use (&$seen) {
+            $order = Order::with('payment')->find($event->orderId);
+            $seen[] = [
+                'change_type' => $event->changeType,
+                'status' => $event->status,
+                'transaction_level' => DB::transactionLevel(),
+                'saved_status' => $order?->status,
+                'saved_payment' => $order?->payment?->status,
+            ];
+        });
+
+        $this->actingAs($this->pickup)
+            ->postJson($this->pickupUrl("/orders/{$orderId}/handover"), ['code' => $code, 'record_payment' => true])
+            ->assertOk();
+
+        $this->assertSame([[
+            'change_type' => 'completed',
+            'status' => Order::STATUS_COMPLETED,
+            'transaction_level' => 0,
+            'saved_status' => Order::STATUS_COMPLETED,
+            'saved_payment' => Payment::STATUS_PAID,
+        ]], $seen);
+
+        // The customer's order page then shows it collected and paid.
+        $this->actingAs($this->customer)
+            ->getJson("/api/orders/{$orderId}")
+            ->assertOk()
+            ->assertJsonPath('data.status', Order::STATUS_COMPLETED)
+            ->assertJsonPath('data.payment.status', Payment::STATUS_PAID);
+    }
 }

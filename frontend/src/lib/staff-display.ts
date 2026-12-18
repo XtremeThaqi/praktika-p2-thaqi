@@ -59,27 +59,6 @@ export function pickupLine(pickupMode: string, requestedPickupAtUtc: string | nu
   return /^\d/.test(when) && !when.includes(',') ? `Pickup at ${when}` : `Pickup ${when}`
 }
 
-type KitchenOrderLike = {
-  status: string
-  preparation: { items_total: number; all_items_completed: boolean; packaging_confirmed: boolean }
-}
-
-export type KitchenStep = 'start' | 'items' | 'packaging' | 'ready' | 'done' | null
-
-/**
- * The one next step for a kitchen card, using the same conditions as the API
- * and the buttons it replaces: start an accepted order; while preparing,
- * finish every item, then confirm packaging, then mark ready.
- */
-export function kitchenStep(order: KitchenOrderLike): KitchenStep {
-  if (order.status === 'accepted') return 'start'
-  if (order.status === 'ready') return 'done'
-  if (order.status !== 'preparing') return null
-  if (!order.preparation.all_items_completed) return 'items'
-  if (!order.preparation.packaging_confirmed) return 'packaging'
-  return order.preparation.items_total > 0 ? 'ready' : 'items'
-}
-
 type Deadlined = { id: number; estimated_ready_at_utc: string | null; requested_pickup_at_utc?: string | null }
 
 /** Earliest deadline first; orders without one go last, then by requested pickup and number. */

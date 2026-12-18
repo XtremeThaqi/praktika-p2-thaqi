@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { ManagementActionDialog } from '../components/ManagementActionDialog'
+import { UndoToast } from '../components/UndoToast'
 import { DEMO_READ_ONLY_ID, DemoReadOnlyNotice } from '../components/DemoReadOnlyNotice'
 import { Feedback, Field } from '../components/ManagementUI'
 import { EmptyState } from '../components/ui/EmptyState'
@@ -9,11 +10,13 @@ import { PageHeader, SectionHeader } from '../components/ui/PageHeader'
 import { StaffNav } from '../components/ui/StaffNav'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { ApiError } from '../lib/api'
+import { applyPending, deferredFailureMessage } from '../lib/deferred-actions'
 import { isDemoSite } from '../lib/demo'
 import { management, type Branch } from '../lib/management'
 import { errorMessage, ui } from '../lib/management-ui'
 import { menu, type Station } from '../lib/menu'
 import { assignableRoles, canEditMember, roleLabel, rosterSummary, sortRoster, staffEmailError, type StaffMember, type StaffRole } from '../lib/staff-roster'
+import { useDeferredActions } from '../lib/use-deferred-actions'
 import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
 type Draft = { role: StaffRole; station_id: number | null }
@@ -180,6 +183,28 @@ export function BranchStaffPage() {
     }
   }
 
+  // Turning access back on is easy to take back, so it needs no dialog: it waits five seconds with Undo.
+  const { pending: pendingAccess, schedule, undo } = useDeferredActions(async (step, cause) => {
+    if (cause) {
+      setSuccess('')
+      setError(deferredFailureMessage(step.verb, cause, 'Their access'))
+    }
+    await refresh()
+  })
+
+  function turnBackOn(member: StaffMember) {
+    setSuccess('')
+    setError('')
+    schedule<StaffMember>({
+      key: String(member.id),
+      group: 'access',
+      label: `${member.user.name} can open this branch again`,
+      verb: `turn ${member.user.name}'s access back on`,
+      apply: (current) => ({ ...current, is_active: true }),
+      send: ({ keepalive }) => management.updateStaff(id, member.id, { is_active: true }, { keepalive }),
+    })
+  }
+
   async function toggle(member: StaffMember) {
     await management.updateStaff(id, member.id, { is_active: !member.is_active })
     await refresh()
@@ -195,7 +220,7 @@ export function BranchStaffPage() {
   }
 
   const roles = assignableRoles(isAdmin)
-  const roster = sortRoster(members)
+  const roster = sortRoster(applyPending(members, pendingAccess))
   const navItems = [
     { label: 'Overview', to: `/manage/branches/${id}/overview` },
     { label: 'Branch', to: `/manage/branches/${id}` },
@@ -259,7 +284,7 @@ export function BranchStaffPage() {
             stations={stations}
             busy={busy}
             onSave={(draft) => save(member, draft)}
-            onToggle={() => { setSuccess(''); setError(''); setToggling(member) }}
+            onToggle={() => { if (!member.is_active) { turnBackOn(member); return } setSuccess(''); setError(''); setToggling(member) }}
           />)}
         </ul>}
     </section></fieldset>}
@@ -275,5 +300,6 @@ export function BranchStaffPage() {
       onConfirm={() => toggle(toggling)}
       onDismiss={() => setToggling(null)}
     />}
+    <UndoToast pending={pendingAccess} onUndo={undo} />
   </main>
 }

@@ -46,12 +46,14 @@ export function formatPickupCode(value: string): string {
   return groups.join(' ')
 }
 
-export function canRecordPickupPayment(order: PickupOrder): boolean {
-  return order.status === 'ready' && order.payment?.status === 'unpaid'
+/** A checked code is the confirmation: a ready order is handed over in one tap, paid or not. */
+export function canHandOverNow(order: PickupOrder): boolean {
+  return order.status === 'ready' && (order.payment?.status === 'paid' || order.payment?.status === 'unpaid')
 }
 
-export function canConfirmPickupHandover(order: PickupOrder): boolean {
-  return order.status === 'ready' && order.payment?.status === 'paid'
+/** "Take €12.50 & hand over", or just "Hand over" once it is paid. */
+export function handoverLabel(order: PickupOrder, money: (cents: number) => string): string {
+  return order.payment?.status === 'paid' ? 'Hand over order' : `Take ${money(order.payment?.amount_cents ?? order.total_cents)} & hand over`
 }
 
 export function pickupCodeMessage(code: PickupCode | null): string {

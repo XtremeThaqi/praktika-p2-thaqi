@@ -23,6 +23,7 @@ class KitchenOrderController extends Controller
         $filters = $request->validate([
             'status' => ['sometimes', 'string', 'max:80'],
             'page' => ['sometimes', 'integer', 'min:1'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
         $stationId = $access->stationId($request->user(), $branch);
         $statuses = $this->statuses($filters['status'] ?? implode(',', Order::ACTIVE_STATUSES));
@@ -45,7 +46,7 @@ class KitchenOrderController extends Controller
             ])
             ->orderBy('estimated_ready_at_utc')
             ->orderBy('id')
-            ->paginate(20);
+            ->paginate((int) ($filters['per_page'] ?? 20));
 
         $counts = array_fill_keys(Order::ACTIVE_STATUSES, 0);
         (clone $query)
@@ -128,7 +129,8 @@ class KitchenOrderController extends Controller
         $stationId = $access->stationId($request->user(), $branch);
         $access->assertOrderVisible($model, $stationId);
 
-        $updated = $workflow->markReady($order, $branch->id, $request->user());
+        $data = $request->validate(['confirm_packaging' => ['sometimes', 'boolean']]);
+        $updated = $workflow->markReady($order, $branch->id, $request->user(), (bool) ($data['confirm_packaging'] ?? false));
 
         return response()->json(['data' => $payload->kitchen($updated, $stationId)]);
     }
