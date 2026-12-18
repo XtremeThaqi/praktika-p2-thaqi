@@ -126,8 +126,9 @@ test('pending changes are applied on top of fresh data from the server', () => {
 test('a failed step says which order, why, and that it was put back', () => {
   const demo = deferredFailureMessage('start order #12', { status: 403, code: 'demo_restricted', message: 'This is switched off in the live demo, because everyone shares it.' })
   assert.match(demo, /^The live demo did not allow this: couldn’t start order #12\./)
-  assert.match(demo, /back how it was/)
-  assert.match(deferredFailureMessage('accept order #4', { status: 409, message: 'Only pending orders can be accepted.' }), /^Couldn’t accept order #4: Only pending orders can be accepted\. The order is back how it was\. The list now shows the latest state\.$/)
+  assert.match(demo, /The order is back to how it was\.$/)
+  assert.match(deferredFailureMessage('turn Arta’s access back on', { status: 500, message: 'Server error.' }, 'Their access'), /Their access is back to how it was\.$/)
+  assert.match(deferredFailureMessage('accept order #4', { status: 409, message: 'Only pending orders can be accepted.' }), /^Couldn’t accept order #4: Only pending orders can be accepted\. The order is back to how it was\. The list now shows the latest state\.$/)
   assert.match(deferredFailureMessage('accept order #4', { status: 0, message: 'x' }), /server could not be reached/)
   assert.match(deferredFailureMessage('accept order #4', null), /The change could not be saved\./)
 })

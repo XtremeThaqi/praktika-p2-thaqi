@@ -54,8 +54,8 @@ export type PickupCode = {
 }
 
 export {
-  canConfirmPickupHandover,
-  canRecordPickupPayment,
+  canHandOverNow,
+  handoverLabel,
   formatPickupCode,
   isCompletePickupCode,
   normalizePickupCode,
@@ -75,8 +75,9 @@ export const pickupStation = {
     (await request<{ data: PickupOrder[] }>(pickupPath(branch, '/orders'))).data,
   verify: (branch: number, code: string) =>
     data<PickupOrder>(pickupPath(branch, '/verify'), { method: 'POST', body: JSON.stringify({ code }) }),
-  recordPayment: (branch: number, order: number) =>
-    data<PickupOrder>(pickupPath(branch, `/orders/${order}/payment`), { method: 'POST' }),
   handover: (branch: number, order: number, code: string) =>
     data<PickupOrder>(pickupPath(branch, `/orders/${order}/handover`), { method: 'POST', body: JSON.stringify({ code }) }),
+  /** Takes the payment (if still unpaid) and hands the order over in one step. */
+  payAndHandover: (branch: number, order: number, code: string) =>
+    data<PickupOrder>(pickupPath(branch, `/orders/${order}/handover`), { method: 'POST', body: JSON.stringify({ code, record_payment: true }) }),
 }
