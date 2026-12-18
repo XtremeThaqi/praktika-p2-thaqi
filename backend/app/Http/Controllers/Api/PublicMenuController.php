@@ -272,6 +272,8 @@ class PublicMenuController extends Controller
                         'closes_at' => substr($hour->closes_at, 0, 5),
                         'closes_next_day' => $hour->closes_next_day,
                     ])->values(),
+                    // How many days ahead a pickup time can be booked; the slots endpoint returns none beyond it.
+                    'advance_booking_days' => (int) $branch->advance_booking_days,
                 ],
                 'categories' => $publicCategories,
             ],
