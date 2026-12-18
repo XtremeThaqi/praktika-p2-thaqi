@@ -5,18 +5,50 @@ import { formatWhenInSentence } from './time-format.ts'
 
 export type DeadlineTimer = { label: string; late: boolean; soon: boolean }
 
-/** "12 min left", "Due now" or "Late by 8 min", shown once per card. */
+/** "8 min", "2 h 15 min", "3 h" or "11 days" for a whole number of minutes. */
+export function formatDuration(totalMinutes: number): string {
+  const minutes = Math.max(0, Math.floor(totalMinutes))
+  if (minutes < 60) return `${minutes} min`
+  if (minutes < 24 * 60) {
+    const hours = Math.floor(minutes / 60)
+    const rest = minutes % 60
+    return rest ? `${hours} h ${rest} min` : `${hours} h`
+  }
+  const days = Math.floor(minutes / (24 * 60))
+  return `${days} ${days === 1 ? 'day' : 'days'}`
+}
+
+/** "12 min left", "Due now" or "Late by 2 h 15 min", shown once per card. */
 export function deadlineTimer(estimatedReadyAtUtc: string | null | undefined, nowMs: number): DeadlineTimer {
   const target = estimatedReadyAtUtc ? Date.parse(estimatedReadyAtUtc) : Number.NaN
   if (!Number.isFinite(target)) return { label: 'No ready time yet', late: false, soon: false }
   const diff = target - nowMs
   if (diff > 0) {
     const minutes = Math.ceil(diff / 60_000)
-    return { label: `${minutes} min left`, late: false, soon: minutes <= 5 }
+    return { label: `${formatDuration(minutes)} left`, late: false, soon: minutes <= 5 }
   }
   const late = Math.floor(-diff / 60_000)
   if (late < 1) return { label: 'Due now', late: false, soon: true }
-  return { label: `Late by ${late} min`, late: true, soon: false }
+  return { label: `Late by ${formatDuration(late)}`, late: true, soon: false }
+}
+
+/** Rejected and cancelled orders were closed without a pickup. */
+export function closedWithoutPickup(status: string): boolean {
+  return status === 'rejected' || status === 'cancelled'
+}
+
+/** Payment line for a manager card: a closed order took no payment, whatever its record says. */
+export function managerPaymentLabel(orderStatus: string, payment: { status: string } | null | undefined): string {
+  if (payment?.status === 'paid') return 'Paid'
+  if (closedWithoutPickup(orderStatus)) return 'No payment taken'
+  return payment ? 'Pay at pickup' : 'No payment record'
+}
+
+/** Item line for a manager card: nothing in a closed order is still "Pending". */
+export function itemPreparationLabel(orderStatus: string, itemStatus: string): string {
+  if (itemStatus === 'completed') return 'Completed'
+  if (closedWithoutPickup(orderStatus)) return 'Not prepared'
+  return itemStatus === 'in_progress' ? 'In progress' : 'Pending'
 }
 
 /** "As soon as possible", "Pickup at 19:00", "Pickup tomorrow 10:30"; never "Not set" for ASAP. */

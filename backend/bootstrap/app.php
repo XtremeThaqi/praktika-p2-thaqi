@@ -5,6 +5,8 @@ use App\Http\Middleware\ProtectDemo;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -22,4 +24,14 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->shouldRenderJsonWhen(fn ($request) => $request->is('api/*') || $request->expectsJson());
+        // One answer for every API 404: a missing record, someone else's record
+        // and an unknown route look the same, and raw model messages such as
+        // "No query results for model [App\Models\Order]" never reach visitors.
+        $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
+            if ($e->getStatusCode() === 404 && $request->is('api/*')) {
+                return response()->json(['message' => 'Not found.'], 404, $e->getHeaders());
+            }
+
+            return null;
+        });
     })->create();

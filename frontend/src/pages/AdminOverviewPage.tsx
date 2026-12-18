@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/context'
+import { DemoReadOnlyNotice } from '../components/DemoReadOnlyNotice'
 import { EmptyState } from '../components/ui/EmptyState'
 import { PageHeader } from '../components/ui/PageHeader'
 import { StaffNav } from '../components/ui/StaffNav'
 import { adminAttention, overviewGroups, type AdminOverview } from '../lib/admin-overview'
+import { isDemoSite } from '../lib/demo'
 import { management } from '../lib/management'
 import { errorMessage, ui } from '../lib/management-ui'
+import { pageTitle, useDocumentTitle } from '../lib/document-title'
+
+const demoSite = isDemoSite(import.meta.env.VITE_SOFRA_DEMO)
 
 export function AdminOverviewPage() {
   const { user } = useAuth()
@@ -16,6 +21,7 @@ export function AdminOverviewPage() {
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
   const requestId = useRef(0)
+  useDocumentTitle(pageTitle('Platform overview'))
 
   useEffect(() => {
     if (!isAdmin) return
@@ -56,6 +62,7 @@ export function AdminOverviewPage() {
         actions={<button type="button" className={ui.secondary} disabled={loading} onClick={() => setReloadKey((value) => value + 1)}>{loading ? 'Loading…' : 'Refresh'}</button>}
       />
     </div>
+    {demoSite && <DemoReadOnlyNotice>The demo administrator can look at everything but change nothing, because everyone shares this demo.</DemoReadOnlyNotice>}
 
     {loading && !overview && <p role="status" className="mt-10 text-sm text-sofra-muted">Loading the overview…</p>}
     {!loading && error && <EmptyState className="mt-8" eyebrow="Overview unavailable" title="The overview could not be loaded." description={error} action={<button type="button" className={ui.secondary} onClick={() => setReloadKey((value) => value + 1)}>Try again</button>} />}

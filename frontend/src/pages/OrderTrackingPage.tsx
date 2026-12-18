@@ -16,10 +16,11 @@ import {
   type ConnectionState,
 } from '../lib/realtime-state'
 import { serverClockOffset } from '../lib/order-workflow'
-import { formatCustomerTimeOrDate, orderCardTitle, paymentPresentation } from '../lib/customer-display'
+import { formatCustomerTimeOrDate, orderCardTitle, paymentPresentation, pickupInstructionsFor } from '../lib/customer-display'
 import { orderProgress, stageStateLabel, type ProgressStageState } from '../lib/order-progress'
 import { cancelRefusedMessage, canCustomerCancel, liveIndicator, orderActivity, pickupTimeCard, trackingSummary, type TrackingTone } from '../lib/order-tracking'
 import { euro } from '../lib/public-menu'
+import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
 /** While live updates are down, try the socket again and re-read the order this often. */
 const RETRY_INTERVAL_MS = 15_000
@@ -79,9 +80,11 @@ const CARD_TONE: Record<TrackingTone, string> = {
 export function OrderTrackingPage() {
   const { orderId } = useParams()
   const id = Number(orderId)
+  useDocumentTitle(Number.isInteger(id) && id > 0 ? pageTitle(`Order #${id}`) : pageTitle('Order'))
   const [order, setOrder] = useState<CustomerOrderDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [notFound, setNotFound] = useState(false)
   const [connection, setConnection] = useState<ConnectionState>('reconnecting')
   const [downSince, setDownSince] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -106,8 +109,11 @@ export function OrderTrackingPage() {
       setOrder(data)
       setClockOffset(serverClockOffset(data.server_time_utc, Date.now()))
       setError('')
+      setNotFound(false)
     } catch (cause) {
-      if (guard.current.isCurrent(request)) setError(errorMessage(cause))
+      if (!guard.current.isCurrent(request)) return
+      setNotFound(cause instanceof ApiError && cause.status === 404)
+      setError(errorMessage(cause))
     } finally {
       if (guard.current.isCurrent(request)) setLoading(false)
     }
@@ -244,6 +250,16 @@ export function OrderTrackingPage() {
     </main>
   }
 
+  if (!order && notFound) {
+    return <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-14 sm:px-6">
+      <h1 className="font-display text-3xl leading-tight text-sofra-teal">We couldn’t find this order</h1>
+      <p className="mt-4 text-base leading-7 text-sofra-muted">It isn’t on this account, or the link is wrong. Every order you placed is listed in your account.</p>
+      <div className="mt-6 flex flex-wrap items-center gap-4">
+        <Link className={buttonStyles({ variant: 'primary' })} to="/account">Go to your orders</Link>
+      </div>
+    </main>
+  }
+
   if (!order) {
     return <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-14 sm:px-6">
       <h1 className="font-display text-3xl leading-tight text-sofra-teal">We couldn’t load order #{id}</h1>
@@ -332,7 +348,7 @@ export function OrderTrackingPage() {
           idPrefix="order"
           title={stopped || summary.tone === 'done' ? `${order.branch.name} branch` : 'Where to collect'}
           subtitle={stopped || summary.tone === 'done' ? undefined : order.branch.name}
-          instructions={stopped || summary.tone === 'done' ? null : order.branch.pickup_instructions}
+          instructions={stopped || summary.tone === 'done' ? null : pickupInstructionsFor(order.branch.pickup_instructions, order.payment?.status)}
         />}
 
         <section aria-labelledby="preparation-heading" className="rounded-sofra border border-sofra-line bg-sofra-field p-5">
