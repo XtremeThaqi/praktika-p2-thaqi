@@ -200,3 +200,34 @@ export function cancelRefusedMessage(status: string, hasPhone: boolean): string 
   }
   return `The restaurant accepted your order just before you cancelled, so it can no longer be cancelled here.${call}`
 }
+
+type SignedInAccount = { name: string; is_platform_admin: boolean; memberships: unknown[] } | null | undefined
+
+export type OrderNotFoundCopy = {
+  title: string
+  body: string
+  /** Set when a staff account is signed in: the page offers to sign out and sign in as the customer. */
+  staffName: string | null
+}
+
+/**
+ * What the order page says when the order can't be opened. Orders open only
+ * for the customer who placed them, and a browser keeps one sign-in for every
+ * tab: signing in as staff in another tab replaces the customer's session. So
+ * a staff account gets a clear way back instead of "this order doesn't exist".
+ */
+export function orderNotFoundCopy(account: SignedInAccount): OrderNotFoundCopy {
+  const staff = Boolean(account && (account.is_platform_admin || account.memberships.length > 0))
+  if (account && staff) {
+    return {
+      title: 'This order is on another account',
+      body: `You’re signed in as ${account.name}, a staff account. Orders open only for the customer who placed them. If you signed in as staff in another tab, this tab was signed in as staff too. Sign in as the customer to see this order.`,
+      staffName: account.name,
+    }
+  }
+  return {
+    title: 'We couldn’t find this order',
+    body: 'It isn’t on this account, or the link is wrong. Every order you placed is listed in your account.',
+    staffName: null,
+  }
+}

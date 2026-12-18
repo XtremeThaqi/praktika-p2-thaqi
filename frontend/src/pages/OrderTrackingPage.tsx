@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useAuth } from '../auth/context'
 import { BranchPickupCard } from '../components/BranchPickupCard'
 import { CancelOrderDialog } from '../components/CancelOrderDialog'
 import { LiveIndicator } from '../components/LiveIndicator'
 import { PickupCodePanel } from '../components/PickupCodePanel'
 import { buttonStyles } from '../components/ui/buttonStyles'
-import { ApiError, cancelCustomerOrder, customerOrder, type CustomerOrderDetail } from '../lib/api'
+import { ApiError, cancelCustomerOrder, customerOrder, me, type CustomerOrderDetail, type Profile } from '../lib/api'
 import { errorMessage } from '../lib/management-ui'
 import { retryRealtimeConnection, subscribeToOrder, subscribeToRealtimeState } from '../lib/realtime'
 import {
@@ -18,7 +19,7 @@ import {
 import { serverClockOffset } from '../lib/order-workflow'
 import { formatCustomerTimeOrDate, orderCardTitle, paymentPresentation, pickupInstructionsFor } from '../lib/customer-display'
 import { orderProgress, stageStateLabel, type ProgressStageState } from '../lib/order-progress'
-import { cancelRefusedMessage, canCustomerCancel, liveIndicator, orderActivity, pickupTimeCard, trackingSummary, type TrackingTone } from '../lib/order-tracking'
+import { cancelRefusedMessage, canCustomerCancel, liveIndicator, orderActivity, orderNotFoundCopy, pickupTimeCard, trackingSummary, type TrackingTone } from '../lib/order-tracking'
 import { euro } from '../lib/public-menu'
 import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
@@ -93,6 +94,25 @@ export function OrderTrackingPage() {
   const [cancelling, setCancelling] = useState(false)
   const [cancelError, setCancelError] = useState('')
   const [cancelNotice, setCancelNotice] = useState('')
+  const { user, signOut } = useAuth()
+  const navigate = useNavigate()
+  const [switching, setSwitching] = useState(false)
+  const [switchError, setSwitchError] = useState('')
+  // Who the server says is signed in, read when the order won't open: another tab may have signed in as someone else.
+  const [signedInAs, setSignedInAs] = useState<Profile | null | undefined>(undefined)
+
+  // Staff signed in on this tab: sign out first, then come back here once the customer signs in.
+  async function signInAsCustomer() {
+    setSwitching(true)
+    setSwitchError('')
+    try {
+      await signOut()
+      navigate('/login', { state: { from: `/orders/${id}` } })
+    } catch {
+      setSwitchError('Could not sign out. Please try again.')
+      setSwitching(false)
+    }
+  }
   const guard = useRef(createLatestRequestGuard())
   const previousConnection = useRef<ConnectionState | null>(null)
   const latestVersion = useRef(0)
@@ -112,7 +132,15 @@ export function OrderTrackingPage() {
       setNotFound(false)
     } catch (cause) {
       if (!guard.current.isCurrent(request)) return
-      setNotFound(cause instanceof ApiError && cause.status === 404)
+      const missing = cause instanceof ApiError && cause.status === 404
+      if (missing) {
+        const account = await me().catch(() => undefined)
+        if (!guard.current.isCurrent(request)) return
+        setSignedInAs(account)
+        // Shown before, but no longer this account's (say, staff signed in in another tab): stop showing it.
+        setOrder(null)
+      }
+      setNotFound(missing)
       setError(errorMessage(cause))
     } finally {
       if (guard.current.isCurrent(request)) setLoading(false)
@@ -251,11 +279,18 @@ export function OrderTrackingPage() {
   }
 
   if (!order && notFound) {
+    const copy = orderNotFoundCopy(signedInAs === undefined ? user : signedInAs)
     return <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-14 sm:px-6">
-      <h1 className="font-display text-3xl leading-tight text-sofra-teal">We couldn’t find this order</h1>
-      <p className="mt-4 text-base leading-7 text-sofra-muted">It isn’t on this account, or the link is wrong. Every order you placed is listed in your account.</p>
+      <h1 className="font-display text-3xl leading-tight text-sofra-teal">{copy.title}</h1>
+      <p className="mt-4 text-base leading-7 text-sofra-muted">{copy.body}</p>
+      {switchError && <p role="alert" className="mt-4 rounded-sofra bg-sofra-error-soft p-4 text-sm leading-6 text-sofra-error">{switchError}</p>}
       <div className="mt-6 flex flex-wrap items-center gap-4">
-        <Link className={buttonStyles({ variant: 'primary' })} to="/account">Go to your orders</Link>
+        {copy.staffName
+          ? <>
+            <button type="button" className={buttonStyles({ variant: 'primary' })} disabled={switching} onClick={() => void signInAsCustomer()}>{switching ? 'Signing out…' : 'Sign in as the customer'}</button>
+            <Link className="sofra-link" to="/account">Stay signed in as {copy.staffName}</Link>
+          </>
+          : <Link className={buttonStyles({ variant: 'primary' })} to="/account">Go to your orders</Link>}
       </div>
     </main>
   }
