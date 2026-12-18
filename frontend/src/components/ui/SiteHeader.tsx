@@ -28,6 +28,8 @@ export function SiteHeader({ mainId }: Props) {
   // Staff workspaces show only the way back to the branches and Sign out.
   const customer = nav.showCustomerLinks
   const authReady = !loading
+  // With items in the cart, signing in or joining leads back to it.
+  const authState = nav.afterSignIn ? { from: nav.afterSignIn } : undefined
 
   async function handleSignOut() {
     setSigningOut(true)
@@ -81,8 +83,8 @@ export function SiteHeader({ mainId }: Props) {
                 </>
               ) : (
                 <>
-                  <NavLink to="/login" className={navLinkClass}>Sign in</NavLink>
-                  <Link to="/register" className={buttonStyles({ variant: 'primary', size: 'sm' })}>Join Sofra</Link>
+                  <NavLink to="/login" state={authState} className={navLinkClass}>Sign in</NavLink>
+                  <Link to="/register" state={authState} className={buttonStyles({ variant: 'primary', size: 'sm' })}>Join Sofra</Link>
                 </>
               ))}
             </nav>
@@ -123,8 +125,8 @@ export function SiteHeader({ mainId }: Props) {
                 </>
               ) : (
                 <div className="mt-2 flex flex-wrap gap-2 border-t border-sofra-line pt-4">
-                  <Link to="/login" onClick={() => setOpen(false)} className={buttonStyles({ variant: 'secondary' })}>Sign in</Link>
-                  <Link to="/register" onClick={() => setOpen(false)} className={buttonStyles({ variant: 'primary' })}>Join Sofra</Link>
+                  <Link to="/login" state={authState} onClick={() => setOpen(false)} className={buttonStyles({ variant: 'secondary' })}>Sign in</Link>
+                  <Link to="/register" state={authState} onClick={() => setOpen(false)} className={buttonStyles({ variant: 'primary' })}>Join Sofra</Link>
                 </div>
               ))}
             </nav>
