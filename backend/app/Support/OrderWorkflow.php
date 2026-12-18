@@ -186,9 +186,11 @@ class OrderWorkflow
                 $item->preparation_status = OrderItem::PREPARATION_IN_PROGRESS;
                 $item->preparation_started_at_utc = now()->utc();
             } elseif ($targetStatus === OrderItem::PREPARATION_COMPLETED) {
-                if ($from !== OrderItem::PREPARATION_IN_PROGRESS) {
-                    throw new ConflictHttpException('Only in-progress items can be completed.');
+                // One tap in the kitchen: a pending item may be finished directly.
+                if ($from !== OrderItem::PREPARATION_IN_PROGRESS && $from !== OrderItem::PREPARATION_PENDING) {
+                    throw new ConflictHttpException('This item is already completed.');
                 }
+                $item->preparation_started_at_utc ??= now()->utc();
                 $item->preparation_status = OrderItem::PREPARATION_COMPLETED;
                 $item->preparation_completed_at_utc = now()->utc();
                 $item->completed_by = $actor->id;
@@ -238,13 +240,21 @@ class OrderWorkflow
         return $order;
     }
 
-    public function markReady(int $orderId, int $branchId, User $actor): Order
+    /**
+     * With $confirmPackaging the kitchen's single "Packed & ready" step confirms
+     * packaging and marks the order ready in the same transaction.
+     */
+    public function markReady(int $orderId, int $branchId, User $actor, bool $confirmPackaging = false): Order
     {
-        $order = DB::transaction(function () use ($orderId, $branchId, $actor) {
+        $order = DB::transaction(function () use ($orderId, $branchId, $actor, $confirmPackaging) {
             $order = $this->lockOrder($orderId, $branchId);
             $this->requireStatus($order, [Order::STATUS_PREPARING], 'Only orders in preparation can be marked ready.');
             $this->assertEveryItemCompleted($order, 'Every item must be completed before the order can be marked ready.');
 
+            if ($order->packaging_confirmed_at_utc === null && $confirmPackaging) {
+                $order->packaging_confirmed_at_utc = now()->utc();
+                $order->packaging_confirmed_by = $actor->id;
+            }
             if ($order->packaging_confirmed_at_utc === null) {
                 throw new ConflictHttpException('Confirm packaging before marking the order ready.');
             }
@@ -294,9 +304,13 @@ class OrderWorkflow
         return $order;
     }
 
-    public function handover(int $orderId, int $branchId, User $actor, string $pickupCode): Order
+    /**
+     * With $recordPayment an unpaid order is marked paid and handed over in the
+     * same transaction, so the counter's single step cannot stop halfway.
+     */
+    public function handover(int $orderId, int $branchId, User $actor, string $pickupCode, bool $recordPayment = false): Order
     {
-        $order = DB::transaction(function () use ($orderId, $branchId, $actor, $pickupCode) {
+        $order = DB::transaction(function () use ($orderId, $branchId, $actor, $pickupCode, $recordPayment) {
             $order = $this->lockOrder($orderId, $branchId);
             $this->requireStatus($order, [Order::STATUS_READY], 'Only ready orders can be handed over.');
             $this->assertEveryItemCompleted($order, 'Every item must be completed before handover.');
@@ -318,6 +332,12 @@ class OrderWorkflow
             }
 
             $payment = $order->payment()->lockForUpdate()->first();
+            if ($recordPayment && $payment?->status === Payment::STATUS_UNPAID) {
+                $payment->status = Payment::STATUS_PAID;
+                $payment->paid_at_utc = now()->utc();
+                $payment->recorded_by = $actor->id;
+                $payment->save();
+            }
             if ($payment === null || $payment->status !== Payment::STATUS_PAID) {
                 throw new ConflictHttpException('Record payment before completing the handover.');
             }

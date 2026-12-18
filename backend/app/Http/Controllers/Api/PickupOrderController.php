@@ -86,9 +86,10 @@ class PickupOrderController extends Controller
 
         $data = $request->validate([
             'code' => ['required', 'string', 'max:64'],
+            'record_payment' => ['sometimes', 'boolean'],
         ]);
 
-        $updated = $workflow->handover($order, $branch->id, $request->user(), $data['code']);
+        $updated = $workflow->handover($order, $branch->id, $request->user(), $data['code'], (bool) ($data['record_payment'] ?? false));
 
         return response()->json(['data' => $payload->pickup($updated)]);
     }

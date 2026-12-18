@@ -23,12 +23,17 @@ class ManagerOrderController extends Controller
         $filters = $request->validate([
             'status' => ['sometimes', 'string', 'max:160'],
             'page' => ['sometimes', 'integer', 'min:1'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'finished' => ['sometimes', 'string', 'in:today'],
         ]);
 
         $query = Order::where('branch_id', $branch->id);
         if (isset($filters['status'])) {
             $statuses = $this->statuses($filters['status']);
             $query->whereIn('status', $statuses);
+        }
+        if (isset($filters['finished'])) {
+            $this->finishedToday($query, $branch);
         }
 
         $page = $query
@@ -43,7 +48,7 @@ class ManagerOrderController extends Controller
                 'packagingConfirmedBy:id,name',
             ])
             ->tap(fn ($query) => $this->orderForWork($query))
-            ->paginate(20);
+            ->paginate((int) ($filters['per_page'] ?? 20));
 
         $counts = array_fill_keys(Order::ALL_STATUSES, 0);
         Order::where('branch_id', $branch->id)
@@ -64,6 +69,22 @@ class ManagerOrderController extends Controller
                 'server_time_utc' => now()->utc()->toIso8601String(),
             ],
         ]);
+    }
+
+    /**
+     * Completed, rejected or cancelled since midnight in the branch's own time
+     * zone, judged by the status change that closed the order.
+     */
+    private function finishedToday(Builder $query, Branch $branch): void
+    {
+        $finished = [Order::STATUS_COMPLETED, Order::STATUS_REJECTED, Order::STATUS_CANCELLED];
+        $since = now($branch->timezone ?: 'UTC')->startOfDay()->utc();
+
+        $query
+            ->whereIn('status', $finished)
+            ->whereHas('statusHistory', fn (Builder $history) => $history
+                ->whereIn('to_status', $finished)
+                ->where('changed_at_utc', '>=', $since));
     }
 
     /**
