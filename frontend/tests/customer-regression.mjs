@@ -234,7 +234,7 @@ async function installRoutes(context) {
 
     if (pathname.startsWith('/api/')) {
       if (pathname === '/api/auth/me') {
-        return authMode === 'signed-in' ? fulfillJson(route, { data: { ...profile, is_platform_admin: adminMode } }) : fulfillJson(route, {}, 401)
+        return authMode === 'signed-in' ? fulfillJson(route, { data: { ...profile, is_platform_admin: adminMode } }) : fulfillJson(route, { data: null })
       }
       if (pathname === '/api/admin/categories' || pathname.startsWith('/api/admin/categories/')) {
         if (!adminMode) return fulfillJson(route, { message: 'Forbidden' }, 403)

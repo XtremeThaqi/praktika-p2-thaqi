@@ -248,7 +248,7 @@ export function CartPage() {
   const lastBookableDay = today && advanceDays !== null ? addDays(today, advanceDays) : null
   const dayProblem = pickupMode === 'scheduled' ? bookingDayProblem(scheduledDate, today, lastBookableDay) : null
 
-  useEffect(() => { document.title = 'Checkout | Sofra'; return () => { document.title = 'Sofra' } }, [])
+  useEffect(() => { document.title = 'Your cart | Sofra'; return () => { document.title = 'Sofra' } }, [])
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000)
     return () => window.clearInterval(timer)

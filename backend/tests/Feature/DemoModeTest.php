@@ -75,7 +75,7 @@ class DemoModeTest extends TestCase
         config()->set('demo.enabled', false);
 
         $this->postJson('/api/auth/demo-login', ['role' => 'admin'])->assertNotFound();
-        $this->getJson('/api/auth/me')->assertUnauthorized();
+        $this->getJson('/api/auth/me')->assertOk()->assertExactJson(['data' => null]);
     }
 
     public function test_only_the_listed_roles_can_be_chosen(): void
@@ -85,7 +85,7 @@ class DemoModeTest extends TestCase
         foreach (['', 'owner', 'admin@demo.sofra.invalid', ['admin']] as $role) {
             $this->postJson('/api/auth/demo-login', ['role' => $role])->assertUnprocessable();
         }
-        $this->getJson('/api/auth/me')->assertUnauthorized();
+        $this->getJson('/api/auth/me')->assertOk()->assertExactJson(['data' => null]);
     }
 
     public function test_the_demo_administrator_sees_everything_and_changes_nothing(): void
