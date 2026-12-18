@@ -73,7 +73,9 @@ class AuthController extends Controller
 
     public function me(Request $request, AuthProfile $profiles): JsonResponse
     {
-        return response()->json(['data' => $profiles->for($request->user())]);
+        $user = $request->user('sanctum');
+
+        return response()->json(['data' => $user === null ? null : $profiles->for($user)]);
     }
 
     public function updateProfile(Request $request, AuthProfile $profiles): JsonResponse

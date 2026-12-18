@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { useCart } from '../cart/context'
@@ -36,7 +36,7 @@ function Benefit({ icon, title, children }: { icon: ReactNode; title: string; ch
 }
 
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
-  const { user, loading, signIn, signUp, signInToDemo } = useAuth()
+  const { user, signIn, signUp, signInToDemo } = useAuth()
   const cart = useCart()
   const navigate = useNavigate()
   const location = useLocation()
@@ -56,7 +56,12 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const cartBranch = cart.cart.branch
   const backToCheckout = destination === '/cart'
 
-  if (loading) return <main className="sofra-container flex-1 py-20" role="status">Checking your session...</main>
+  useEffect(() => {
+    document.title = registerMode ? 'Create an account | Sofra' : 'Sign in | Sofra'
+    return () => { document.title = 'Sofra' }
+  }, [registerMode])
+
+  // The form shows while the session check runs; a signed-in user is sent on as soon as it is known.
   // Also reached right after a successful submit, when the user is set; so it must use the same destination.
   if (user) return <Navigate to={demoRole ? demoStartPath(demoRole, user, destination) : destination} replace />
 

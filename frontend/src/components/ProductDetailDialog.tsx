@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useCart } from '../cart/context'
 import { MAX_QUANTITY, makeLine, validateSelection, type CartBranch, type CartLine } from '../lib/cart-domain'
-import { selectionExtrasCents, toggleChoiceSelection } from '../lib/menu-selection'
+import { defaultChoiceIds, priceBreakdown, selectionExtrasCents, toggleChoiceSelection } from '../lib/menu-selection'
 import { euro, groupRule, priceDelta, type PublicGroup, type PublicProduct } from '../lib/public-menu'
 import { ProductMedia } from './ProductMedia'
 import { buttonStyles } from './ui/buttonStyles'
@@ -10,7 +10,10 @@ type Props = { product: PublicProduct; categoryName: string; restaurantName: str
 
 export function ProductDetailDialog({ product, categoryName, restaurantName, branch, initialLine, onDismiss, onSaved }: Props) {
   const cart = useCart()
-  const [selected, setSelected] = useState<number[]>(() => initialLine?.choiceIds.filter((id) => product.groups.some((group) => group.choices.some((choice) => choice.id === id))) ?? [])
+  const [selected, setSelected] = useState<number[]>(() => initialLine
+    ? initialLine.choiceIds.filter((id) => product.groups.some((group) => group.choices.some((choice) => choice.id === id)))
+    // A new dish starts on the free choice of each required single-choice group.
+    : defaultChoiceIds(product))
   const [quantity, setQuantity] = useState(initialLine?.quantity ?? 1)
   const [note, setNote] = useState(initialLine?.note ?? '')
   const [error, setError] = useState('')
@@ -28,6 +31,7 @@ export function ProductDetailDialog({ product, categoryName, restaurantName, bra
   const selectedSet = new Set(selected)
   const extras = selectionExtrasCents(product, selected)
   const unit = product.price_cents + extras
+  const breakdown = priceBreakdown(product.price_cents, extras, quantity, euro)
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -111,14 +115,16 @@ export function ProductDetailDialog({ product, categoryName, restaurantName, bra
         {product.groups.map((group) => {
           const count = group.choices.filter((choice) => selectedSet.has(choice.id)).length
           const invalid = invalidGroup === group.id
-          return <fieldset key={group.id} id={`${titleId}-group-${group.id}`} tabIndex={-1} className={`mt-7 border-t pt-6 outline-none focus-visible:ring-2 focus-visible:ring-sofra-paprika ${invalid ? 'border-sofra-error border-l-2 pl-4' : 'border-sofra-line'}`}>
+          return <fieldset key={group.id} id={`${titleId}-group-${group.id}`} tabIndex={-1} className="mt-7 border-t border-sofra-line pt-6 outline-none focus-visible:ring-2 focus-visible:ring-sofra-paprika">
             <legend className="w-full">
               <span className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-display text-xl leading-tight text-sofra-teal">{group.name}</span>
                 <span className={`rounded-sofra-sm border px-2 py-0.5 text-xs font-semibold ${group.min_selections > 0 ? 'border-sofra-paprika/40 text-sofra-paprika-text' : 'border-sofra-line text-sofra-muted'}`}>{group.min_selections > 0 ? 'Required' : 'Optional'}</span>
               </span>
             </legend>
-            <p className="mt-1 text-sm text-sofra-muted">{groupRule(group)}</p>
+            {/* The error border marks the choices only, below the heading. */}
+            <div className={invalid ? 'mt-1 border-l-2 border-sofra-error pl-4' : 'mt-1'}>
+            <p className="text-sm text-sofra-muted">{groupRule(group)}</p>
             {group.description && <p className="mt-2 text-sm leading-6 text-sofra-muted">{group.description}</p>}
             <div className="mt-3 space-y-1.5">{group.choices.map((choice) => {
               const checked = selectedSet.has(choice.id)
@@ -134,7 +140,8 @@ export function ProductDetailDialog({ product, categoryName, restaurantName, bra
               <span aria-live="polite">{count} selected{group.max_selections > 1 ? ` of ${group.max_selections}` : ''}</span>
               {group.max_selections === 1 && group.min_selections === 0 && count > 0 && <button type="button" onClick={() => setSelected((current) => current.filter((id) => !group.choices.some((choice) => choice.id === id)))} className="inline-flex min-h-11 items-center text-sofra-teal underline underline-offset-4 hover:text-sofra-paprika-text">Clear selection</button>}
             </div>
-            {invalid && <p role="alert" className="mt-2 border-l-2 border-sofra-error pl-3 text-sm text-sofra-error">Choose the required options in this group before adding the dish.</p>}
+            {invalid && <p role="alert" className="mt-2 text-sm text-sofra-error">Choose the required options in this group before adding the dish.</p>}
+            </div>
           </fieldset>
         })}
         <label className="mt-7 block border-t border-sofra-line pt-6 text-sm font-semibold text-sofra-ink">Note for the kitchen <span className="font-normal text-sofra-muted">(optional, up to 500 characters)</span>
@@ -158,7 +165,7 @@ export function ProductDetailDialog({ product, categoryName, restaurantName, bra
             </div>
           </div>
           <div className="sm:text-right">
-            {extras !== 0 && <p className="text-xs tabular-nums text-sofra-muted">Base {euro(product.price_cents)} + options {euro(extras)}</p>}
+            {breakdown && <p className="text-xs tabular-nums text-sofra-muted">{breakdown}</p>}
             <button ref={addRef} type="button" aria-disabled={Boolean(selectionError)} onClick={save} className={buttonStyles({ variant: 'primary', className: 'mt-2 w-full tabular-nums sm:w-auto' })}>{initialLine ? 'Update cart' : 'Add to cart'} · {euro(Math.max(0, unit * quantity))}</button>
             <p className="mt-2 text-xs text-sofra-muted">You pay at pickup. No card details are taken now.</p>
           </div>

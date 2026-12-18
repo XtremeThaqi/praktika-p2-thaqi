@@ -14,6 +14,9 @@ import {
   type PublicProduct,
 } from '../lib/public-menu'
 import { openingState } from '../lib/restaurant-hours'
+import { estimatedSubtotal } from '../lib/cart-domain'
+import { useCart } from '../cart/context'
+import { dishCountLabel } from '../lib/menu-selection'
 import { isDemoSite, isDemoStaffBranch } from '../lib/demo'
 import { BranchPickupCard } from '../components/BranchPickupCard'
 import { ProductDetailDialog } from '../components/ProductDetailDialog'
@@ -261,6 +264,7 @@ function MenuContent({ branchId }: { branchId: number }) {
   const [attempt, setAttempt] = useState(0)
   const [activeCategory, setActiveCategory] = useState<number | null>(null)
   const [selected, setSelected] = useState<{ product: PublicProduct; categoryName: string } | null>(null)
+  const cart = useCart()
   const [cartNotice, setCartNotice] = useState('')
   const sectionRefs = useRef(new Map<number, HTMLElement>())
   const scrollLock = useRef(0)
@@ -396,7 +400,7 @@ function MenuContent({ branchId }: { branchId: number }) {
             </li>}
             <li>{address}</li>
             {phone && <li><a href={`tel:${phoneHref(phone)}`} className="underline decoration-sofra-on-teal-muted/60 underline-offset-4 transition-colors duration-200 hover:text-sofra-on-teal">{phone}</a></li>}
-            <li className="tabular-nums">{dishes} {dishes === 1 ? 'dish' : 'dishes'}{soldOut > 0 && ` · ${soldOut} sold out`} · prices in EUR</li>
+            <li className="tabular-nums">{dishCountLabel(dishes, soldOut)} · prices in EUR</li>
           </ul>
           <BranchSwitcher restaurantName={menu.restaurant.name} branches={menu.restaurant.branches ?? []} currentId={menu.branch.id} />
         </div>
@@ -428,7 +432,7 @@ function MenuContent({ branchId }: { branchId: number }) {
                 <div className="mb-4">
                   <div className="flex items-baseline justify-between gap-4">
                     <h2 id={`category-heading-${category.id}`} className="min-w-0 break-words font-display text-2xl leading-tight text-sofra-teal sm:text-3xl">{category.name}</h2>
-                    <p className="shrink-0 text-sm tabular-nums text-sofra-muted">{category.products.length} {category.products.length === 1 ? 'dish' : 'dishes'}</p>
+                    <p className="shrink-0 text-sm tabular-nums text-sofra-muted">{dishCountLabel(category.products.filter((product) => !isSoldOut(product)).length, category.products.filter(isSoldOut).length)}</p>
                   </div>
                   {category.description && <p className="mt-1 max-w-2xl text-sm leading-6 text-sofra-muted">{category.description}</p>}
                 </div>
@@ -450,6 +454,15 @@ function MenuContent({ branchId }: { branchId: number }) {
           </div>
         </div>
       </div>
+
+      {/* Mobile: the cart stays one tap away, and adding a dish visibly changes it. Sticky inside main, so it never covers the footer. */}
+      {cart.count > 0 && <div className="sticky bottom-0 z-30 border-t border-sofra-line bg-sofra-field pb-[env(safe-area-inset-bottom)] shadow-sofra-lg lg:hidden">
+        <div className="sofra-container py-3">
+          <Link to="/cart" aria-label={`View cart, ${cart.count} ${cart.count === 1 ? 'item' : 'items'}, ${euro(estimatedSubtotal(cart.cart))}`} className={buttonStyles({ variant: 'primary', className: 'w-full tabular-nums' })}>
+            View cart · {cart.count} {cart.count === 1 ? 'item' : 'items'} · {euro(estimatedSubtotal(cart.cart))}
+          </Link>
+        </div>
+      </div>}
 
       {selected && <ProductDetailDialog
         key={selected.product.id}

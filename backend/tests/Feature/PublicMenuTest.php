@@ -130,9 +130,10 @@ class PublicMenuTest extends TestCase
         $data = $response->json('data');
         $this->assertSame(['id', 'name', 'slug', 'description', 'branches'], array_keys($data['restaurant']));
         $this->assertSame(
-            ['id', 'name', 'slug', 'address_line_1', 'address_line_2', 'city', 'postal_code', 'contact_phone', 'timezone', 'opening_hours'],
+            ['id', 'name', 'slug', 'address_line_1', 'address_line_2', 'city', 'postal_code', 'contact_phone', 'timezone', 'opening_hours', 'advance_booking_days'],
             array_keys($data['branch'])
         );
+        $this->assertSame($branch->advance_booking_days, $data['branch']['advance_booking_days']);
         $this->assertSame([$mains->id, $desserts->id], array_column($data['categories'], 'id'));
         $this->assertSame(['first-dish', 'second-dish'], array_column($data['categories'][0]['products'], 'slug'));
         $this->assertSame(1250, $data['categories'][0]['products'][0]['price_cents']);

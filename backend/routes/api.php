@@ -38,8 +38,10 @@ Route::get('/public/branches/{branch}/menu', [PublicMenuController::class, 'show
 Route::post('/public/branches/{branch}/cart/quote', CartQuoteController::class)->middleware('throttle:cart-quote');
 Route::get('/public/branches/{branch}/pickup-slots', [OrderController::class, 'slots']);
 
+// Guests get 200 with `data: null`, so a session check isn't logged as a failed request; a suspended account still gets 401.
+Route::get('/auth/me', [AuthController::class, 'me'])->middleware('active');
+
 Route::middleware(['auth:sanctum', 'active', 'demo'])->group(function () {
-    Route::get('/auth/me', [AuthController::class, 'me']);
     Route::patch('/auth/profile', [AuthController::class, 'updateProfile']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::post('/orders', [OrderController::class, 'store'])->middleware('throttle:order-create');

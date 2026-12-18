@@ -65,6 +65,8 @@
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     scroll-behavior: smooth;
+    /* Keeps the scrollbar's space when a dialog locks scrolling, so the page doesn't shift sideways. */
+    scrollbar-gutter: stable;
   }
 
   body {

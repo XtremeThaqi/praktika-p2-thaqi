@@ -28,6 +28,8 @@ export function SiteHeader({ mainId }: Props) {
   // Staff workspaces show only the way back to the branches and Sign out.
   const customer = nav.showCustomerLinks
   const authReady = !loading
+  // With items in the cart, signing in or joining leads back to it.
+  const authState = nav.afterSignIn ? { from: nav.afterSignIn } : undefined
 
   async function handleSignOut() {
     setSigningOut(true)
@@ -47,7 +49,7 @@ export function SiteHeader({ mainId }: Props) {
   const navLinkClass = ({ isActive }: { isActive: boolean }) => `${navItem} ${isActive ? activeItem : ''}`
   const cartClass = 'inline-flex min-h-11 items-center gap-2 rounded-sofra border border-sofra-line-strong px-2.5 text-sm font-semibold text-sofra-teal transition-colors duration-200 hover:border-sofra-teal sm:px-3'
   const cartBadge = 'inline-flex min-w-5 items-center justify-center rounded-sofra bg-sofra-paprika px-1.5 text-[0.65rem] leading-5 tabular-nums text-sofra-on-paprika'
-  const menuButton = 'inline-flex min-h-11 items-center rounded-sofra border border-sofra-line-strong px-3 text-sm font-semibold text-sofra-teal transition-colors duration-200 hover:border-sofra-teal sm:px-3.5'
+  const navButton = 'inline-flex h-11 w-11 items-center justify-center rounded-sofra border border-sofra-line-strong text-sofra-teal transition-colors duration-200 hover:border-sofra-teal'
   const signOutClass = 'min-h-11 rounded-sofra px-3 text-left text-sm font-semibold text-sofra-muted transition-colors duration-200 hover:text-sofra-paprika-text disabled:cursor-wait disabled:opacity-50'
 
   return (
@@ -81,8 +83,8 @@ export function SiteHeader({ mainId }: Props) {
                 </>
               ) : (
                 <>
-                  <NavLink to="/login" className={navLinkClass}>Sign in</NavLink>
-                  <Link to="/register" className={buttonStyles({ variant: 'primary', size: 'sm' })}>Join Sofra</Link>
+                  <NavLink to="/login" state={authState} className={navLinkClass}>Sign in</NavLink>
+                  <Link to="/register" state={authState} className={buttonStyles({ variant: 'primary', size: 'sm' })}>Join Sofra</Link>
                 </>
               ))}
             </nav>
@@ -96,12 +98,16 @@ export function SiteHeader({ mainId }: Props) {
 
             <button
               type="button"
-              className={`${menuButton} md:hidden`}
+              className={`${navButton} md:hidden`}
+              aria-label={open ? 'Close navigation' : 'Open navigation'}
               aria-expanded={open}
               aria-controls="mobile-customer-nav"
               onClick={() => setOpen((value) => !value)}
             >
-              {open ? 'Close' : 'Menu'}
+              {/* An icon, not the word "Menu", so it isn't mistaken for a restaurant's food menu. */}
+              <svg viewBox="0 0 20 20" aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
+                {open ? <path d="M5 5l10 10M15 5L5 15" /> : <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" />}
+              </svg>
             </button>
           </div>
         </div>
@@ -123,8 +129,8 @@ export function SiteHeader({ mainId }: Props) {
                 </>
               ) : (
                 <div className="mt-2 flex flex-wrap gap-2 border-t border-sofra-line pt-4">
-                  <Link to="/login" onClick={() => setOpen(false)} className={buttonStyles({ variant: 'secondary' })}>Sign in</Link>
-                  <Link to="/register" onClick={() => setOpen(false)} className={buttonStyles({ variant: 'primary' })}>Join Sofra</Link>
+                  <Link to="/login" state={authState} onClick={() => setOpen(false)} className={buttonStyles({ variant: 'secondary' })}>Sign in</Link>
+                  <Link to="/register" state={authState} onClick={() => setOpen(false)} className={buttonStyles({ variant: 'primary' })}>Join Sofra</Link>
                 </div>
               ))}
             </nav>

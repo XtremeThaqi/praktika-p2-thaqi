@@ -100,6 +100,8 @@ export type PublicMenu = {
     contact_phone: string | null
     timezone: string
     opening_hours: PublicOpeningHour[]
+    /** Days ahead a pickup time can be booked. Optional: an older API leaves it out. */
+    advance_booking_days?: number
   }
   categories: PublicCategory[]
 }
@@ -109,9 +111,17 @@ export type PublicPage<T> = {
   meta: { current_page: number; last_page: number; total: number }
 }
 
-/** The directory page also returns its filter options. */
+/** A home page dish: one per branch from the page's first four, dishes with a photo first. */
+export type PublicFeaturedDish = {
+  branch_id: number
+  category: { id: number; name: string }
+  product: { id: number; name: string; price_cents: number; image_url: string | null }
+}
+
+/** The directory page also returns its filter options, and with featured=1 the featured dishes. */
 export type PublicBranchPage = PublicPage<PublicBranchSummary> & {
   meta: PublicPage<PublicBranchSummary>['meta'] & { filters?: FilterOptions }
+  featured?: PublicFeaturedDish[]
 }
 
 export const publicMenu = {
