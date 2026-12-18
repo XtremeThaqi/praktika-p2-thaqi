@@ -10,10 +10,10 @@ use App\Models\PickupToken;
 use App\Models\ReadyTimeHistory;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class OrderWorkflow
 {
@@ -307,7 +307,11 @@ class OrderWorkflow
 
             $token = PickupToken::where('order_id', $order->id)->lockForUpdate()->first();
             if ($token === null || ! $this->pickupTokens->matches($token, $pickupCode)) {
-                throw new NotFoundHttpException('That pickup code is not valid for this order.');
+                // A ready response, so the generic API 404 keeps this staff message.
+                throw new HttpResponseException(response()->json([
+                    'message' => 'That pickup code is not valid for this order.',
+                    'code' => 'pickup_code_invalid',
+                ], 404));
             }
             if ($token->isUsed()) {
                 throw new ConflictHttpException('This pickup code has already been used.');

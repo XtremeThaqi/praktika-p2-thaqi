@@ -9,6 +9,7 @@ use App\Support\ManagementInput;
 use App\Support\OrderPayload;
 use App\Support\OrderWorkflow;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -41,8 +42,7 @@ class ManagerOrderController extends Controller
                 'payment',
                 'packagingConfirmedBy:id,name',
             ])
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
+            ->tap(fn ($query) => $this->orderForWork($query))
             ->paginate(20);
 
         $counts = array_fill_keys(Order::ALL_STATUSES, 0);
@@ -64,6 +64,24 @@ class ManagerOrderController extends Controller
                 'server_time_utc' => now()->utc()->toIso8601String(),
             ],
         ]);
+    }
+
+    /**
+     * New orders waiting for a decision first, oldest first; then orders in
+     * progress by their ready time (none set last); then finished ones, newest first.
+     */
+    private function orderForWork(Builder $query): void
+    {
+        $active = implode(',', array_fill(0, count(Order::ACTIVE_STATUSES), '?'));
+        $pending = Order::STATUS_PENDING;
+
+        $query
+            ->orderByRaw("case when status = ? then 0 when status in ($active) then 1 else 2 end", [$pending, ...Order::ACTIVE_STATUSES])
+            ->orderByRaw("case when status in ($active) and estimated_ready_at_utc is null then 1 else 0 end", Order::ACTIVE_STATUSES)
+            ->orderByRaw("case when status in ($active) then estimated_ready_at_utc end asc", Order::ACTIVE_STATUSES)
+            ->orderByRaw('case when status = ? then created_at end asc', [$pending])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
     }
 
     public function show(Branch $branch, int $order, OrderPayload $payload): JsonResponse

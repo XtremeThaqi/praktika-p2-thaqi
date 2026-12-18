@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { byDeadline, deadlineTimer, kitchenStep, pickupLine } from '../src/lib/staff-display.ts'
+import { byDeadline, deadlineTimer, formatDuration, itemPreparationLabel, kitchenStep, managerPaymentLabel, pickupLine } from '../src/lib/staff-display.ts'
 
 const now = Date.parse('2026-12-06T16:00:00Z') // 17:00 in Belgrade
 
@@ -9,9 +9,36 @@ test('the timer says how long is left, or how late, once', () => {
   assert.deepEqual(deadlineTimer('2026-12-06T16:04:30Z', now), { label: '5 min left', late: false, soon: true })
   assert.deepEqual(deadlineTimer('2026-12-06T15:59:30Z', now), { label: 'Due now', late: false, soon: true })
   assert.deepEqual(deadlineTimer('2026-12-06T15:52:00Z', now), { label: 'Late by 8 min', late: true, soon: false })
-  assert.deepEqual(deadlineTimer('2026-12-06T13:55:00Z', now), { label: 'Late by 125 min', late: true, soon: false })
+  assert.deepEqual(deadlineTimer('2026-12-06T13:55:00Z', now), { label: 'Late by 2 h 5 min', late: true, soon: false })
+  assert.deepEqual(deadlineTimer('2026-11-25T15:00:00Z', now), { label: 'Late by 11 days', late: true, soon: false })
+  assert.equal(deadlineTimer('2026-12-06T19:00:00Z', now).label, '3 h left')
   assert.equal(deadlineTimer(null, now).label, 'No ready time yet')
   assert.equal(deadlineTimer('nope', now).label, 'No ready time yet')
+})
+
+test('long durations read in hours and days, not hundreds of minutes', () => {
+  assert.equal(formatDuration(8), '8 min')
+  assert.equal(formatDuration(59), '59 min')
+  assert.equal(formatDuration(60), '1 h')
+  assert.equal(formatDuration(135), '2 h 15 min')
+  assert.equal(formatDuration(24 * 60 - 1), '23 h 59 min')
+  assert.equal(formatDuration(24 * 60), '1 day')
+  assert.equal(formatDuration(11 * 24 * 60 + 300), '11 days')
+})
+
+test('rejected and cancelled orders take no payment and leave nothing pending', () => {
+  for (const status of ['rejected', 'cancelled']) {
+    assert.equal(managerPaymentLabel(status, { status: 'unpaid' }), 'No payment taken')
+    assert.equal(managerPaymentLabel(status, null), 'No payment taken')
+    assert.equal(itemPreparationLabel(status, 'pending'), 'Not prepared')
+    assert.equal(itemPreparationLabel(status, 'in_progress'), 'Not prepared')
+    assert.equal(itemPreparationLabel(status, 'completed'), 'Completed')
+  }
+  assert.equal(managerPaymentLabel('ready', { status: 'unpaid' }), 'Pay at pickup')
+  assert.equal(managerPaymentLabel('completed', { status: 'paid' }), 'Paid')
+  assert.equal(managerPaymentLabel('pending', null), 'No payment record')
+  assert.equal(itemPreparationLabel('accepted', 'pending'), 'Pending')
+  assert.equal(itemPreparationLabel('preparing', 'in_progress'), 'In progress')
 })
 
 test('ASAP orders never read "Not set"; scheduled ones show their time', () => {
