@@ -3,8 +3,11 @@
 namespace App\Support;
 
 use App\Models\Order;
+use App\Notifications\OrderAcceptedNotification;
+use App\Notifications\OrderCancelledNotification;
 use App\Notifications\OrderDeadlineChangedNotification;
 use App\Notifications\OrderReadyNotification;
+use App\Notifications\OrderRejectedNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -20,6 +23,9 @@ class OrderNotificationPublisher
     {
         DB::afterCommit(function () use ($order, $changeType): void {
             $notification = match ($changeType) {
+                'accepted' => new OrderAcceptedNotification($order),
+                'rejected' => new OrderRejectedNotification($order),
+                'cancelled' => new OrderCancelledNotification($order),
                 'ready' => new OrderReadyNotification($order),
                 'deadline_changed' => new OrderDeadlineChangedNotification($order),
                 default => null,

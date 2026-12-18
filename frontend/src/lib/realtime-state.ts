@@ -203,3 +203,38 @@ export function createSubscriptionHub<Payload>(
     }
   }
 }
+
+/** How often staff order screens re-check the saved list while visible. */
+export const STAFF_ORDERS_POLL_MS = 60_000
+
+type VisibilitySource = {
+  readonly visibilityState: string
+  addEventListener(type: 'visibilitychange', listener: () => void): void
+  removeEventListener(type: 'visibilitychange', listener: () => void): void
+}
+
+type IntervalTimers = {
+  setInterval(callback: () => void, ms: number): number
+  clearInterval(id: number): void
+}
+
+/**
+ * A fallback for missed live events: run `check` on an interval while the tab
+ * is visible, and once when it becomes visible again. A hidden tab does no
+ * work. The notification bell uses the same pattern.
+ */
+export function pollWhileVisible(
+  check: () => void,
+  intervalMs: number,
+  source: VisibilitySource = document,
+  timers: IntervalTimers = window,
+): Unsubscribe {
+  const visible = () => source.visibilityState === 'visible'
+  const onVisibility = () => { if (visible()) check() }
+  source.addEventListener('visibilitychange', onVisibility)
+  const timer = timers.setInterval(() => { if (visible()) check() }, intervalMs)
+  return () => {
+    source.removeEventListener('visibilitychange', onVisibility)
+    timers.clearInterval(timer)
+  }
+}

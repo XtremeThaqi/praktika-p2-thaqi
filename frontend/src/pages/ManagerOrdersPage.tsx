@@ -16,7 +16,7 @@ import { errorMessage, ui } from '../lib/management-ui'
 import { management, type Branch } from '../lib/management'
 import { orderManagement, type ManagedOrder } from '../lib/order-management'
 import { subscribeToManagerOrders, subscribeToRealtimeState } from '../lib/realtime'
-import { createCoalescedRunner, didReconnect, type ConnectionState } from '../lib/realtime-state'
+import { createCoalescedRunner, didReconnect, pollWhileVisible, STAFF_ORDERS_POLL_MS, type ConnectionState } from '../lib/realtime-state'
 import { formatInZone, localInputToUtc, ORDER_STATUSES, preparationLabel, serverClockOffset, statusLabel, suggestedEstimatedReadyLocal } from '../lib/order-workflow'
 import { deadlineTimer, pickupLine } from '../lib/staff-display'
 import { euro } from '../lib/public-menu'
@@ -87,9 +87,12 @@ export function ManagerOrdersPage() {
       previousConnection.current = state
       if (reconnected) refreshGate.request(() => loadRef.current())
     })
+    // A fallback in case a live event is missed: re-check now and then.
+    const stopPolling = pollWhileVisible(() => refreshGate.request(() => loadRef.current()), STAFF_ORDERS_POLL_MS)
     return () => {
       unsubscribeOrders()
       unsubscribeState()
+      stopPolling()
       refreshGate.dispose()
     }
   }, [canManage, id])
