@@ -7,7 +7,11 @@ export type StaffBranch = { id: number; name: string; city: string; status: stri
 export type StaffBranchContext = StaffBranch & { timezone: string; default_prep_minutes: number }
 export type CustomerNotification = { id: string; title: string; message: string; kind: string; order_id: number | null; estimated_ready_at_utc: string | null; tracking_path: string | null; read_at: string | null; created_at: string }
 
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || `${window.location.protocol}//${window.location.hostname}:8000`).replace(/\/$/, '')
+// `?.` lets the Node tests import this file, where Vite's import.meta.env does not exist.
+const apiBaseUrl = (import.meta.env?.VITE_API_BASE_URL || `${window.location.protocol}//${window.location.hostname}:8000`).replace(/\/$/, '')
+
+/** Shown when the API still refuses the CSRF token after one fresh token and one retry. */
+export const SESSION_EXPIRED_MESSAGE = 'Your session expired. Please try again.'
 
 export class ApiError extends Error {
   status: number
@@ -26,19 +30,34 @@ function xsrfToken(): string | undefined {
   return cookie ? decodeURIComponent(cookie.split('=').slice(1).join('=')) : undefined
 }
 
-export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+function changesState(method: string | undefined): boolean {
+  return method !== undefined && !['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())
+}
+
+async function send(path: string, options: RequestInit): Promise<Response> {
   const headers = new Headers(options.headers)
   headers.set('Accept', 'application/json')
   if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json')
-  if (options.method && options.method !== 'GET') {
+  if (changesState(options.method)) {
     const token = xsrfToken()
     if (token) headers.set('X-XSRF-TOKEN', token)
   }
-  let response: Response
   const answered = serverWake.begin()
-  try { response = await fetch(`${apiBaseUrl}${path}`, { ...options, headers, credentials: 'include' }) }
+  try { return await fetch(`${apiBaseUrl}${path}`, { ...options, headers, credentials: 'include' }) }
   catch { throw new ApiError(0, 'The server could not be reached. Check that the API is running.') }
   finally { answered() }
+}
+
+export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  let response = await send(path, options)
+  // 419: the XSRF-TOKEN cookie no longer matches the server's session (it expired,
+  // was cleared, or the demo was reset). Laravel rejects it before doing anything,
+  // so it is safe to fetch a fresh token and send the same request once more.
+  if (response.status === 419 && changesState(options.method)) {
+    await freshCsrf()
+    response = await send(path, options)
+    if (response.status === 419) throw new ApiError(419, SESSION_EXPIRED_MESSAGE)
+  }
   if (!response.ok) {
     if (response.status === 401 && path !== '/api/auth/login') window.dispatchEvent(new Event('sofra:session-expired'))
     const body = await response.json().catch(() => ({}))
@@ -50,10 +69,15 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
 
 let csrfRequest: Promise<void> | null = null
 async function csrf(): Promise<void> { await request('/sanctum/csrf-cookie') }
+/** Always asks the API for a new XSRF-TOKEN cookie; overlapping callers share one request. */
+function freshCsrf(): Promise<void> {
+  csrfRequest ??= csrf().finally(() => { csrfRequest = null })
+  return csrfRequest
+}
+/** Fetches an XSRF-TOKEN cookie only when there is none. A stale one is caught by the 419 retry in request(). */
 export async function ensureCsrf(): Promise<void> {
   if (xsrfToken()) return
-  csrfRequest ??= csrf().finally(() => { csrfRequest = null })
-  await csrfRequest
+  await freshCsrf()
 }
 
 export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
@@ -68,20 +92,22 @@ export async function updateProfile(name: string): Promise<Profile> {
   await ensureCsrf()
   return (await request<{ data: Profile }>('/api/auth/profile', { method: 'PATCH', body: JSON.stringify({ name }) })).data
 }
+// Signing in, registering and signing out start from a fresh token: an XSRF-TOKEN cookie
+// left from an earlier session may belong to a session the server no longer has.
 export async function login(email: string, password: string): Promise<Profile> {
-  await ensureCsrf()
+  await freshCsrf()
   return (await request<{ data: Profile }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })).data
 }
 export async function demoLogin(role: string): Promise<Profile> {
-  await ensureCsrf()
+  await freshCsrf()
   return (await request<{ data: Profile }>('/api/auth/demo-login', { method: 'POST', body: JSON.stringify({ role }) })).data
 }
 export async function register(name: string, email: string, password: string, password_confirmation: string): Promise<Profile> {
-  await ensureCsrf()
+  await freshCsrf()
   return (await request<{ data: Profile }>('/api/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password, password_confirmation }) })).data
 }
 export async function logout(): Promise<void> {
-  await ensureCsrf()
+  await freshCsrf()
   try { await request('/api/auth/logout', { method: 'POST' }) }
   catch (error) { if (!(error instanceof ApiError && error.status === 401)) throw error }
 }
