@@ -263,20 +263,13 @@ class OrderPayload
         ];
     }
 
-    /**
-     * Minutes to suggest for a ready time. Items are prepared in parallel, so it
-     * is the longest base preparation time of the order's dishes, not their sum.
-     * Falls back to the branch's default when no dish has a time set.
-     */
+    // Dishes are prepared in parallel, so the longest one counts, not the sum.
     private function suggestedPrepMinutes(Order $order, Collection $allItems): int
     {
-        $productIds = $allItems->pluck('product_id')->filter()->unique()->values();
+        $productIds = $allItems->pluck('product_id')->filter()->unique();
         $longest = $productIds->isEmpty() ? 0 : (int) Product::whereIn('id', $productIds)->max('prep_minutes');
-        if ($longest > 0) {
-            return $longest;
-        }
 
-        return (int) (Branch::whereKey($order->branch_id)->value('default_prep_minutes') ?: 20);
+        return $longest > 0 ? $longest : (int) Branch::whereKey($order->branch_id)->value('default_prep_minutes');
     }
 
     private function item(OrderItem $item): array

@@ -2,7 +2,6 @@ import { DEMO_ROLES, DEMO_STAFF_BRANCH, type DemoRole } from '../lib/demo'
 
 type Props = { pending: DemoRole | null; disabled: boolean; error: string; onChoose: (role: DemoRole) => void }
 
-/** One-click sign-in to the shared demo accounts. Only rendered on the public demo site. */
 export function DemoSignIn({ pending, disabled, error, onChoose }: Props) {
   return <section aria-labelledby="demo-sign-in" className="mt-6 rounded-sofra-lg border border-sofra-teal/20 bg-sofra-teal-soft p-5 sm:p-6">
     <h2 id="demo-sign-in" className="font-display text-2xl leading-tight text-sofra-teal">Try the live demo</h2>

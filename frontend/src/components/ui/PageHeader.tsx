@@ -36,7 +36,6 @@ type SectionHeaderProps = {
   eyebrow?: string
   id?: string
   as?: 'h2' | 'h3'
-  /** Makes the heading focusable, for a screen that moves the reader to it. */
   headingRef?: Ref<HTMLHeadingElement>
 }
 

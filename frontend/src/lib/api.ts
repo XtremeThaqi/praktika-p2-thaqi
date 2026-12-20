@@ -10,7 +10,6 @@ export type CustomerNotification = { id: string; title: string; message: string;
 // `?.` lets the Node tests import this file, where Vite's import.meta.env does not exist.
 const apiBaseUrl = (import.meta.env?.VITE_API_BASE_URL || `${window.location.protocol}//${window.location.hostname}:8000`).replace(/\/$/, '')
 
-/** Shown when the API still refuses the CSRF token after one fresh token and one retry. */
 export const SESSION_EXPIRED_MESSAGE = 'Your session expired. Please try again.'
 
 export class ApiError extends Error {
@@ -50,9 +49,8 @@ async function send(path: string, options: RequestInit): Promise<Response> {
 
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   let response = await send(path, options)
-  // 419: the XSRF-TOKEN cookie no longer matches the server's session (it expired,
-  // was cleared, or the demo was reset). Laravel rejects it before doing anything,
-  // so it is safe to fetch a fresh token and send the same request once more.
+  // 419: the XSRF-TOKEN cookie no longer matches the session (expired, cleared, demo reset).
+  // Laravel refuses it before doing anything, so one retry with a fresh token is safe.
   if (response.status === 419 && changesState(options.method)) {
     await freshCsrf()
     response = await send(path, options)
@@ -69,12 +67,12 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
 
 let csrfRequest: Promise<void> | null = null
 async function csrf(): Promise<void> { await request('/sanctum/csrf-cookie') }
-/** Always asks the API for a new XSRF-TOKEN cookie; overlapping callers share one request. */
+// Overlapping callers share one request.
 function freshCsrf(): Promise<void> {
   csrfRequest ??= csrf().finally(() => { csrfRequest = null })
   return csrfRequest
 }
-/** Fetches an XSRF-TOKEN cookie only when there is none. A stale one is caught by the 419 retry in request(). */
+// A stale cookie is caught by the 419 retry in request().
 export async function ensureCsrf(): Promise<void> {
   if (xsrfToken()) return
   await freshCsrf()
@@ -86,7 +84,6 @@ export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   return data
 }
 
-/** The signed-in user, or null for a guest (the API answers 200 with `data: null`). */
 export async function me(): Promise<Profile | null> { return (await request<{ data: Profile | null }>('/api/auth/me')).data ?? null }
 export async function updateProfile(name: string): Promise<Profile> {
   await ensureCsrf()

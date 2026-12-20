@@ -7,11 +7,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\BroadcastMessage;
 use Illuminate\Notifications\Notification;
 
-/**
- * A customer notification about one of their orders: saved for the bell and
- * pushed on the customer's own channel. Every message names the restaurant,
- * so a customer with orders at several places knows which one it is about.
- */
+// Every message names the restaurant, for customers with orders at several places.
 abstract class OrderCustomerNotification extends Notification
 {
     use Queueable;
@@ -42,16 +38,11 @@ abstract class OrderCustomerNotification extends Notification
         ];
     }
 
-    /**
-     * The same fields as the saved notification, so the bell can show it at
-     * once. Laravel adds the notification id and type.
-     */
     public function toBroadcast(object $notifiable): BroadcastMessage
     {
         return new BroadcastMessage($this->toDatabase($notifiable));
     }
 
-    /** "Order #7 from Demo Pizzeria Ardhi" */
     protected function orderLabel(): string
     {
         return "Order #{$this->order->id} from {$this->restaurantName()}";
@@ -59,8 +50,6 @@ abstract class OrderCustomerNotification extends Notification
 
     protected function restaurantName(): string
     {
-        $name = trim((string) $this->order->loadMissing('branch.restaurant')->branch?->restaurant?->name);
-
-        return $name !== '' ? $name : 'the restaurant';
+        return $this->order->loadMissing('branch.restaurant')->branch->restaurant->name;
     }
 }

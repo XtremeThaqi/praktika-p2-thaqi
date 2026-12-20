@@ -32,7 +32,6 @@ export function KitchenOrdersPage() {
   const [error, setError] = useState('')
   const [delayedError, setDelayedError] = useState('')
   const [success, setSuccess] = useState('')
-  /** The ticket whose ready time is being changed. */
   const [timeFor, setTimeFor] = useState<ManagedOrder | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [clockOffset, setClockOffset] = useState(0)
@@ -95,7 +94,6 @@ export function KitchenOrdersPage() {
       previousConnection.current = state
       if (reconnected) refreshGate.request(() => loadRef.current())
     })
-    // A fallback in case a live event is missed: re-check now and then.
     const stopPolling = pollWhileVisible(() => refreshGate.request(() => loadRef.current()), STAFF_ORDERS_POLL_MS)
     return () => {
       unsubscribeOrders()
@@ -195,7 +193,7 @@ export function KitchenOrdersPage() {
 
     <div className="mt-3 space-y-2"><Feedback error={error} success={success} /></div>
 
-    {/* Phones: jump between the stacked stages; it sticks just under the site header (4.5rem). Tablets and desktops show the stages side by side. */}
+    {/* Sticks just under the site header, which is 4.5rem tall. */}
     <nav aria-label="Stages" className="sticky top-[calc(4.5rem+1px)] z-30 -mx-3 mt-3 flex gap-1.5 border-b border-sofra-line bg-sofra-paper/95 px-3 py-2 backdrop-blur lg:hidden">
       {KITCHEN_STAGES.map((stage) => <a key={stage.id} href={`#stage-${stage.id}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-sofra-sm border border-sofra-line bg-sofra-paper px-2 text-sm font-semibold text-sofra-teal">
         {stage.title} <span className="rounded-full bg-sofra-teal px-1.5 text-xs tabular-nums text-sofra-on-teal">{columns[stage.id].length}</span>

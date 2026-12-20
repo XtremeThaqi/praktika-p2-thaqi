@@ -11,10 +11,8 @@ import { StatusBadge } from '../components/ui/StatusBadge'
 import { restaurantStatusTone, statusLabel } from '../lib/status-tone'
 import { errorMessage, ui } from '../lib/management-ui'
 import { management, type Branch, type Interval, type PickupSettings } from '../lib/management'
-import { isDemoSite } from '../lib/demo'
+import { demoSite } from '../lib/demo'
 import { pageTitle, useDocumentTitle } from '../lib/document-title'
-
-const demoSite = isDemoSite(import.meta.env.VITE_SOFRA_DEMO)
 
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const emptyInterval: Interval = { weekday: 1, opens_at: '09:00', closes_at: '17:00', closes_next_day: false }
@@ -115,7 +113,6 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
     return <main className="sofra-container flex-1 py-14"><PageHeader eyebrow="Manager workspace" title="Invalid branch address" description="Choose a branch from your account to open its settings." /></main>
   }
 
-  /** The save result (or "Saving…") beside a section's Save button. */
   function sectionStatus(section: Section, className = '') {
     if (savingSection === section) return <p role="status" className={`text-sm text-sofra-muted ${className}`}>Saving…</p>
     if (saveResult?.section !== section) return null

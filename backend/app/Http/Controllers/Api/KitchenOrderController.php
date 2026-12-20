@@ -123,12 +123,7 @@ class KitchenOrderController extends Controller
         return response()->json(['data' => $payload->kitchen($updated, $stationId)]);
     }
 
-    /**
-     * The kitchen moves the estimated ready time, with a reason. Same rules and
-     * history as the manager's change (OrderWorkflow::updateEstimatedReady); only
-     * kitchen staff of this branch, and a station cook only for an order with
-     * items at their station.
-     */
+    // Same rules and history as the manager's ready-time change.
     public function estimatedReady(Request $request, Branch $branch, int $order, KitchenAccess $access, ReadyTimeChangeInput $input, OrderWorkflow $workflow, OrderPayload $payload): JsonResponse
     {
         Gate::authorize('prepareOrders', $branch);

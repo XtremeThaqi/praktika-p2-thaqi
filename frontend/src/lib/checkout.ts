@@ -267,7 +267,6 @@ export type PartOfDay = 'morning' | 'afternoon' | 'evening'
 
 export const partOfDayLabels: Record<PartOfDay, string> = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening' }
 
-/** Before 12:00 is morning, before 17:00 afternoon, the rest evening, by the branch's own clock. */
 export function partOfDay(startsAt: string, timeZone: string): PartOfDay {
   const start = new Date(startsAt)
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(start))
@@ -275,7 +274,6 @@ export function partOfDay(startsAt: string, timeZone: string): PartOfDay {
   return hour < 17 ? 'afternoon' : 'evening'
 }
 
-/** Slots split by part of day, in order; parts with no slots are left out. */
 export function groupSlotsByPartOfDay(slots: CheckoutSlot[], timeZone: string): Array<{ part: PartOfDay; slots: CheckoutSlot[]; available: number }> {
   const parts: PartOfDay[] = ['morning', 'afternoon', 'evening']
   return parts
@@ -286,10 +284,6 @@ export function groupSlotsByPartOfDay(slots: CheckoutSlot[], timeZone: string): 
     .filter((group) => group.slots.length > 0)
 }
 
-/**
- * Whether a pickup day can be booked: from today up to `advanceDays` ahead, the
- * same window the slots endpoint uses. Unknown `advanceDays` sets no upper limit.
- */
 export function bookingDayProblem(date: string, today: string, lastDay: string | null): 'past' | 'too-far' | null {
   if (!date || !today) return null
   if (date < today) return 'past'
@@ -297,7 +291,6 @@ export function bookingDayProblem(date: string, today: string, lastDay: string |
   return null
 }
 
-/** "You can book up to 7 days ahead." */
 export function bookingWindowMessage(advanceDays: number): string {
   if (advanceDays <= 0) return 'You can only book a pickup time for today.'
   return `You can book up to ${advanceDays} ${advanceDays === 1 ? 'day' : 'days'} ahead.`

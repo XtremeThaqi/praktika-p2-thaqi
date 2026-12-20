@@ -3,10 +3,7 @@ import { createDeferredQueue, type DeferredAction, type DeferredQueue, type Sche
 
 type Settled = (action: DeferredAction, error: unknown | null) => Promise<void> | void
 
-/**
- * The page's undo queue. Leaving the page (closing the tab, or going to
- * another screen) sends whatever is still waiting, with keepalive.
- */
+// Leaving the page (closing the tab or opening another screen) sends what is still waiting, with keepalive.
 export function useDeferredActions(onSettled: Settled) {
   const [pending, setPending] = useState<DeferredAction[]>([])
   const settled = useRef(onSettled)

@@ -12,10 +12,9 @@ import { accountKind, membershipLabels, resultsLabel, suspendBlockedReason, user
 import { management } from '../lib/management'
 import { errorMessage, ui } from '../lib/management-ui'
 import { formatDate } from '../lib/time-format'
-import { isDemoSite } from '../lib/demo'
+import { demoSite } from '../lib/demo'
 import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
-const demoSite = isDemoSite(import.meta.env.VITE_SOFRA_DEMO)
 const emptyFilters: UserFilters = { search: '', status: '', type: '', page: 1 }
 
 function shortDate(iso: string | null): string {

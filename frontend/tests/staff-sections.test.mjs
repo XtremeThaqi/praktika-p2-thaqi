@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { deadlineTimer } from '../src/lib/staff-display.ts'
 import {
   firstName,
   groupKitchenOrders,
@@ -71,6 +72,16 @@ test('the timer is calm, orange from five minutes before, red once late', () => 
   assert.equal(timerTone(at(-0.5), now), 'soon', 'due now is not late yet')
   assert.equal(timerTone(at(-2), now), 'late')
   assert.equal(timerTone(null, now), 'none')
+})
+
+test('a pending order without a ready time shows no timer and is not late', () => {
+  const pending = order(1, 'pending', { created_at: at(-1) })
+  assert.equal(pending.estimated_ready_at_utc, null)
+  assert.equal(timerTone(pending.estimated_ready_at_utc, now), 'none')
+  assert.deepEqual(deadlineTimer(pending.estimated_ready_at_utc, now), { label: 'No ready time yet', late: false, soon: false })
+  assert.equal(waitingTooLong(pending, now), false)
+  assert.equal(waitingTooLong({ ...pending, created_at: at(-4) }, now), true)
+  assert.deepEqual(groupManagerOrders([pending]).new, [pending])
 })
 
 const prep = (total, done) => ({ items_total: total, items_completed: done, all_items_completed: total > 0 && done >= total, packaging_confirmed: false })

@@ -12,10 +12,8 @@ import { restaurantStatusTone, statusLabel } from '../lib/status-tone'
 import { errorMessage, ui } from '../lib/management-ui'
 import { management, type Category, type Restaurant } from '../lib/management'
 import { formatDate } from '../lib/time-format'
-import { isDemoSite } from '../lib/demo'
+import { demoSite } from '../lib/demo'
 import { pageTitle, useDocumentTitle } from '../lib/document-title'
-
-const demoSite = isDemoSite(import.meta.env.VITE_SOFRA_DEMO)
 
 type RestaurantDraft = { name: string; slug: string; business_category_id: string; description: string; contact_email: string; contact_phone: string }
 const blank: RestaurantDraft = { name: '', slug: '', business_category_id: '', description: '', contact_email: '', contact_phone: '' }
