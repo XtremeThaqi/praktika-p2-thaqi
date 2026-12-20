@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Support\ManagementInput;
 use App\Support\OrderPayload;
 use App\Support\OrderWorkflow;
+use App\Support\ReadyTimeChangeInput;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -123,20 +124,12 @@ class ManagerOrderController extends Controller
         return response()->json(['data' => $payload->manager($updated)]);
     }
 
-    public function estimatedReady(Request $request, Branch $branch, int $order, ManagementInput $input, OrderWorkflow $workflow, OrderPayload $payload): JsonResponse
+    public function estimatedReady(Request $request, Branch $branch, int $order, ReadyTimeChangeInput $input, OrderWorkflow $workflow, OrderPayload $payload): JsonResponse
     {
         Gate::authorize('manageOrders', $branch);
-        $input->only($request, ['estimated_ready_at', 'reason']);
-        if (is_string($request->input('reason'))) {
-            $request->merge(['reason' => trim($request->input('reason'))]);
-        }
-        $data = $request->validate([
-            'estimated_ready_at' => ['required', 'date'],
-            'reason' => ['required', 'string', 'min:8', 'max:500'],
-        ]);
-        $readyAt = Carbon::parse($data['estimated_ready_at'])->utc();
+        [$readyAt, $reason] = $input->read($request);
 
-        $updated = $workflow->updateEstimatedReady($order, $branch->id, $request->user(), $readyAt, $data['reason']);
+        $updated = $workflow->updateEstimatedReady($order, $branch->id, $request->user(), $readyAt, $reason);
 
         return response()->json(['data' => $payload->manager($updated)]);
     }

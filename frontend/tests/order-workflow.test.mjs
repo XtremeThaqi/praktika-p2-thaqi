@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   canMarkReady, formatInZone, localInputToUtc, OVERDUE_READY_LABEL,
-  preparationLabel, readyCountdown, statusLabel, suggestedEstimatedReadyLocal,
+  preparationLabel, readyCountdown, statusLabel, suggestedEstimatedReadyLocal, suggestedPrepMinutes,
 } from '../src/lib/order-workflow.ts'
 
 const NOW = Date.parse('2026-11-19T10:00:00Z')
@@ -70,4 +70,14 @@ test('formats an absolute time in the branch timezone', () => {
   assert.equal(formatInZone('2026-11-19T12:00:00Z', 'Europe/Belgrade', new Date('2026-11-21T08:00:00Z')), '19 Nov, 13:00')
   assert.equal(formatInZone(null, 'UTC'), 'Not set')
   assert.equal(formatInZone('invalid', 'UTC'), 'Not set')
+})
+
+test('suggests the longest dish time from the server, then the branch default, then 20 minutes', () => {
+  assert.equal(suggestedPrepMinutes({ suggested_prep_minutes: 18 }, 25), 18)
+  assert.equal(suggestedPrepMinutes({ suggested_prep_minutes: 0 }, 25), 25)
+  assert.equal(suggestedPrepMinutes({}, 25), 25)
+  assert.equal(suggestedPrepMinutes({ suggested_prep_minutes: null }, null), 20)
+  assert.equal(suggestedPrepMinutes({ suggested_prep_minutes: Number.NaN }, undefined), 20)
+  // The suggestion for an ASAP order is now plus the longest dish.
+  assert.equal(Date.parse(suggestedEstimatedReadyLocal(null, suggestedPrepMinutes({ suggested_prep_minutes: 18 }, 25), NOW)), NOW + 18 * 60_000)
 })

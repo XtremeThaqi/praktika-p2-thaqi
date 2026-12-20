@@ -100,6 +100,7 @@ Route::middleware(['auth:sanctum', 'active', 'demo'])->group(function () {
     Route::patch('/kitchen/branches/{branch}/orders/{order}/items/{item}', [KitchenOrderController::class, 'updateItem'])->whereNumber('order')->whereNumber('item');
     Route::post('/kitchen/branches/{branch}/orders/{order}/packaging', [KitchenOrderController::class, 'packaging'])->whereNumber('order');
     Route::post('/kitchen/branches/{branch}/orders/{order}/ready', [KitchenOrderController::class, 'ready'])->whereNumber('order');
+    Route::patch('/kitchen/branches/{branch}/orders/{order}/estimated-ready-at', [KitchenOrderController::class, 'estimatedReady'])->whereNumber('order');
     Route::get('/pickup/branches/{branch}/orders', [PickupOrderController::class, 'index']);
     Route::post('/pickup/branches/{branch}/verify', [PickupOrderController::class, 'verify'])->middleware('throttle:pickup-verify');
     Route::post('/pickup/branches/{branch}/orders/{order}/payment', [PickupOrderController::class, 'payment'])->whereNumber('order');

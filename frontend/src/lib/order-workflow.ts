@@ -63,6 +63,17 @@ function localDateTimeValue(ms: number): string {
   return local.toISOString().slice(0, 16)
 }
 
+/**
+ * Minutes to suggest for a ready time. The server sends the order's longest dish
+ * time (dishes are prepared in parallel, so not the sum); without it, or when it
+ * is not a positive number, the branch default, then 20 minutes.
+ */
+export function suggestedPrepMinutes(order: { suggested_prep_minutes?: number | null }, branchDefault?: number | null): number {
+  const fromDishes = order.suggested_prep_minutes
+  if (typeof fromDishes === 'number' && Number.isFinite(fromDishes) && fromDishes > 0) return fromDishes
+  return typeof branchDefault === 'number' && branchDefault > 0 ? branchDefault : 20
+}
+
 export function suggestedEstimatedReadyLocal(requestedPickupAtUtc: string | null, prepMinutes: number, nowMs: number): string {
   const now = Number.isFinite(nowMs) ? nowMs : Date.now()
   const requested = requestedPickupAtUtc ? Date.parse(requestedPickupAtUtc) : Number.NaN
