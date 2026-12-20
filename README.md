@@ -24,6 +24,33 @@ React + TypeScript (Vite, Tailwind) · Laravel 12 · MySQL · Laravel Reverb
 
 The React app talks to the Laravel API. When an order changes, Laravel broadcasts it through Reverb and the page updates without a refresh. See the [ER diagram](docs/database/er-diagram.md) and the [API docs](docs/api/).
 
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Vercel
+        SPA["React app<br/>(TypeScript, Vite)"]
+    end
+    subgraph Render["Render (one container)"]
+        API["Laravel 12 API<br/>sessions, roles, order rules"]
+        Reverb["Laravel Reverb<br/>WebSocket server"]
+    end
+    DB[("MySQL-compatible database<br/>MariaDB locally, TiDB live")]
+
+    Browser(["Browser:<br/>customer, manager, kitchen,<br/>pickup, admin"]) -->|"loads the app"| SPA
+    Browser -->|"HTTPS + session cookie<br/>(Sanctum, CSRF)"| API
+    API -->|"reads and writes<br/>in transactions"| DB
+    API -->|"after commit: order changed<br/>(IDs, status, version)"| Reverb
+    Reverb -.->|"WebSocket, private channels<br/>per order, branch, kitchen, station"| Browser
+```
+
+1. The browser loads the React app from Vercel, then calls the Laravel API on Render with a session cookie. Every staff route checks the user's role at that branch.
+2. The API saves each change in the database inside a transaction. Prices, slot capacity and the order's status are checked there, never trusted from the browser.
+3. After the commit, the API tells Reverb what changed. Reverb pushes a small event (no names, codes or payment details) over a WebSocket to the private channels allowed to see it.
+4. On that event the page re-reads the order from the API, so the screen always shows what is saved. If Reverb can't be reached, nothing is lost: the tracking page re-reads the order every 15 seconds and staff press Refresh.
+
+Locally everything runs on your machine (see [Run](#run)); production setup and what happens when Reverb is down are in the [deployment notes](docs/operations/deployment-notes.md).
+
 ## Setup
 
 You need PHP 8.2+, Composer, Node.js 22 and MySQL (XAMPP works). Create a database called `praktika_p2`.
