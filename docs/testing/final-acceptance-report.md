@@ -25,6 +25,29 @@ Tested with the demo database (`praktika_p2_demo`), each role signed in through 
 
 On 6 December all six demo steps from section 12 of the PDF were run again with real sign-ins, after the last fixes, and passed.
 
+## Re-check on 20 December 2026 (after the deadline)
+
+Two gaps found when comparing Sofra with the spec again were fixed after the 6 December deadline: the kitchen can now change the ready time, and the suggested ready time comes from the longest dish in the order. See [requirements-status.md](../project/requirements-status.md).
+
+| Suite | Result on 20 December |
+| --- | --- |
+| Backend, SQLite (`php artisan test`) | 366 passed, 6 skipped (the MariaDB-only tests) |
+| Backend, MariaDB | Not re-run: MariaDB wasn't running on this machine. Last run 6 December, 329 passed |
+| Frontend unit tests (`npm test`) | 227 passed |
+| Playwright regression, mocked API (`node tests/customer-regression.mjs`) | 133 of 133. Two menu-header checks still expected the text from before 18 December ("1 dish · 1 sold out"); they now expect "1 available · 1 sold out" |
+| Type check, lint, Pint | Pass |
+
+In a browser, signed in as the demo kitchen account (local API on a throwaway SQLite copy of the demo data, without Reverb):
+
+| Step | Result |
+| --- | --- |
+| Every accepted or preparing ticket has "Change ready time" | Passed (orders #3, #4, #5) |
+| The dialog suggests now plus the longest dish | Passed: order #5 has 10- and 15-minute dishes and the dialog started 15 minutes ahead, not 25 and not the branch's 20 |
+| A 4-character reason | Refused in the dialog |
+| A valid time and reason | Saved through `PATCH /api/kitchen/…/estimated-ready-at`; the ticket shows the new time and the history row names Demo Kitchen, the previous time and the reason |
+| The manager opens the same order | Sees the same history row |
+| The manager calls the kitchen route | `404` |
+
 ## The three manual checks
 
 | Check | Result |

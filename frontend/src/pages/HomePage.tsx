@@ -125,7 +125,6 @@ export function HomePage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    // featured=1: the featured dishes come with the restaurants, in the same response.
     const params = new URLSearchParams({ page: '1', per_page: '6', featured: '1' })
     // A retry or first load starts a fresh request; the sections show a skeleton until it settles.
     // oxlint-disable-next-line react/set-state-in-effect

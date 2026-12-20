@@ -9,6 +9,7 @@ use App\Models\OrderItem;
 use App\Support\KitchenAccess;
 use App\Support\OrderPayload;
 use App\Support\OrderWorkflow;
+use App\Support\ReadyTimeChangeInput;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -118,6 +119,20 @@ class KitchenOrderController extends Controller
         $access->assertOrderVisible($model, $stationId);
 
         $updated = $workflow->confirmPackaging($order, $branch->id, $request->user());
+
+        return response()->json(['data' => $payload->kitchen($updated, $stationId)]);
+    }
+
+    // Same rules and history as the manager's ready-time change.
+    public function estimatedReady(Request $request, Branch $branch, int $order, KitchenAccess $access, ReadyTimeChangeInput $input, OrderWorkflow $workflow, OrderPayload $payload): JsonResponse
+    {
+        Gate::authorize('prepareOrders', $branch);
+        $model = Order::where('branch_id', $branch->id)->findOrFail($order);
+        $stationId = $access->stationId($request->user(), $branch);
+        $access->assertOrderVisible($model, $stationId);
+        [$readyAt, $reason] = $input->read($request);
+
+        $updated = $workflow->updateEstimatedReady($order, $branch->id, $request->user(), $readyAt, $reason);
 
         return response()->json(['data' => $payload->kitchen($updated, $stationId)]);
     }

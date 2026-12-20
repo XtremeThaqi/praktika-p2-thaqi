@@ -4,13 +4,9 @@ namespace App\Support;
 
 use App\Models\User;
 
-/**
- * The public demonstration (SOFRA_DEMO_MODE). Visitors share six fictional
- * accounts, so those accounts are reached by role and never by password.
- */
+// Visitors share these accounts, so they sign in by role, never by password.
 class DemoMode
 {
-    /** @var array<string, string> */
     public const ACCOUNTS = [
         'customer' => 'customer-one@demo.sofra.invalid',
         'manager' => 'manager@demo.sofra.invalid',

@@ -4,17 +4,18 @@ import { useAuth } from '../auth/context'
 import { ConnectionStatus } from '../components/ConnectionStatus'
 import { KitchenTicket } from '../components/KitchenTicket'
 import { Feedback } from '../components/ManagementUI'
+import { OrderDeadlineDialog } from '../components/OrderDeadlineDialog'
 import { UndoToast } from '../components/UndoToast'
 import { EmptyState } from '../components/ui/EmptyState'
 import { PageHeader } from '../components/ui/PageHeader'
 import { StaffNav } from '../components/ui/StaffNav'
-import { staffBranchContext, type StaffBranchContext } from '../lib/api'
+import { ApiError, staffBranchContext, type StaffBranchContext } from '../lib/api'
 import { applyPending, deferredFailureMessage, type DeferredAction } from '../lib/deferred-actions'
 import { errorMessage, ui } from '../lib/management-ui'
 import { orderManagement, type ManagedOrder, type ManagedOrderItem } from '../lib/order-management'
 import { subscribeToKitchenOrders, subscribeToRealtimeState } from '../lib/realtime'
 import { createCoalescedRunner, didReconnect, pollWhileVisible, STAFF_ORDERS_POLL_MS, type ConnectionState } from '../lib/realtime-state'
-import { serverClockOffset } from '../lib/order-workflow'
+import { localInputToUtc, serverClockOffset, suggestedEstimatedReadyLocal, suggestedPrepMinutes } from '../lib/order-workflow'
 import { groupKitchenOrders, KITCHEN_STAGES, withItemCompleted } from '../lib/staff-sections'
 import { useDeferredActions } from '../lib/use-deferred-actions'
 import { pageTitle, useDocumentTitle } from '../lib/document-title'
@@ -30,6 +31,8 @@ export function KitchenOrdersPage() {
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState('')
   const [delayedError, setDelayedError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [timeFor, setTimeFor] = useState<ManagedOrder | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [clockOffset, setClockOffset] = useState(0)
   const [connection, setConnection] = useState<ConnectionState>('reconnecting')
@@ -91,7 +94,6 @@ export function KitchenOrdersPage() {
       previousConnection.current = state
       if (reconnected) refreshGate.request(() => loadRef.current())
     })
-    // A fallback in case a live event is missed: re-check now and then.
     const stopPolling = pollWhileVisible(() => refreshGate.request(() => loadRef.current()), STAFF_ORDERS_POLL_MS)
     return () => {
       unsubscribeOrders()
@@ -149,6 +151,22 @@ export function KitchenOrdersPage() {
     })
   }
 
+  async function changeReadyTime(dateTimeLocal: string, reason?: string) {
+    if (!timeFor) return
+    const estimatedReadyAt = localInputToUtc(dateTimeLocal)
+    if (!estimatedReadyAt) throw new Error('Choose a valid ready time.')
+    try {
+      await orderManagement.kitchenUpdateEstimatedReady(id, timeFor.id, estimatedReadyAt, reason ?? '')
+      setError('')
+      setSuccess(`Ready time changed for order #${timeFor.id}. The customer sees the new time.`)
+      await load()
+    } catch (cause) {
+      // 409: the order moved on (for example it is ready now); show the latest tickets.
+      if (cause instanceof ApiError && cause.status === 409) await load()
+      throw cause
+    }
+  }
+
   if (!Number.isInteger(id) || id < 1) {
     return <main className="sofra-container flex-1 py-14"><PageHeader title="Branch not found" description="Choose a branch from your account to open its kitchen." /></main>
   }
@@ -173,9 +191,9 @@ export function KitchenOrdersPage() {
       <button className={ui.secondary} disabled={loading} onClick={() => void load()}>{loading ? 'Refreshing…' : 'Refresh'}</button>
     </div>
 
-    <div className="mt-3 space-y-2"><Feedback error={error} /></div>
+    <div className="mt-3 space-y-2"><Feedback error={error} success={success} /></div>
 
-    {/* Phones: jump between the stacked stages; it sticks just under the site header (4.5rem). Tablets and desktops show the stages side by side. */}
+    {/* Sticks just under the site header, which is 4.5rem tall. */}
     <nav aria-label="Stages" className="sticky top-[calc(4.5rem+1px)] z-30 -mx-3 mt-3 flex gap-1.5 border-b border-sofra-line bg-sofra-paper/95 px-3 py-2 backdrop-blur lg:hidden">
       {KITCHEN_STAGES.map((stage) => <a key={stage.id} href={`#stage-${stage.id}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-sofra-sm border border-sofra-line bg-sofra-paper px-2 text-sm font-semibold text-sofra-teal">
         {stage.title} <span className="rounded-full bg-sofra-teal px-1.5 text-xs tabular-nums text-sofra-on-teal">{columns[stage.id].length}</span>
@@ -200,6 +218,7 @@ export function KitchenOrdersPage() {
                 onStart={() => start(order)}
                 onItemDone={(item) => itemDone(order, item)}
                 onPackedReady={() => packedReady(order)}
+                onChangeTime={() => { setSuccess(''); setTimeFor(order) }}
               />)}
             </ul>
             : <p className="mt-3 text-base text-sofra-muted">{stage.empty}</p>}
@@ -207,6 +226,17 @@ export function KitchenOrdersPage() {
       </div>}
 
     {loaded && <p className="mt-6 text-sm text-sofra-muted"><span className="font-semibold tabular-nums text-sofra-ink">{atPickup}</span> {atPickup === 1 ? 'order is' : 'orders are'} waiting at pickup.</p>}
+
+    {timeFor && <OrderDeadlineDialog
+      key={`deadline-${timeFor.id}`}
+      title={`Change the ready time for order #${timeFor.id}`}
+      description="The customer sees the new time straight away. Every change keeps the reason, who made it and the previous time."
+      confirmLabel="Save ready time"
+      initialValue={suggestedEstimatedReadyLocal(timeFor.requested_pickup_at_utc, suggestedPrepMinutes(timeFor, branch?.default_prep_minutes), serverNow)}
+      requiresReason
+      onConfirm={changeReadyTime}
+      onDismiss={() => setTimeFor(null)}
+    />}
 
     <UndoToast pending={pending} onUndo={undo} error={delayedError} onDismissError={() => setDelayedError('')} />
   </main>

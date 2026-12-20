@@ -12,7 +12,6 @@ export function ProductDetailDialog({ product, categoryName, restaurantName, bra
   const cart = useCart()
   const [selected, setSelected] = useState<number[]>(() => initialLine
     ? initialLine.choiceIds.filter((id) => product.groups.some((group) => group.choices.some((choice) => choice.id === id)))
-    // A new dish starts on the free choice of each required single-choice group.
     : defaultChoiceIds(product))
   const [quantity, setQuantity] = useState(initialLine?.quantity ?? 1)
   const [note, setNote] = useState(initialLine?.note ?? '')
@@ -122,7 +121,6 @@ export function ProductDetailDialog({ product, categoryName, restaurantName, bra
                 <span className={`rounded-sofra-sm border px-2 py-0.5 text-xs font-semibold ${group.min_selections > 0 ? 'border-sofra-paprika/40 text-sofra-paprika-text' : 'border-sofra-line text-sofra-muted'}`}>{group.min_selections > 0 ? 'Required' : 'Optional'}</span>
               </span>
             </legend>
-            {/* The error border marks the choices only, below the heading. */}
             <div className={invalid ? 'mt-1 border-l-2 border-sofra-error pl-4' : 'mt-1'}>
             <p className="text-sm text-sofra-muted">{groupRule(group)}</p>
             {group.description && <p className="mt-2 text-sm leading-6 text-sofra-muted">{group.description}</p>}

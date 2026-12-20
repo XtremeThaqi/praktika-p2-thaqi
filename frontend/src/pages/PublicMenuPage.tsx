@@ -17,7 +17,7 @@ import { openingState } from '../lib/restaurant-hours'
 import { estimatedSubtotal } from '../lib/cart-domain'
 import { useCart } from '../cart/context'
 import { dishCountLabel } from '../lib/menu-selection'
-import { isDemoSite, isDemoStaffBranch } from '../lib/demo'
+import { demoSite, isDemoStaffBranch } from '../lib/demo'
 import { BranchPickupCard } from '../components/BranchPickupCard'
 import { ProductDetailDialog } from '../components/ProductDetailDialog'
 import { ProductMedia } from '../components/ProductMedia'
@@ -26,8 +26,6 @@ import { buttonStyles } from '../components/ui/buttonStyles'
 import { categoryIdFromHash, centeredScrollLeft, resolveActiveCategory } from '../lib/menu-navigation'
 
 type MenuState = 'loading' | 'ready' | 'notFound' | 'error'
-
-const demoSite = isDemoSite(import.meta.env.VITE_SOFRA_DEMO)
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches

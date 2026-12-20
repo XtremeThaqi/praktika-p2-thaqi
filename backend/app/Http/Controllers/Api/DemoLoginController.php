@@ -11,7 +11,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
-/** Signs a visitor in to one of the shared demo accounts. Does not exist outside demo mode. */
 class DemoLoginController extends Controller
 {
     public function __invoke(Request $request, AuthProfile $profiles): JsonResponse

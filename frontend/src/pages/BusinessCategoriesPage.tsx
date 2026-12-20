@@ -12,12 +12,11 @@ import { ApiError } from '../lib/api'
 import { categoriesSummary, categoryDraftErrors, restaurantsLabel, slugFromName, type AdminCategory, type CategoryDraft } from '../lib/business-categories'
 import { management } from '../lib/management'
 import { errorMessage, ui } from '../lib/management-ui'
-import { isDemoSite } from '../lib/demo'
+import { demoSite } from '../lib/demo'
 import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
 type Errors = Partial<Record<keyof CategoryDraft, string>>
 
-const demoSite = isDemoSite(import.meta.env.VITE_SOFRA_DEMO)
 const emptyDraft: CategoryDraft = { name: '', slug: '', description: '' }
 
 function apiFieldErrors(cause: unknown): Errors | null {

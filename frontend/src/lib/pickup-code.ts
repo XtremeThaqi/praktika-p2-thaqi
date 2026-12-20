@@ -24,11 +24,7 @@ export function isCompletePickupCode(value: string): boolean {
     && [...normalized].every((character) => PICKUP_CODE_ALPHABET.includes(character))
 }
 
-/**
- * The pickup code in a scanned QR, or null when the QR holds something else,
- * such as a web address. Stricter than typing: after spaces and dashes are
- * removed, exactly a full code must be left.
- */
+// Stricter than typing: a QR holding something else, such as a web address, must not pass as a code.
 export function pickupCodeFromScan(text: string): string | null {
   const compact = text.trim().replace(/[\s-]/g, '')
   if (compact.length !== PICKUP_CODE_LENGTH || !/^[a-z0-9]+$/i.test(compact)) return null
@@ -46,12 +42,10 @@ export function formatPickupCode(value: string): string {
   return groups.join(' ')
 }
 
-/** A checked code is the confirmation: a ready order is handed over in one tap, paid or not. */
 export function canHandOverNow(order: PickupOrder): boolean {
   return order.status === 'ready' && (order.payment?.status === 'paid' || order.payment?.status === 'unpaid')
 }
 
-/** "Take €12.50 & hand over", or just "Hand over" once it is paid. */
 export function handoverLabel(order: PickupOrder, money: (cents: number) => string): string {
   return order.payment?.status === 'paid' ? 'Hand over order' : `Take ${money(order.payment?.amount_cents ?? order.total_cents)} & hand over`
 }

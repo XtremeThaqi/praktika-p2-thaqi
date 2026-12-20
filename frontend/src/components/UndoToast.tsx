@@ -3,16 +3,10 @@ import { UNDO_WINDOW_MS, type DeferredAction } from '../lib/deferred-actions'
 type Props = {
   pending: DeferredAction[]
   onUndo: (id: number) => void
-  /** A delayed step that failed: shown here, where the person's eyes are, until dismissed. */
   error?: string
   onDismissError?: () => void
 }
 
-/**
- * The bottom-of-screen stack of steps waiting for their undo window, newest
- * last. Each one shows a shrinking bar and an Undo button; once sending
- * starts it says "Saving…" and can no longer be undone.
- */
 export function UndoToast({ pending, onUndo, error, onDismissError }: Props) {
   const visible = pending.slice(-3)
   const hidden = pending.length - visible.length

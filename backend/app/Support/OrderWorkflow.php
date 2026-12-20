@@ -240,10 +240,7 @@ class OrderWorkflow
         return $order;
     }
 
-    /**
-     * With $confirmPackaging the kitchen's single "Packed & ready" step confirms
-     * packaging and marks the order ready in the same transaction.
-     */
+    // $confirmPackaging: the kitchen's "Packed & ready" also confirms packaging, in the same transaction.
     public function markReady(int $orderId, int $branchId, User $actor, bool $confirmPackaging = false): Order
     {
         $order = DB::transaction(function () use ($orderId, $branchId, $actor, $confirmPackaging) {
@@ -304,10 +301,7 @@ class OrderWorkflow
         return $order;
     }
 
-    /**
-     * With $recordPayment an unpaid order is marked paid and handed over in the
-     * same transaction, so the counter's single step cannot stop halfway.
-     */
+    // $recordPayment: payment and handover in one transaction, so the counter's one step can't stop halfway.
     public function handover(int $orderId, int $branchId, User $actor, string $pickupCode, bool $recordPayment = false): Order
     {
         $order = DB::transaction(function () use ($orderId, $branchId, $actor, $pickupCode, $recordPayment) {

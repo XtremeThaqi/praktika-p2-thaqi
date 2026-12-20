@@ -1,10 +1,7 @@
-// How the manager and kitchen screens group, order and colour their orders.
 // Only pure imports, so unit tests can load it.
 import { byDeadline } from './staff-display.ts'
 
-/** A new order waiting longer than this turns orange and chimes once more. */
 export const NEW_ORDER_WAIT_LIMIT_MS = 3 * 60_000
-/** The kitchen timer turns orange this close to the deadline. */
 export const DEADLINE_SOON_MS = 5 * 60_000
 
 export type ManagerSection = 'new' | 'progress' | 'ready' | 'finished'
@@ -31,20 +28,12 @@ type ManagerOrderLike = {
   status_history?: Array<{ changed_at_utc: string }>
 }
 
-const time = (iso: string | null | undefined) => {
-  const ms = iso ? Date.parse(iso) : Number.NaN
-  return Number.isFinite(ms) ? ms : 0
-}
+const time = (iso: string) => Date.parse(iso)
 
-/** When an order last changed status: what "newest first" means for finished orders. */
 function closedAt(order: ManagerOrderLike): number {
   return Math.max(time(order.created_at), ...(order.status_history ?? []).map((entry) => time(entry.changed_at_utc)))
 }
 
-/**
- * New orders newest first; in progress and ready by their ready time, the
- * earliest first; finished ones by when they closed, the latest first.
- */
 export function groupManagerOrders<T extends ManagerOrderLike>(orders: T[]): Record<ManagerSection, T[]> {
   const groups: Record<ManagerSection, T[]> = { new: [], progress: [], ready: [], finished: [] }
   const seen = new Set<number>()
@@ -60,12 +49,10 @@ export function groupManagerOrders<T extends ManagerOrderLike>(orders: T[]): Rec
   return groups
 }
 
-/** A pending order that has waited longer than the limit for a decision. */
 export function waitingTooLong(order: { status: string; created_at: string }, nowMs: number, limitMs = NEW_ORDER_WAIT_LIMIT_MS): boolean {
-  return order.status === 'pending' && time(order.created_at) > 0 && nowMs - time(order.created_at) > limitMs
+  return order.status === 'pending' && nowMs - time(order.created_at) > limitMs
 }
 
-/** "just now", "2 min", "1 h 5 min" since the order was placed. */
 export function waitingLabel(createdAt: string, nowMs: number): string {
   const minutes = Math.floor(Math.max(0, nowMs - time(createdAt)) / 60_000)
   if (minutes < 1) return 'just now'
@@ -74,16 +61,12 @@ export function waitingLabel(createdAt: string, nowMs: number): string {
   return rest ? `${Math.floor(minutes / 60)} h ${rest} min` : `${Math.floor(minutes / 60)} h`
 }
 
-/**
- * Pending order ids that were not there before. The first load announces
- * nothing (previous is null), so opening the screen never rings.
- */
+// The first load announces nothing, so opening the screen never rings.
 export function newArrivals(previous: ReadonlySet<number> | null, orders: Array<{ id: number; status: string }>): number[] {
   if (previous === null) return []
   return orders.filter((order) => order.status === 'pending' && !previous.has(order.id)).map((order) => order.id)
 }
 
-/** The first word of a name, for compact cards. */
 export function firstName(name: string | null | undefined): string {
   const first = (name ?? '').trim().split(/\s+/)[0]
   return first || 'Customer'
@@ -91,11 +74,9 @@ export function firstName(name: string | null | undefined): string {
 
 export type TimerTone = 'calm' | 'soon' | 'late' | 'none'
 
-/** Grey while there is time, orange from five minutes before, red once late. */
 export function timerTone(estimatedReadyAtUtc: string | null | undefined, nowMs: number): TimerTone {
-  const target = estimatedReadyAtUtc ? Date.parse(estimatedReadyAtUtc) : Number.NaN
-  if (!Number.isFinite(target)) return 'none'
-  const left = target - nowMs
+  if (!estimatedReadyAtUtc) return 'none'
+  const left = Date.parse(estimatedReadyAtUtc) - nowMs
   if (left < -60_000) return 'late'
   if (left <= DEADLINE_SOON_MS) return 'soon'
   return 'calm'
@@ -116,7 +97,6 @@ type KitchenOrderLike = {
   preparation: { items_total: number; all_items_completed: boolean }
 }
 
-/** Which column a ticket sits in; ready (and closed) orders have left the kitchen. */
 export function kitchenStage(order: KitchenOrderLike): KitchenStage | null {
   if (order.status === 'accepted') return 'start'
   if (order.status !== 'preparing') return null
@@ -139,7 +119,6 @@ type PreparedOrder<I extends PreparedItem> = {
   preparation: { items_total: number; items_completed: number; all_items_completed: boolean; packaging_confirmed: boolean }
 }
 
-/** The order as it will be once this item is finished: used while the step waits to be sent. */
 export function withItemCompleted<I extends PreparedItem, T extends PreparedOrder<I>>(order: T, itemId: number): T {
   const item = order.items.find((entry) => entry.id === itemId)
   if (!item || item.preparation_status === 'completed') return order

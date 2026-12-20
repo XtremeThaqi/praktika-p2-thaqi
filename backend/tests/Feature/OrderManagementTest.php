@@ -233,6 +233,98 @@ class OrderManagementTest extends TestCase
         $this->assertDatabaseCount('ready_time_history', 1);
     }
 
+    public function test_kitchen_changes_ready_time_with_the_same_rules_and_history_as_the_manager(): void
+    {
+        $customer = $this->customer();
+        $orderId = $this->placeOrder($customer);
+        $url = $this->kitchenUrl($orderId, '/estimated-ready-at');
+
+        // Pending orders have no ready time yet: the same rule as for the manager.
+        $this->actingAs($this->kitchenAll)
+            ->patchJson($url, ['estimated_ready_at' => $this->readyAt(40), 'reason' => 'Oven is running behind'])
+            ->assertConflict();
+
+        $acceptedReadyAt = $this->readyAt(25);
+        $this->actingAs($this->manager)->postJson($this->managerUrl($orderId, '/accept'), ['estimated_ready_at' => $acceptedReadyAt])->assertOk();
+
+        $this->actingAs($this->kitchenAll)->patchJson($url, ['estimated_ready_at' => $this->readyAt(40)])->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $this->actingAs($this->kitchenAll)->patchJson($url, ['estimated_ready_at' => $this->readyAt(40), 'reason' => 'short'])->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $this->actingAs($this->kitchenAll)->patchJson($url, ['estimated_ready_at' => now()->subMinute()->utc()->toIso8601String(), 'reason' => 'Oven is running behind'])->assertUnprocessable()->assertJsonValidationErrors('estimated_ready_at');
+        $this->actingAs($this->kitchenAll)->patchJson($url, ['estimated_ready_at' => $acceptedReadyAt, 'reason' => 'Oven is running behind'])->assertUnprocessable()->assertJsonValidationErrors('estimated_ready_at');
+        $this->assertDatabaseCount('ready_time_history', 0);
+
+        $newReadyAt = $this->readyAt(35);
+        $this->actingAs($this->kitchenAll)
+            ->patchJson($url, ['estimated_ready_at' => $newReadyAt, 'reason' => '  Oven is running behind  '])
+            ->assertOk()
+            ->assertJsonPath('data.estimated_ready_at_utc', Carbon::parse($newReadyAt)->toIso8601String())
+            ->assertJsonPath('data.ready_time_history.0.reason', 'Oven is running behind')
+            ->assertJsonPath('data.ready_time_history.0.changed_by.id', $this->kitchenAll->id);
+
+        $history = ReadyTimeHistory::firstOrFail();
+        $this->assertSame($this->kitchenAll->id, $history->changed_by);
+        $this->assertTrue($history->previous_ready_at_utc->equalTo(Carbon::parse($acceptedReadyAt)));
+        $this->assertTrue($history->new_ready_at_utc->equalTo(Carbon::parse($newReadyAt)));
+        Event::assertDispatched(fn (OrderStateChanged $event) => $event->orderId === $orderId && $event->changeType === 'deadline_changed');
+        $this->assertTrue($customer->notifications()->get()->contains(fn ($notification) => ($notification->data['kind'] ?? null) === 'deadline_changed'));
+
+        // While preparing it can still move; the customer and the manager see the same history.
+        $this->actingAs($this->kitchenAll)->postJson($this->kitchenUrl($orderId, '/start'))->assertOk();
+        $this->actingAs($this->kitchenGrill)
+            ->patchJson($url, ['estimated_ready_at' => $this->readyAt(45), 'reason' => 'Grill needs ten more minutes'])
+            ->assertOk();
+        $this->assertDatabaseCount('ready_time_history', 2);
+        $this->actingAs($customer)->getJson("/api/orders/{$orderId}")->assertOk()
+            ->assertJsonPath('data.estimated_ready_at_utc', Carbon::parse($this->readyAt(45))->toIso8601String())
+            ->assertJsonCount(2, 'data.ready_time_history');
+    }
+
+    public function test_only_kitchen_staff_of_that_branch_and_station_can_change_the_ready_time_from_the_kitchen(): void
+    {
+        $orderId = $this->placeOrder($this->customer());
+        $this->actingAs($this->manager)->postJson($this->managerUrl($orderId, '/accept'), ['estimated_ready_at' => $this->readyAt(25)])->assertOk();
+        $url = $this->kitchenUrl($orderId, '/estimated-ready-at');
+        $body = fn (int $minutes) => ['estimated_ready_at' => $this->readyAt($minutes), 'reason' => 'Oven is running behind'];
+
+        $otherKitchen = User::factory()->create();
+        StaffMembership::factory()->create(['user_id' => $otherKitchen->id, 'branch_id' => $this->otherBranch->id, 'role' => StaffMembership::ROLE_KITCHEN]);
+        $inactiveKitchen = User::factory()->create();
+        StaffMembership::factory()->create(['user_id' => $inactiveKitchen->id, 'branch_id' => $this->branch->id, 'role' => StaffMembership::ROLE_KITCHEN, 'is_active' => false]);
+
+        // Kitchen staff of another branch, the manager and pickup staff use the kitchen route: refused, and the order looks missing.
+        foreach ([$otherKitchen, $inactiveKitchen, $this->manager, $this->pickup, $this->customer()] as $user) {
+            $this->actingAs($user)->patchJson($url, $body(40))->assertNotFound();
+        }
+        // A kitchen account of another branch can't reach this order through its own branch either.
+        $this->actingAs($otherKitchen)
+            ->patchJson("/api/kitchen/branches/{$this->otherBranch->id}/orders/{$orderId}/estimated-ready-at", $body(40))
+            ->assertNotFound();
+        // A station cook only for orders with items at their station (this one is grill only).
+        $this->actingAs($this->kitchenDrinks)->patchJson($url, $body(40))->assertNotFound();
+        $this->assertDatabaseCount('ready_time_history', 0);
+
+        $this->actingAs($this->kitchenGrill)->patchJson($url, $body(40))->assertOk();
+        $this->assertDatabaseCount('ready_time_history', 1);
+    }
+
+    public function test_suggested_ready_time_uses_the_longest_dish_and_falls_back_to_the_branch_default(): void
+    {
+        $this->branch->forceFill(['default_prep_minutes' => 25])->save();
+        $this->grillProduct->forceFill(['prep_minutes' => 18])->save();
+        $this->drinkProduct->forceFill(['prep_minutes' => 4])->save();
+        $both = $this->placeOrder($this->customer(), [$this->grillProduct, $this->drinkProduct]);
+
+        // Dishes are prepared in parallel: 18 minutes, not 18 + 4.
+        $this->actingAs($this->manager)->getJson($this->managerUrl($both))->assertOk()->assertJsonPath('data.suggested_prep_minutes', 18);
+        $this->actingAs($this->manager)->postJson($this->managerUrl($both, '/accept'), ['estimated_ready_at' => $this->readyAt(25)])->assertOk();
+        // A station cook sees only their items, but the suggestion is still for the whole order.
+        $this->actingAs($this->kitchenDrinks)->getJson($this->kitchenUrl($both))->assertOk()->assertJsonPath('data.suggested_prep_minutes', 18);
+
+        $this->grillProduct->forceFill(['prep_minutes' => 0])->save();
+        $this->drinkProduct->forceFill(['prep_minutes' => 0])->save();
+        $this->actingAs($this->manager)->getJson($this->managerUrl($both))->assertOk()->assertJsonPath('data.suggested_prep_minutes', 25);
+    }
+
     public function test_manager_reject_requires_reason_releases_capacity_once_and_closes_the_order(): void
     {
         $slot = $this->slot();
