@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\OrderController;
 use App\Models\User;
 use App\Support\ManagementInput;
 use App\Support\MenuPrice;
+use App\Support\OrderStatePublisher;
 use App\Support\PickupTokenService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Request;
@@ -67,6 +68,7 @@ try {
         $app->make(ManagementInput::class),
         $app->make(MenuPrice::class),
         $app->make(PickupTokenService::class),
+        $app->make(OrderStatePublisher::class),
     );
 
     $body = $response->getData(true);
