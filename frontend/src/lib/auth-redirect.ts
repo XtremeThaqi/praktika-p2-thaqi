@@ -1,3 +1,6 @@
+import type { Profile } from './api'
+import { demoStartPath, type DemoRole } from './demo.ts'
+
 export const DEFAULT_AFTER_AUTH = '/account'
 
 const BASE = 'http://sofra.invalid'
@@ -20,4 +23,45 @@ export function safeAfterAuthPath(from: unknown): string {
   const path = `${url.pathname}${url.search}${url.hash}`
   // Never bounce back to the sign-in pages themselves.
   return path === '/login' || path === '/register' ? DEFAULT_AFTER_AUTH : path
+}
+
+type Signer = Pick<Profile, 'is_platform_admin' | 'memberships'>
+
+const STAFF_AREA = /^\/(?:admin|manage|kitchen|pickup)(?:[/?#]|$)/
+const BRANCH_AREA = /^\/(manage|kitchen|pickup)\/branches\/(\d+)(?:[/?#]|$)/
+const AREA_ROLE = { manage: 'manager', kitchen: 'kitchen', pickup: 'pickup' } as const
+
+/** Staff and admin screens, as opposed to the pages every signed-in account may open. */
+export function isStaffArea(path: string): boolean {
+  return STAFF_AREA.test(path)
+}
+
+/**
+ * Whether this account may open an in-app path. Mirrors the API's BranchPolicy:
+ * admin pages need a platform admin; a branch's manage, kitchen and pickup screens
+ * need that role at that branch (an admin may open them all). Every other page
+ * (menus, cart, account, order tracking) is open to any signed-in account.
+ */
+export function canOpenAfterSignIn(path: string, profile: Signer): boolean {
+  if (!isStaffArea(path)) return true
+  if (profile.is_platform_admin) return true
+  const match = BRANCH_AREA.exec(path)
+  if (!match) return false
+  const role = AREA_ROLE[match[1] as keyof typeof AREA_ROLE]
+  const branchId = Number(match[2])
+  return profile.memberships.some((membership) => membership.branch_id === branchId && membership.role === role)
+}
+
+/**
+ * Where to go once signed in. Back to the page that sent the visitor here when the
+ * new account may open it; otherwise the account's usual start: the account page,
+ * or for a demo role its own screen (the menu for the demo customer). A demo staff
+ * role goes back only to a staff screen, so it isn't left on the cart or a menu.
+ */
+export function afterSignInPath(profile: Signer, from: unknown, demoRole?: DemoRole | null): string {
+  const requested = safeAfterAuthPath(from)
+  const back = requested !== DEFAULT_AFTER_AUTH && canOpenAfterSignIn(requested, profile) ? requested : null
+  if (!demoRole) return back ?? DEFAULT_AFTER_AUTH
+  if (back && (demoRole === 'customer' || isStaffArea(back))) return back
+  return demoStartPath(demoRole, profile, DEFAULT_AFTER_AUTH)
 }
