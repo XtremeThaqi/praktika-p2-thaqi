@@ -76,7 +76,7 @@ class OrderController extends Controller
                         return response()->json(['message' => 'This idempotency key was used for a different request.', 'code' => 'idempotency_conflict'], 409);
                     }
 
-return response()->json(['data' => $existing->order->load('items.options', 'payment'), 'idempotent' => true]);
+                    return response()->json(['data' => $existing->order->load('items.options', 'payment'), 'idempotent' => true]);
                 }
                 $branch = Branch::with(['restaurant', 'openingHours'])->lockForUpdate()->findOrFail($data['branch_id']);
                 abort_unless($branch->acceptsNewPickupOrders(), 409);
@@ -138,7 +138,7 @@ return response()->json(['data' => $existing->order->load('items.options', 'paym
                 return response()->json(['data' => $existing->order->load('items.options', 'payment'), 'idempotent' => true]);
             }
 
-return response()->json(['message' => 'This idempotency key was used for a different request.', 'code' => 'idempotency_conflict'], 409);
+            return response()->json(['message' => 'This idempotency key was used for a different request.', 'code' => 'idempotency_conflict'], 409);
         }
     }
 
@@ -216,18 +216,18 @@ return response()->json(['message' => 'This idempotency key was used for a diffe
             }
         }
 
-return false;
+        return false;
     }
 
     private function isSlotBoundary(Branch $branch, Carbon $start): bool
     {
         foreach ($branch->openingHours->where('weekday', $start->dayOfWeekIso) as $hour) {
-            $open = Carbon::parse($start->toDateString().' '.$hour->opens_at,$branch->timezone);
+            $open = Carbon::parse($start->toDateString().' '.$hour->opens_at, $branch->timezone);
             if ($start->gte($open) && $start->diffInMinutes($open) % $branch->slot_interval_minutes === 0) {
                 return true;
             }
         }
 
-return false;
+        return false;
     }
 }
