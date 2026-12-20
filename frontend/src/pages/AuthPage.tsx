@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { useCart } from '../cart/context'
 import { ApiError } from '../lib/api'
-import { safeAfterAuthPath } from '../lib/auth-redirect'
+import { afterSignInPath, safeAfterAuthPath } from '../lib/auth-redirect'
 import { authFailureCopy, firstAuthProblem, MIN_PASSWORD_LENGTH, validateAuthForm, type AuthField, type AuthFieldErrors } from '../lib/auth-form'
 import { buttonStyles } from '../components/ui/buttonStyles'
 import { DemoSignIn } from '../components/DemoSignIn'
-import { demoStartPath, isDemoSite, type DemoRole } from '../lib/demo'
+import { isDemoSite, type DemoRole } from '../lib/demo'
 
 const demoSite = isDemoSite(import.meta.env.VITE_SOFRA_DEMO)
 
@@ -38,7 +38,6 @@ function Benefit({ icon, title, children }: { icon: ReactNode; title: string; ch
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const { user, signIn, signUp, signInToDemo } = useAuth()
   const cart = useCart()
-  const navigate = useNavigate()
   const location = useLocation()
   const [values, setValues] = useState({ name: '', email: '', password: '', confirmation: '' })
   const [fields, setFields] = useState<AuthFieldErrors>({})
@@ -50,8 +49,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [demoError, setDemoError] = useState('')
   const submittingRef = useRef(false)
   const summaryRef = useRef<HTMLDivElement>(null)
-  // Where to go once signed in: back to the page that sent the customer here (the cart), if it is a safe in-app path.
-  const destination = safeAfterAuthPath((location.state as { from?: unknown } | null)?.from)
+  // The page that sent the visitor here (such as the cart), if it is a safe in-app path.
+  const from = (location.state as { from?: unknown } | null)?.from
+  const destination = safeAfterAuthPath(from)
   const registerMode = mode === 'register'
   const cartBranch = cart.cart.branch
   const backToCheckout = destination === '/cart'
@@ -62,8 +62,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   }, [registerMode])
 
   // The form shows while the session check runs; a signed-in user is sent on as soon as it is known.
-  // Also reached right after a successful submit, when the user is set; so it must use the same destination.
-  if (user) return <Navigate to={demoRole ? demoStartPath(demoRole, user, destination) : destination} replace />
+  // This is also the only redirect after a successful submit (the user is set then): back to the
+  // page they came from only if the new account may open it, otherwise its usual start page.
+  if (user) return <Navigate to={afterSignInPath(user, from, demoRole)} replace />
 
   function update(field: AuthField, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
@@ -92,7 +93,6 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     try {
       if (mode === 'login') await signIn(values.email.trim(), values.password)
       else await signUp(values.name.trim(), values.email.trim(), values.password, values.confirmation)
-      navigate(destination, { replace: true })
     } catch (cause) {
       const failure = cause instanceof ApiError ? { status: cause.status, message: cause.message, fields: cause.fields, code: cause.code } : { status: 0, message: '', fields: {} }
       const copy = authFailureCopy(mode, failure)
