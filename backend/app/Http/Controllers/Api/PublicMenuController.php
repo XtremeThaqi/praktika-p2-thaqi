@@ -320,15 +320,7 @@ class PublicMenuController extends Controller
             ->all();
     }
 
-    /**
-     * One dish from each of the page's first four branches: its first orderable dish
-     * with a photo in menu order, else its first orderable dish. Dishes with a photo
-     * come first (branch order kept), so the home page's spotlight has a photo
-     * whenever one exists. One query, whatever the number of branches.
-     *
-     * @param  Collection<int, Branch>  $branches
-     * @return list<array{branch_id: int, category: array{id: int, name: string}, product: array{id: int, name: string, price_cents: int, image_url: string|null}}>
-     */
+    // One dish from each of the first four branches, with a photo when it has one; dishes with a photo come first.
     private function featuredDishes(Collection $branches): array
     {
         $branches = $branches->take(4);

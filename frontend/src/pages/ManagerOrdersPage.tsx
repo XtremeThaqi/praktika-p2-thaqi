@@ -18,7 +18,7 @@ import { createChime, savedSoundPreference, saveSoundPreference } from '../lib/n
 import { orderManagement, type ManagedOrder } from '../lib/order-management'
 import { subscribeToManagerOrders, subscribeToRealtimeState } from '../lib/realtime'
 import { createCoalescedRunner, didReconnect, pollWhileVisible, STAFF_ORDERS_POLL_MS, type ConnectionState } from '../lib/realtime-state'
-import { formatInZone, localInputToUtc, serverClockOffset, suggestedEstimatedReadyLocal } from '../lib/order-workflow'
+import { formatInZone, localInputToUtc, serverClockOffset, suggestedEstimatedReadyLocal, suggestedPrepMinutes } from '../lib/order-workflow'
 import { groupManagerOrders, MANAGER_SECTIONS, newArrivals, waitingTooLong, type ManagerSection } from '../lib/staff-sections'
 import { useDeferredActions } from '../lib/use-deferred-actions'
 import { pageTitle, useDocumentTitle } from '../lib/document-title'
@@ -67,7 +67,6 @@ export function ManagerOrdersPage() {
     return () => window.clearInterval(timer)
   }, [])
 
-  // Sound: browsers allow it only after a click on the page. A saved "on" waits for the first one.
   useEffect(() => {
     chime.current = createChime()
     const unlock = () => { if (soundRef.current) chime.current?.unlock() }
@@ -137,7 +136,6 @@ export function ManagerOrdersPage() {
       previousConnection.current = state
       if (reconnected) refreshGate.request(() => loadRef.current())
     })
-    // A fallback in case a live event is missed: re-check now and then.
     const stopPolling = pollWhileVisible(() => refreshGate.request(() => loadRef.current()), STAFF_ORDERS_POLL_MS)
     return () => {
       unsubscribeOrders()
@@ -169,7 +167,6 @@ export function ManagerOrdersPage() {
   const groups = useMemo(() => groupManagerOrders(orders), [orders])
   const busyKeys = useMemo(() => new Set(pending.map((step) => step.key)), [pending])
 
-  // A new order still waiting after three minutes chimes once more.
   useEffect(() => {
     const overdue = groups.new.filter((order) => waitingTooLong(order, serverNow) && !chimedOverdue.current.has(order.id))
     if (!overdue.length) return
@@ -178,7 +175,7 @@ export function ManagerOrdersPage() {
   }, [groups.new, serverNow])
 
   function suggestedReady(order: ManagedOrder): string | null {
-    return localInputToUtc(suggestedEstimatedReadyLocal(order.requested_pickup_at_utc, branch?.default_prep_minutes ?? 20, serverNow))
+    return localInputToUtc(suggestedEstimatedReadyLocal(order.requested_pickup_at_utc, suggestedPrepMinutes(order, branch?.default_prep_minutes), serverNow))
   }
 
   function acceptNow(order: ManagedOrder) {
@@ -262,7 +259,7 @@ export function ManagerOrdersPage() {
   if (!Number.isInteger(id) || id < 1) return <main className="sofra-container flex-1 py-14"><PageHeader title="Branch not found" description="Choose a branch from your account to open its orders." /></main>
   if (!canManage) return <main className="sofra-container flex-1 py-14"><EmptyState as="h1" title="You don’t have manager access to this branch." description="Ask the restaurant administrator for manager access, or choose another branch from your account." /></main>
 
-  const initialDeadline = action ? suggestedEstimatedReadyLocal(action.order.requested_pickup_at_utc, branch?.default_prep_minutes ?? 20, serverNow) : ''
+  const initialDeadline = action ? suggestedEstimatedReadyLocal(action.order.requested_pickup_at_utc, suggestedPrepMinutes(action.order, branch?.default_prep_minutes), serverNow) : ''
   const navItems = [
     { label: 'Overview', to: `/manage/branches/${id}/overview` },
     { label: 'Branch', to: `/manage/branches/${id}` },

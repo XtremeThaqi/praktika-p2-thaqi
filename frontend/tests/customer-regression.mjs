@@ -737,7 +737,7 @@ async function runSoldOut() {
         price: card?.textContent?.includes('6.50') ?? false,
         interactive: Boolean(card && (card.tagName === 'BUTTON' || card.querySelector('button, a'))),
         availableIsButton: available?.tagName === 'BUTTON',
-        heroCount: hero.includes('1 dish · 1 sold out'),
+        heroCount: hero.includes('1 available · 1 sold out'),
         fits: rect ? rect.right <= window.innerWidth : false,
       }
     })

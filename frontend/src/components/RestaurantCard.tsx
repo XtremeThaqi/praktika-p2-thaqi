@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { isDemoSite, isDemoStaffBranch } from '../lib/demo'
+import { demoSite, isDemoStaffBranch } from '../lib/demo'
 import type { PublicBranchSummary } from '../lib/public-menu'
 import { openingState } from '../lib/restaurant-hours'
 import { ProductMedia } from './ProductMedia'
@@ -12,8 +12,6 @@ function PinIcon() {
     </svg>
   )
 }
-
-const demoSite = isDemoSite(import.meta.env.VITE_SOFRA_DEMO)
 
 function dishCount(count: number) {
   return `${count} ${count === 1 ? 'dish' : 'dishes'}`

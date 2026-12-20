@@ -1,8 +1,5 @@
-/**
- * Reads QR codes from camera frames for the pickup counter. The browser's own
- * BarcodeDetector is used where it reads QR codes (Chrome on Android, macOS,
- * ChromeOS); elsewhere, iPhone Safari among them, jsQR is loaded on demand.
- */
+// The browser's BarcodeDetector where it reads QR codes (Chrome on Android, macOS);
+// elsewhere, iPhone Safari included, jsQR is loaded on demand.
 
 type DetectedBarcode = { rawValue: string }
 type BarcodeDetectorInstance = { detect(source: CanvasImageSource): Promise<DetectedBarcode[]> }
@@ -14,11 +11,9 @@ type BarcodeDetectorConstructor = {
 export type QrFrameSource = HTMLVideoElement | HTMLCanvasElement
 export type QrReader = {
   engine: 'barcode-detector' | 'jsqr'
-  /** The text of a QR code in this frame, or null when none is found. */
   read(source: QrFrameSource): Promise<string | null>
 }
 
-/** Frames are scaled down to this many pixels on the longer side before jsQR reads them. */
 const JSQR_MAX_SIDE = 720
 
 async function barcodeDetectorReader(): Promise<QrReader | null> {
@@ -64,7 +59,6 @@ export async function createQrReader(): Promise<QrReader> {
   return (await barcodeDetectorReader()) ?? jsqrReader()
 }
 
-/** What to tell the counter when the camera cannot be used; typing the code always still works. */
 export function cameraErrorMessage(cause: unknown): string {
   const name = typeof cause === 'object' && cause !== null && 'name' in cause ? String(cause.name) : ''
   if (name === 'NotAllowedError' || name === 'SecurityError') return 'Camera access is blocked. Allow the camera for this site in the browser settings, or type the code.'

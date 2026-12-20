@@ -7,9 +7,7 @@ import { afterSignInPath, safeAfterAuthPath } from '../lib/auth-redirect'
 import { authFailureCopy, firstAuthProblem, MIN_PASSWORD_LENGTH, validateAuthForm, type AuthField, type AuthFieldErrors } from '../lib/auth-form'
 import { buttonStyles } from '../components/ui/buttonStyles'
 import { DemoSignIn } from '../components/DemoSignIn'
-import { isDemoSite, type DemoRole } from '../lib/demo'
-
-const demoSite = isDemoSite(import.meta.env.VITE_SOFRA_DEMO)
+import { demoSite, type DemoRole } from '../lib/demo'
 
 const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
 
@@ -49,7 +47,6 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [demoError, setDemoError] = useState('')
   const submittingRef = useRef(false)
   const summaryRef = useRef<HTMLDivElement>(null)
-  // The page that sent the visitor here (such as the cart), if it is a safe in-app path.
   const from = (location.state as { from?: unknown } | null)?.from
   const destination = safeAfterAuthPath(from)
   const registerMode = mode === 'register'
@@ -61,9 +58,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     return () => { document.title = 'Sofra' }
   }, [registerMode])
 
-  // The form shows while the session check runs; a signed-in user is sent on as soon as it is known.
-  // This is also the only redirect after a successful submit (the user is set then): back to the
-  // page they came from only if the new account may open it, otherwise its usual start page.
+  // Also the only redirect after a successful submit: the user is set then.
   if (user) return <Navigate to={afterSignInPath(user, from, demoRole)} replace />
 
   function update(field: AuthField, value: string) {

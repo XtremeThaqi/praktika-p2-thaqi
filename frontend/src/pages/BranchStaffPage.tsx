@@ -11,7 +11,7 @@ import { StaffNav } from '../components/ui/StaffNav'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { ApiError } from '../lib/api'
 import { applyPending, deferredFailureMessage } from '../lib/deferred-actions'
-import { isDemoSite } from '../lib/demo'
+import { demoSite } from '../lib/demo'
 import { management, type Branch } from '../lib/management'
 import { errorMessage, ui } from '../lib/management-ui'
 import { menu, type Station } from '../lib/menu'
@@ -20,8 +20,6 @@ import { useDeferredActions } from '../lib/use-deferred-actions'
 import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
 type Draft = { role: StaffRole; station_id: number | null }
-
-const demoSite = isDemoSite(import.meta.env.VITE_SOFRA_DEMO)
 
 function StationSelect({ stations, value, onChange, disabled }: { stations: Station[]; value: number | null; onChange: (value: number | null) => void; disabled?: boolean }) {
   return <select className={ui.input} value={value ?? ''} disabled={disabled} onChange={(event) => onChange(event.target.value ? Number(event.target.value) : null)}>

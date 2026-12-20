@@ -5,11 +5,7 @@ type Timers = { set: (run: () => void, ms: number) => unknown; clear: (timer: ne
 
 const browserTimers: Timers = { set: (run, ms) => setTimeout(run, ms), clear: (timer) => clearTimeout(timer) }
 
-/**
- * Notices when the server takes unusually long to answer. Free hosting sleeps
- * after a quiet period and the first request then waits for it to start. As soon
- * as anything is answered the server is awake, and the notice goes away.
- */
+// The free demo server sleeps when nobody uses it, so the first request waits for it to start.
 export function createWakeTracker(timers: Timers = browserTimers) {
   const pending = new Map<symbol, unknown>()
   const listeners = new Set<(waking: boolean) => void>()
@@ -22,7 +18,6 @@ export function createWakeTracker(timers: Timers = browserTimers) {
   }
 
   return {
-    /** Call when a request starts; call the returned function when it ends, whatever the result. */
     begin(): () => void {
       const request = Symbol('request')
       pending.set(request, timers.set(() => publish(true), WAKE_NOTICE_AFTER_MS))

@@ -28,7 +28,6 @@ export function SiteHeader({ mainId }: Props) {
   // Staff workspaces show only the way back to the branches and Sign out.
   const customer = nav.showCustomerLinks
   const authReady = !loading
-  // With items in the cart, signing in or joining leads back to it.
   const authState = nav.afterSignIn ? { from: nav.afterSignIn } : undefined
 
   async function handleSignOut() {

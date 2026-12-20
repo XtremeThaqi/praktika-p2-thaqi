@@ -1,10 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import { isDemoSite } from '../lib/demo'
+import { demoSite } from '../lib/demo'
 import { serverWake } from '../lib/server-wake'
 
-const demoSite = isDemoSite(import.meta.env.VITE_SOFRA_DEMO)
-
-/** Explains the first slow load on the live demo, whose free server sleeps when nobody uses it. */
 export function ServerWakeNotice() {
   const waking = useSyncExternalStore(serverWake.subscribe, serverWake.isWaking)
   // The live region is always present, so screen readers announce the text when it appears.

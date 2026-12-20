@@ -63,6 +63,10 @@ function localDateTimeValue(ms: number): string {
   return local.toISOString().slice(0, 16)
 }
 
+export function suggestedPrepMinutes(order: { suggested_prep_minutes: number }, branchDefault?: number): number {
+  return order.suggested_prep_minutes || branchDefault || 20
+}
+
 export function suggestedEstimatedReadyLocal(requestedPickupAtUtc: string | null, prepMinutes: number, nowMs: number): string {
   const now = Number.isFinite(nowMs) ? nowMs : Date.now()
   const requested = requestedPickupAtUtc ? Date.parse(requestedPickupAtUtc) : Number.NaN

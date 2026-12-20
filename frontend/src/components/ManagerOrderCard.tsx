@@ -14,13 +14,9 @@ type Props = {
   serverNow: number
   expanded: boolean
   onToggle: () => void
-  /** Arrived live a moment ago: pulses briefly. */
   arrived: boolean
-  /** New and waiting longer than three minutes: orange. */
   overdue: boolean
-  /** A step for this order is waiting in the undo window or being sent. */
   busy: boolean
-  /** "12:40": the ready time a one-tap accept would set. */
   suggestedReadyLabel: string
   onAccept: () => void
   onOtherTime: () => void
@@ -33,10 +29,6 @@ const smallOutline = buttonStyles({ variant: 'dangerSecondary', size: 'sm', clas
 const smallSecondary = buttonStyles({ variant: 'secondary', size: 'sm', className: 'min-h-11 px-3' })
 const toneText = { calm: 'text-sofra-muted', soon: 'font-semibold text-sofra-warning', late: 'font-semibold text-sofra-error', none: 'text-sofra-muted' } as const
 
-/**
- * One order on the manager screen: a two-line summary with its main action on
- * the right; tapping the summary opens items, notes and the customer's full name.
- */
 export function ManagerOrderCard(props: Props) {
   const { order, section, timeZone, serverNow, expanded, onToggle, arrived, overdue, busy, suggestedReadyLabel } = props
   const detailsId = useId()

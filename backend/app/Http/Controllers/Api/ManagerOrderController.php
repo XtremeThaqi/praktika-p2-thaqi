@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Support\ManagementInput;
 use App\Support\OrderPayload;
 use App\Support\OrderWorkflow;
+use App\Support\ReadyTimeChangeInput;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -71,14 +72,11 @@ class ManagerOrderController extends Controller
         ]);
     }
 
-    /**
-     * Completed, rejected or cancelled since midnight in the branch's own time
-     * zone, judged by the status change that closed the order.
-     */
+    // Closed since midnight in the branch's time zone, judged by the status change that closed it.
     private function finishedToday(Builder $query, Branch $branch): void
     {
         $finished = [Order::STATUS_COMPLETED, Order::STATUS_REJECTED, Order::STATUS_CANCELLED];
-        $since = now($branch->timezone ?: 'UTC')->startOfDay()->utc();
+        $since = now($branch->timezone)->startOfDay()->utc();
 
         $query
             ->whereIn('status', $finished)
@@ -87,10 +85,7 @@ class ManagerOrderController extends Controller
                 ->where('changed_at_utc', '>=', $since));
     }
 
-    /**
-     * New orders waiting for a decision first, oldest first; then orders in
-     * progress by their ready time (none set last); then finished ones, newest first.
-     */
+    // Pending first (oldest first), then in progress by ready time (none set last), then finished (newest first).
     private function orderForWork(Builder $query): void
     {
         $active = implode(',', array_fill(0, count(Order::ACTIVE_STATUSES), '?'));
@@ -123,20 +118,12 @@ class ManagerOrderController extends Controller
         return response()->json(['data' => $payload->manager($updated)]);
     }
 
-    public function estimatedReady(Request $request, Branch $branch, int $order, ManagementInput $input, OrderWorkflow $workflow, OrderPayload $payload): JsonResponse
+    public function estimatedReady(Request $request, Branch $branch, int $order, ReadyTimeChangeInput $input, OrderWorkflow $workflow, OrderPayload $payload): JsonResponse
     {
         Gate::authorize('manageOrders', $branch);
-        $input->only($request, ['estimated_ready_at', 'reason']);
-        if (is_string($request->input('reason'))) {
-            $request->merge(['reason' => trim($request->input('reason'))]);
-        }
-        $data = $request->validate([
-            'estimated_ready_at' => ['required', 'date'],
-            'reason' => ['required', 'string', 'min:8', 'max:500'],
-        ]);
-        $readyAt = Carbon::parse($data['estimated_ready_at'])->utc();
+        [$readyAt, $reason] = $input->read($request);
 
-        $updated = $workflow->updateEstimatedReady($order, $branch->id, $request->user(), $readyAt, $data['reason']);
+        $updated = $workflow->updateEstimatedReady($order, $branch->id, $request->user(), $readyAt, $reason);
 
         return response()->json(['data' => $payload->manager($updated)]);
     }

@@ -30,8 +30,11 @@ Rejecting or cancelling an order frees its place in the pickup slot.
 | PATCH | `…/orders/{order}/items/{item}` | `status`: `in_progress` or `completed` | Progress of one item |
 | POST | `…/orders/{order}/packaging` | | Confirm packaging (every item must be completed) |
 | POST | `…/orders/{order}/ready` | | preparing → ready (items completed and packaging confirmed); the customer is notified |
+| PATCH | `…/orders/{order}/estimated-ready-at` | `estimated_ready_at`, `reason` (8–500 characters) | New ready time for an accepted or preparing order, with the same rules and history as the manager's change; the customer is notified. A station cook only for orders with items at their station. Added 20 December 2026 |
 
 A kitchen member assigned to a station only sees orders with items for that station, and can only update those items.
+
+Every staff order also has `suggested_prep_minutes`: the longest base preparation time (`prep_minutes`) of the order's dishes, because dishes are prepared in parallel, or the branch's `default_prep_minutes` when no dish has one. The manager and kitchen screens start the ready-time field at now plus these minutes (or the requested slot for a scheduled order).
 
 ## Live updates
 

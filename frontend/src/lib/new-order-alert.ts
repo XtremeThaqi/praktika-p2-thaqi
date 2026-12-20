@@ -1,10 +1,7 @@
-// A short two-note chime for new orders, made in the browser (no sound file).
-// Browsers only allow sound after someone has clicked the page, so the sound
-// switch's own click unlocks it; a saved "on" waits for the first click.
+// Browsers only allow sound after a click, so the sound switch's own click unlocks it;
+// a saved "on" waits for the first click on the page.
 
 const STORAGE_KEY = 'sofra:new-order-sound'
-
-type AudioContextConstructor = typeof AudioContext
 
 export function savedSoundPreference(): boolean {
   try { return window.localStorage.getItem(STORAGE_KEY) === 'on' } catch { return false }
@@ -19,9 +16,8 @@ export function createChime() {
 
   function audio(): AudioContext | null {
     if (context) return context
-    const Constructor = (window.AudioContext ?? (window as unknown as { webkitAudioContext?: AudioContextConstructor }).webkitAudioContext) as AudioContextConstructor | undefined
-    if (!Constructor) return null
-    context = new Constructor()
+    if (!window.AudioContext) return null
+    context = new AudioContext()
     return context
   }
 
@@ -39,7 +35,6 @@ export function createChime() {
   }
 
   return {
-    /** Call from a click: lets later chimes play. */
     unlock(): void {
       const ctx = audio()
       if (ctx?.state === 'suspended') void ctx.resume().catch(() => undefined)

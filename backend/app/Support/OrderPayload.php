@@ -8,9 +8,11 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemPreparationEvent;
 use App\Models\OrderStatusHistory;
+use App\Models\Product;
 use App\Models\ReadyTimeHistory;
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 
 class OrderPayload
 {
@@ -225,6 +227,7 @@ class OrderPayload
             'status' => $order->status,
             'status_version' => $order->status_version,
             'total_cents' => $order->total_cents,
+            'suggested_prep_minutes' => $this->suggestedPrepMinutes($order, $allItems),
             'server_time_utc' => now()->utc()->toIso8601String(),
             'created_at' => $this->iso($order->created_at),
             'customer' => $order->customer ? ['id' => $order->customer->id, 'name' => $order->customer->name] : null,
@@ -258,6 +261,15 @@ class OrderPayload
                 'viewer_station_id' => $viewerStationId,
             ],
         ];
+    }
+
+    // Dishes are prepared in parallel, so the longest one counts, not the sum.
+    private function suggestedPrepMinutes(Order $order, Collection $allItems): int
+    {
+        $productIds = $allItems->pluck('product_id')->filter()->unique();
+        $longest = $productIds->isEmpty() ? 0 : (int) Product::whereIn('id', $productIds)->max('prep_minutes');
+
+        return $longest > 0 ? $longest : (int) Branch::whereKey($order->branch_id)->value('default_prep_minutes');
     }
 
     private function item(OrderItem $item): array

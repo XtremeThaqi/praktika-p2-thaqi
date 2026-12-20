@@ -3,20 +3,13 @@ import { ui } from '../lib/management-ui'
 import { pickupCodeFromScan } from '../lib/pickup'
 import { cameraErrorMessage, createQrReader, INSECURE_CAMERA_MESSAGE } from '../lib/qr-scan'
 
-/** Time between two looks at the camera picture. */
 const SCAN_INTERVAL_MS = 150
 
 type Props = {
-  /** A full pickup code was read. The camera is already off. */
   onCode: (code: string) => void
-  /** Closed without a code: cancelled, or (typeInstead) the camera could not be used. */
   onClose: (typeInstead: boolean) => void
 }
 
-/**
- * Reads the customer's pickup QR with the device camera. The code field next
- * to it keeps working, and is what to use when this can't.
- */
 export function PickupQrScanner({ onCode, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)

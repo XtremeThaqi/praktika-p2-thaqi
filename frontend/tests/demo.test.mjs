@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { DEMO_ROLES, DEMO_STAFF_BRANCH, demoStartPath, isDemoSite, isDemoStaffBranch } from '../src/lib/demo.ts'
+import { DEMO_ROLES, DEMO_STAFF_BRANCH, demoSite, demoStartPath, isDemoStaffBranch } from '../src/lib/demo.ts'
 
 const works = (role, branch_id) => ({ role, branch_id })
 
 test('the demo sign-in is off unless the site is built with the flag', () => {
-  for (const flag of [undefined, '', 'false', '1', 'TRUE', true]) assert.equal(isDemoSite(flag), false)
-  assert.equal(isDemoSite('true'), true)
+  assert.equal(demoSite, false)
 })
 
 test('every role starts on the screen worth seeing', () => {

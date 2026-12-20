@@ -41,7 +41,7 @@ The script for the final demonstration (pages 11 and 14 of the project PDF). It 
 | --- | --- | --- | --- |
 | 1. Order with options | 1 | Open Demo Pizzeria Ardhi, choose **Margherita** with the required **Portion** and an optional **Extra**, add it to the cart and place an ASAP order | One order, status **Pending**, on the tracking page |
 | 2. Accept and start | 2 | As manager, accept with a ready time; as kitchen, start preparing | Device 1 changes to **Accepted**, then **Preparing**, without reloading (T07) |
-| 3. Later ready time | 2 | As manager, move the ready time by 10 minutes and give a reason | Device 1 shows the new time and the reason in its history (T08) |
+| 3. Later ready time | 2 | As kitchen ("Change ready time" on the ticket) or as manager, move the ready time by 10 minutes and give a reason | Device 1 shows the new time and the reason in its history (T08) |
 | 4. Offline and back | 1 | Switch the network off, wait for "Offline", switch it back on | The latest status comes back; it never jumps backwards (T10) |
 | 5. Ready | 2 | Complete every item, confirm packaging, mark ready | "Ready" is only possible after every item and packaging (T14); Device 1 shows **Ready** with the pickup code |
 | 6. Check and pay | 3 | Type the code from Device 1, then record payment | The right order appears; handover is refused before payment (T18) |
