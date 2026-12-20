@@ -1,4 +1,4 @@
-import { request } from './api'
+import { request } from './api.ts'
 import type { OrderStatus, PreparationStatus } from './order-workflow'
 
 export type OrderUser = { id: number; name: string }
@@ -59,6 +59,8 @@ export type ManagedOrder = {
   status: OrderStatus
   status_version: number
   total_cents: number
+  /** Minutes to suggest for a ready time: the order's longest dish, or the branch default. Sent since the kitchen ready-time change. */
+  suggested_prep_minutes?: number
   server_time_utc: string
   created_at: string
   customer: OrderUser | null
@@ -122,6 +124,8 @@ export const orderManagement = {
   startPreparation: (branch: number, order: number, send?: Send) => data<ManagedOrder>(kitchenPath(branch, `/${order}/start`), post(undefined, send)),
   /** "completed" works straight from pending: one tap per item. */
   updateItem: (branch: number, order: number, item: number, status: 'in_progress' | 'completed', send: Send = {}) => data<ManagedOrder>(kitchenPath(branch, `/${order}/items/${item}`), { method: 'PATCH', body: JSON.stringify({ status }), keepalive: send.keepalive }),
+  /** The kitchen moves the ready time, with a reason; same rules and history as the manager's change. */
+  kitchenUpdateEstimatedReady: (branch: number, order: number, estimatedReadyAt: string, reason: string) => data<ManagedOrder>(kitchenPath(branch, `/${order}/estimated-ready-at`), { method: 'PATCH', body: JSON.stringify({ estimated_ready_at: estimatedReadyAt, reason }) }),
   /** Confirms packaging and marks the order ready in one step. */
   packedAndReady: (branch: number, order: number, send?: Send) => data<ManagedOrder>(kitchenPath(branch, `/${order}/ready`), post({ confirm_packaging: true }, send)),
 }

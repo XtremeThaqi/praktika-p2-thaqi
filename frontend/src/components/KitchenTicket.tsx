@@ -16,6 +16,8 @@ type Props = {
   onStart: () => void
   onItemDone: (item: ManagedOrderItem) => void
   onPackedReady: () => void
+  /** Opens the ready-time dialog; accepted and preparing orders only. */
+  onChangeTime: () => void
 }
 
 const timerStyles = {
@@ -28,7 +30,7 @@ const timerStyles = {
 const ticketBorder = { calm: 'border-sofra-line', soon: 'border-sofra-saffron', late: 'border-sofra-error', none: 'border-sofra-line' } as const
 
 /** One kitchen ticket: big order number and timer, large items, highlighted options and notes, one button per step. */
-export function KitchenTicket({ order, stage, timeZone, serverNow, showStations, waiting, onStart, onItemDone, onPackedReady }: Props) {
+export function KitchenTicket({ order, stage, timeZone, serverNow, showStations, waiting, onStart, onItemDone, onPackedReady, onChangeTime }: Props) {
   const timer = deadlineTimer(order.estimated_ready_at_utc, serverNow)
   const tone = timerTone(order.estimated_ready_at_utc, serverNow)
   const titleId = `ticket-${order.id}`
@@ -69,6 +71,7 @@ export function KitchenTicket({ order, stage, timeZone, serverNow, showStations,
         {stage === 'start' && <button type="button" className={buttonStyles({ variant: 'solid', className: 'min-h-14 w-full text-lg' })} onClick={onStart}>Start preparing</button>}
         {stage === 'cooking' && <p className="text-base text-sofra-muted"><span className="font-semibold tabular-nums text-sofra-ink">{order.preparation.items_completed} of {order.preparation.items_total}</span> done{othersPending ? ' · waiting for other stations' : ''}</p>}
         {stage === 'pack' && <button type="button" className={buttonStyles({ variant: 'primary', className: 'min-h-14 w-full text-lg' })} onClick={onPackedReady}>Packed &amp; ready</button>}
+        {(order.status === 'accepted' || order.status === 'preparing') && <button type="button" className={buttonStyles({ variant: 'text', size: 'sm', className: 'mt-2 min-h-11 px-0' })} onClick={onChangeTime}>Change ready time<span className="sr-only"> for order #{order.id}</span></button>}
       </div>
     </article>
   </li>
