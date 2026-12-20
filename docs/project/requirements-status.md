@@ -1,8 +1,10 @@
 # Requirements status: Projekti 02
 
-Every requirement in `docs/project/Projekti-02.pdf` (version 1.2), checked against the code on `main` on 6 December 2026.
+Every requirement in `docs/project/Projekti-02.pdf` (version 1.2), checked against the code on `main` on 6 December 2026, and checked again on 20 December 2026.
 
 **Done** = built and working. **Partly** = some of it is built. Frontend pages are in `frontend/src/pages`, backend code in `backend/app`.
+
+**After the deadline.** The spec grades `main` as it was on 6 December 2026 at 23:59. The second check found two rows that were marked Done here but were only partly built on that date: the kitchen could not change the ready time, and the suggested ready time ignored the dishes' own preparation times. Both were fixed on 20 December 2026, after the deadline, and are marked that way below. It also found three rows that should have said Partly: the restaurant profile page, the README architecture and profile editing.
 
 ## 1. Objectives
 
@@ -19,12 +21,14 @@ Every requirement in `docs/project/Projekti-02.pdf` (version 1.2), checked again
 | Requirement | Status | Where |
 | --- | --- | --- |
 | Visitors browse, search and filter without an account | Done | `/`, `/menu`, `/menu/:id` |
-| Customer: profile, own orders, cancel while pending, pickup code | Done | `AccountPage`, `OrderTrackingPage`, `CancelOrderDialog`, `PickupCodePanel` |
+| Customer: own orders, cancel while pending, pickup code | Done | `AccountPage`, `OrderTrackingPage`, `CancelOrderDialog`, `PickupCodePanel` |
+| Customer: manage the profile | Partly | `AccountPage`, `PATCH /api/auth/profile`: the name can be changed; the email and password can't |
 | Manager: branch profile, menu, hours, capacity | Done | `BranchManagementPage`, `MenuManagementPage` |
 | Manager: staff | Done | `BranchStaffPage`: add by email, change role and station, turn access off and on |
 | Manager: overview and reports | Done | `BranchOverviewPage`, `BranchReportsPage` |
 | Manager: accept and reject orders | Done | `ManagerOrdersPage` |
-| Kitchen: orders by branch or station, items, ready time | Done | `KitchenOrdersPage` |
+| Kitchen: orders by branch or station, items | Done | `KitchenOrdersPage` |
+| Kitchen: change the ready time | Partly on 6 Dec; fixed 20 Dec 2026, after the deadline | Until then only the manager could. Now "Change ready time" on every kitchen ticket, `PATCH /api/kitchen/branches/{branch}/orders/{order}/estimated-ready-at`: same rules and history as the manager's change, kitchen staff of that branch only (a station cook only for orders with their items). `OrderManagementTest` |
 | Pickup: ready orders, check code, record payment, hand over | Done | `PickupOrdersPage` |
 | Admin: approve and suspend restaurants | Done | `RestaurantManagementPage` |
 | Admin: restaurant types | Done | `BusinessCategoriesPage` (`/admin/categories`); deactivated, never deleted |
@@ -72,7 +76,7 @@ Every requirement in `docs/project/Projekti-02.pdf` (version 1.2), checked again
 | Filters, sorting by deadline, late orders marked | Done | `KitchenOrdersPage` |
 | Dishes assigned to stations; stations finish their items | Done | `MenuManagementPage`, `KitchenOrdersPage` |
 | "Ready" only after every item and packaging | Done | `OrderManagementTest` (T14) |
-| Staff set the ready time from a suggestion | Done | `ManagerOrdersPage` |
+| Staff set the ready time from a suggestion based on the dishes' times, prepared in parallel | Partly on 6 Dec; fixed 20 Dec 2026, after the deadline | Until then the suggestion used only the branch's default time. Now `suggested_prep_minutes` in every staff order is the longest `prep_minutes` of its dishes (not the sum), or the branch default when no dish has one; used by `ManagerOrdersPage` and `KitchenOrdersPage`. `OrderManagementTest`, `frontend/tests/order-workflow.test.mjs` |
 | At zero it says "waiting for an update", never "ready" | Done | `OrderManagementTest` (T09) |
 | Every ready-time change keeps the reason, author and old value | Done | `ReadyTimeHistory` |
 | Live updates on private channels within 5 seconds | Done | `OrderStateChanged` (T07) |
@@ -148,7 +152,8 @@ The optional extensions (online payment, automatic time prediction, push and ema
 
 | Requirement | Status | Where |
 | --- | --- | --- |
-| README: install, architecture, demo accounts, how to start everything | Done | [README](../../README.md) |
+| README: install, demo accounts, how to start everything | Done | [README](../../README.md) |
+| README: architecture | Partly on 6 Dec (one paragraph, no diagram); diagram added 20 Dec 2026, after the deadline | [README](../../README.md#architecture) |
 | Screenshots | Done | 11 in `docs/screenshots/`, all shown in [setup.md](../operations/setup.md) |
 | Migrations, seeders, `.env.example`, ER, API docs, test report | Done | `backend/`, `docs/` |
 | Production processes (Reverb, queue worker) | Done | [deployment-notes.md](../operations/deployment-notes.md) |
@@ -158,4 +163,11 @@ The optional extensions (online payment, automatic time prediction, push and ema
 ## Still open
 
 - No separate restaurant profile page (section 6).
+- Profile editing covers the name only, not the email or password (section 2).
 - The demo video and presentation slides are made outside the repo (section 12).
+
+## Fixed after the deadline (20 December 2026)
+
+- The kitchen changes the ready time from its own screen (sections 2 and 5).
+- The suggested ready time comes from the longest dish in the order, with the branch default as a fallback (section 5).
+- An architecture diagram in the README (section 12).
