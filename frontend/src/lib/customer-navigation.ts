@@ -14,7 +14,6 @@ export type CustomerNavActions = {
   showHowItWorks: boolean
   /** Menus, Your orders, notifications and Cart: hidden on staff workspaces. */
   showCustomerLinks: boolean
-  /** Where Sign in and Join send the customer afterwards: back to the cart when it has items. */
   afterSignIn: '/cart' | null
 }
 

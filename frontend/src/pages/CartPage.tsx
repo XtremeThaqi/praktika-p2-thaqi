@@ -217,7 +217,6 @@ export function CartPage() {
   const [slotsError, setSlotsError] = useState('')
   const [slotsAttempt, setSlotsAttempt] = useState(0)
   const [selectedSlotStart, setSelectedSlotStart] = useState('')
-  // Desktop only: which part of the day's pickup times is shown. Null = pick one automatically.
   const [slotPart, setSlotPart] = useState<PartOfDay | null>(null)
   // Re-read every half minute, so "Closed now" and today's date follow the clock while the page is open.
   const [now, setNow] = useState(() => new Date())
@@ -345,7 +344,6 @@ export function CartPage() {
   const changed = quote?.lines.filter((line) => line.valid && line.unit_price_cents !== cart.cart.lines.find((saved) => saved.id === line.id)?.snapshot.unitCents) ?? []
   const reviewed = Boolean(quote?.valid && quote.subtotal_cents !== null && !changed.length && !checking && !quoteError && quote.lines.length === cart.cart.lines.length)
   const selectedSlot = selectedSlotStart ? slots.find((slot) => slot.starts_at === selectedSlotStart) ?? null : null
-  // ASAP needs the branch open right now; a set time needs a free slot.
   const scheduledReady = pickupMode === 'asap' ? asapOpen : Boolean(selectedSlot?.available && selectedSlot.remaining > 0)
   const canSubmit = Boolean(user && !authLoading && reviewed && scheduledReady && !submitting && !checking && !quoteError)
   const slotGroups = timezone ? groupSlotsByPartOfDay(slots, timezone) : []
@@ -636,7 +634,6 @@ export function CartPage() {
               </fieldset>}
             </div>}
 
-            {/* Desktop: stays on screen at the bottom while the summary is taller than the window. */}
             <div className="mt-5 lg:sticky lg:bottom-0 lg:z-10 lg:-mx-6 lg:border-t lg:border-sofra-line lg:bg-sofra-ivory lg:px-6 lg:pb-5 lg:pt-4">
               <button type="button" onClick={() => void submitOrder()} disabled={!canSubmit} aria-describedby={submitError ? 'checkout-error' : undefined} className={buttonStyles({ variant: 'primary', size: 'lg', className: 'w-full' })}>
                 {submitting ? 'Placing order...' : total !== null ? `Place order · ${euro(total)}` : 'Place order'}

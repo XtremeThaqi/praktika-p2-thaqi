@@ -5,7 +5,6 @@ import { formatWhenInSentence } from './time-format.ts'
 
 export type DeadlineTimer = { label: string; late: boolean; soon: boolean }
 
-/** "8 min", "2 h 15 min", "3 h" or "11 days" for a whole number of minutes. */
 export function formatDuration(totalMinutes: number): string {
   const minutes = Math.max(0, Math.floor(totalMinutes))
   if (minutes < 60) return `${minutes} min`
@@ -32,19 +31,17 @@ export function deadlineTimer(estimatedReadyAtUtc: string | null | undefined, no
   return { label: `Late by ${formatDuration(late)}`, late: true, soon: false }
 }
 
-/** Rejected and cancelled orders were closed without a pickup. */
 export function closedWithoutPickup(status: string): boolean {
   return status === 'rejected' || status === 'cancelled'
 }
 
-/** Payment line for a manager card: a closed order took no payment, whatever its record says. */
+// A closed order took no payment, whatever its record says.
 export function managerPaymentLabel(orderStatus: string, payment: { status: string } | null | undefined): string {
   if (payment?.status === 'paid') return 'Paid'
   if (closedWithoutPickup(orderStatus)) return 'No payment taken'
   return payment ? 'Pay at pickup' : 'No payment record'
 }
 
-/** Item line for a manager card: nothing in a closed order is still "Pending". */
 export function itemPreparationLabel(orderStatus: string, itemStatus: string): string {
   if (itemStatus === 'completed') return 'Completed'
   if (closedWithoutPickup(orderStatus)) return 'Not prepared'

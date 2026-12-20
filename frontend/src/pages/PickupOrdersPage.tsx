@@ -116,7 +116,6 @@ export function PickupOrdersPage() {
       previousConnection.current = state
       if (reconnected) refreshGate.request(() => loadRef.current())
     })
-    // A fallback in case a live event is missed: re-check now and then.
     const stopPolling = pollWhileVisible(() => refreshGate.request(() => loadRef.current()), STAFF_ORDERS_POLL_MS)
     return () => {
       unsubscribeOrders()
@@ -175,7 +174,6 @@ export function PickupOrdersPage() {
     }
   }
 
-  // The checked code is the confirmation: one tap takes the payment (if unpaid) and hands over, in one server step.
   async function handOver(order: PickupOrder) {
     if (busyOrder !== null || !verifiedCode) return
     setBusyOrder(order.id)

@@ -67,7 +67,6 @@ export function ManagerOrdersPage() {
     return () => window.clearInterval(timer)
   }, [])
 
-  // Sound: browsers allow it only after a click on the page. A saved "on" waits for the first one.
   useEffect(() => {
     chime.current = createChime()
     const unlock = () => { if (soundRef.current) chime.current?.unlock() }
@@ -137,7 +136,6 @@ export function ManagerOrdersPage() {
       previousConnection.current = state
       if (reconnected) refreshGate.request(() => loadRef.current())
     })
-    // A fallback in case a live event is missed: re-check now and then.
     const stopPolling = pollWhileVisible(() => refreshGate.request(() => loadRef.current()), STAFF_ORDERS_POLL_MS)
     return () => {
       unsubscribeOrders()
@@ -169,7 +167,6 @@ export function ManagerOrdersPage() {
   const groups = useMemo(() => groupManagerOrders(orders), [orders])
   const busyKeys = useMemo(() => new Set(pending.map((step) => step.key)), [pending])
 
-  // A new order still waiting after three minutes chimes once more.
   useEffect(() => {
     const overdue = groups.new.filter((order) => waitingTooLong(order, serverNow) && !chimedOverdue.current.has(order.id))
     if (!overdue.length) return

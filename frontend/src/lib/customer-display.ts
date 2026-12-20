@@ -99,11 +99,7 @@ export function paymentPresentation(orderStatus: string, paymentStatus?: string 
   return 'Payment at pickup.'
 }
 
-/**
- * The branch's pickup instructions as this order needs them. Branches often
- * write "pay when you collect"; once the order is paid, sentences about
- * paying are left out, and nothing is shown when nothing else is left.
- */
+// Branches often write "pay when you collect"; once the order is paid, those sentences are left out.
 export function pickupInstructionsFor(instructions: string | null | undefined, paymentStatus?: string | null): string | null {
   const text = instructions?.trim() || null
   if (!text || paymentStatus !== 'paid') return text

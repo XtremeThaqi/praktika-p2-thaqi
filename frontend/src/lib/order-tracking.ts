@@ -206,16 +206,11 @@ type SignedInAccount = { name: string; is_platform_admin: boolean; memberships: 
 export type OrderNotFoundCopy = {
   title: string
   body: string
-  /** Set when a staff account is signed in: the page offers to sign out and sign in as the customer. */
   staffName: string | null
 }
 
-/**
- * What the order page says when the order can't be opened. Orders open only
- * for the customer who placed them, and a browser keeps one sign-in for every
- * tab: signing in as staff in another tab replaces the customer's session. So
- * a staff account gets a clear way back instead of "this order doesn't exist".
- */
+// A browser keeps one sign-in for every tab, so signing in as staff in another tab
+// replaces the customer's session. Staff get a way back instead of "no such order".
 export function orderNotFoundCopy(account: SignedInAccount): OrderNotFoundCopy {
   const staff = Boolean(account && (account.is_platform_admin || account.memberships.length > 0))
   if (account && staff) {

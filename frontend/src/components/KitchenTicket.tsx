@@ -9,14 +9,11 @@ type Props = {
   stage: KitchenStage
   timeZone?: string
   serverNow: number
-  /** Station cooks see only their items; the whole kitchen sees each item's station. */
   showStations: boolean
-  /** A step for this ticket is waiting to be sent: the next steps stay usable, the screen just dims a little. */
   waiting: boolean
   onStart: () => void
   onItemDone: (item: ManagedOrderItem) => void
   onPackedReady: () => void
-  /** Opens the ready-time dialog; accepted and preparing orders only. */
   onChangeTime: () => void
 }
 
@@ -29,7 +26,6 @@ const timerStyles = {
 
 const ticketBorder = { calm: 'border-sofra-line', soon: 'border-sofra-saffron', late: 'border-sofra-error', none: 'border-sofra-line' } as const
 
-/** One kitchen ticket: big order number and timer, large items, highlighted options and notes, one button per step. */
 export function KitchenTicket({ order, stage, timeZone, serverNow, showStations, waiting, onStart, onItemDone, onPackedReady, onChangeTime }: Props) {
   const timer = deadlineTimer(order.estimated_ready_at_utc, serverNow)
   const tone = timerTone(order.estimated_ready_at_utc, serverNow)

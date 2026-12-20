@@ -17,10 +17,8 @@ export function isDemoStaffBranch(restaurantSlug: string | undefined, branchSlug
   return restaurantSlug === DEMO_STAFF_BRANCH.restaurantSlug && branchSlug === DEMO_STAFF_BRANCH.branchSlug
 }
 
-/** Set when the site is built as the public demo. The server has its own switch, SOFRA_DEMO_MODE. */
-export function isDemoSite(flag: unknown): boolean {
-  return flag === 'true'
-}
+// The server has its own switch, SOFRA_DEMO_MODE. `?.` because Node tests import this file.
+export const demoSite = import.meta.env?.VITE_SOFRA_DEMO === 'true'
 
 /** The branch the demo story happens in: the first one this account works at in that role. */
 function demoBranch(memberships: Membership[], role: DemoRole): number | null {

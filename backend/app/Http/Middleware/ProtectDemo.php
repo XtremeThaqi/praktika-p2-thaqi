@@ -7,11 +7,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/**
- * Keeps the shared public demo usable: the administrator only looks, and staff
- * cannot upload files, change who works where or close a restaurant. Changes are
- * refused unless listed here, so a new endpoint starts out protected.
- */
+// Changes are refused unless listed here, so a new endpoint starts out protected.
 class ProtectDemo
 {
     private const ALLOWED_CHANGES = [
