@@ -4,15 +4,15 @@ The 18 required test scenarios (T01–T18) from page 12 of the project PDF, and 
 
 ## Result
 
-All 18 pass. Results of the latest full run, on the current `main` (6 December 2026):
+All 18 pass. Results of the latest full run, on the current `main` (21 December 2026):
 
 | Suite | Command | Result |
 | --- | --- | --- |
-| Backend, SQLite | `php artisan test` | 324 passed, 5 skipped (the MariaDB-only tests) |
-| Backend, MariaDB (`praktika_p2_test`) | `php vendor/bin/phpunit -c phpunit.mariadb.xml` | 329 passed |
-| Frontend unit tests | `npm test` | 168 passed |
+| Backend, SQLite | `php artisan test` | 373 passed, 6 skipped (the MariaDB-only tests) |
+| Backend, MariaDB (`praktika_p2_test`) | `php vendor/bin/phpunit -c phpunit.mariadb.xml` | 379 passed |
+| Frontend unit tests | `npm test` | 248 passed |
 | Frontend lint and build | `npm run lint`, `npm run build` | pass |
-| Playwright regression (mocked API) | `node tests/customer-regression.mjs` | 133 of 133 |
+| Playwright regression (mocked API) | `node tests/customer-regression.mjs` | 133 of 133 checks |
 | Formatting | `php vendor/bin/pint --test` | pass |
 
 CI runs the backend on SQLite and MariaDB and the frontend checks on every pull request.
