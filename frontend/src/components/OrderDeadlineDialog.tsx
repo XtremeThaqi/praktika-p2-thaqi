@@ -113,7 +113,7 @@ export function OrderDeadlineDialog({ title, description, confirmLabel, initialV
       {requiresReason && <label htmlFor={reasonId} className="block text-sm font-semibold text-sofra-ink">Reason <span className="font-normal text-sofra-muted">(8-500 characters)</span><textarea ref={reasonRef} id={reasonId} value={reason} onChange={(event) => { setReason(event.target.value); setError(''); setErrorField('form') }} minLength={8} maxLength={500} rows={3} required aria-invalid={errorField === 'reason'} aria-describedby={errorField === 'reason' ? errorId : undefined} className={ui.input} disabled={submitting} /></label>}
       {error && <p id={errorId} role="alert" className={ui.dialogError}>{error}</p>}
       {submitting && <p role="status" className="text-sm text-sofra-muted">Saving change...</p>}
-      <div className="flex flex-col-reverse gap-2 border-t border-sofra-line pt-5 sm:flex-row sm:justify-end"><button ref={cancelRef} type="button" onClick={dismiss} disabled={submitting} className={ui.secondary}>Cancel</button><button type="submit" disabled={submitting} className={ui.primary}>{submitting ? 'Saving...' : confirmLabel}</button></div>
+      <div className="flex flex-col-reverse gap-2 border-t border-sofra-line pt-5 sm:flex-row sm:justify-end"><button ref={cancelRef} type="button" onClick={dismiss} disabled={submitting} className={ui.secondary}>Back</button><button type="submit" disabled={submitting} className={ui.primary}>{submitting ? 'Saving...' : confirmLabel}</button></div>
     </form>
   </dialog>
 }

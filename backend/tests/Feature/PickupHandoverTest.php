@@ -599,6 +599,63 @@ class PickupHandoverTest extends TestCase
         Event::assertNotDispatched(OrderStateChanged::class);
     }
 
+    public function test_staff_who_picked_the_order_confirm_it_with_the_last_four_characters_once(): void
+    {
+        [$orderId, $code] = $this->readyOrder();
+        Event::fake([OrderStateChanged::class]);
+
+        $this->actingAs($this->pickup)
+            ->postJson($this->pickupUrl("/orders/{$orderId}/handover"), ['code_last4' => strtolower(substr($code, -4)), 'record_payment' => true])
+            ->assertOk()
+            ->assertJsonPath('data.status', Order::STATUS_COMPLETED)
+            ->assertJsonPath('data.payment.status', Payment::STATUS_PAID);
+
+        $token = PickupToken::where('order_id', $orderId)->firstOrFail();
+        $this->assertNotNull($token->used_at_utc);
+        $this->assertSame($this->pickup->id, $token->used_by);
+        Event::assertDispatchedTimes(OrderStateChanged::class, 1);
+
+        // The code is used up either way: neither the last four nor the full code work again.
+        foreach ([['code_last4' => substr($code, -4)], ['code' => $code]] as $body) {
+            $this->actingAs($this->pickup)
+                ->postJson($this->pickupUrl("/orders/{$orderId}/handover"), $body)
+                ->assertStatus(409);
+        }
+        $this->actingAs($this->pickup)->postJson($this->pickupUrl('/verify'), ['code' => $code])->assertStatus(409);
+    }
+
+    public function test_wrong_or_borrowed_last_four_characters_do_not_hand_the_order_over(): void
+    {
+        [$orderId, $code] = $this->readyOrder();
+        [$otherOrderId, $otherCode] = $this->readyOrder();
+        $this->pay($orderId);
+        $wrong = substr($code, -4) === '0000' ? '1111' : '0000';
+
+        foreach ([$wrong, substr($code, 0, 4), substr($code, -3), substr($code, -5)] as $attempt) {
+            $this->actingAs($this->pickup)
+                ->postJson($this->pickupUrl("/orders/{$orderId}/handover"), ['code_last4' => $attempt])
+                ->assertNotFound()
+                ->assertJsonPath('message', 'That pickup code is not valid for this order.');
+        }
+        if (substr($otherCode, -4) !== substr($code, -4)) {
+            $this->actingAs($this->pickup)
+                ->postJson($this->pickupUrl("/orders/{$orderId}/handover"), ['code_last4' => substr($otherCode, -4)])
+                ->assertNotFound();
+        }
+        // The last four of another branch's order do not work from this one's counter either.
+        $this->actingAs($this->otherPickup)
+            ->postJson($this->pickupUrl("/orders/{$orderId}/handover", $this->otherBranch), ['code_last4' => substr($code, -4)])
+            ->assertNotFound();
+        // One way at a time.
+        $this->actingAs($this->pickup)
+            ->postJson($this->pickupUrl("/orders/{$orderId}/handover"), ['code' => $code, 'code_last4' => substr($code, -4)])
+            ->assertUnprocessable();
+
+        $this->assertSame(Order::STATUS_READY, Order::findOrFail($orderId)->status);
+        $this->assertSame(Order::STATUS_READY, Order::findOrFail($otherOrderId)->status);
+        $this->assertNull(PickupToken::where('order_id', $orderId)->firstOrFail()->used_at_utc);
+    }
+
     public function test_payment_requires_a_ready_order(): void
     {
         $orderId = $this->placeOrder($this->customer);

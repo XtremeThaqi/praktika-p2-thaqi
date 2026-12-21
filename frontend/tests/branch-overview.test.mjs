@@ -3,7 +3,7 @@ import test from 'node:test'
 import { attentionSummary, clockTime, openLabel, overviewTiles, pickupWhen, workspaceLinks } from '../src/lib/branch-overview.ts'
 
 const counts = (overrides = {}) => ({ waiting: 0, accepted: 0, preparing: 0, ready: 0, late: 0, completed_today: 0, ...overrides })
-const pickup = (overrides = {}) => ({ id: 7, status: 'preparing', customer_name: 'Arta', pickup_mode: 'asap', requested_pickup_at_utc: null, estimated_ready_at_utc: null, item_count: 2, late: false, ...overrides })
+const pickup = (overrides = {}) => ({ id: 7, status: 'preparing', customer_name: 'Arta', pickup_mode: 'asap', requested_pickup_at_utc: null, estimated_ready_at_utc: null, ready_at_utc: null, item_count: 2, late: false, ...overrides })
 
 test('the tiles show waiting, in the kitchen, ready, late and collected, emphasising only what needs someone', () => {
   const tiles = overviewTiles(counts({ waiting: 2, accepted: 1, preparing: 3, ready: 1, late: 1, completed_today: 9 }))
@@ -26,7 +26,9 @@ test('pickup times are shown in the branch timezone', () => {
   assert.equal(clockTime('not a date', 'Europe/Belgrade'), null)
   assert.equal(pickupWhen(pickup({ estimated_ready_at_utc: '2026-11-19T09:40:00Z' }), 'Europe/Belgrade'), 'Due 10:40')
   assert.equal(pickupWhen(pickup({ estimated_ready_at_utc: '2026-11-19T09:40:00Z', late: true }), 'Europe/Belgrade'), 'Was due 10:40')
-  assert.equal(pickupWhen(pickup({ status: 'ready', estimated_ready_at_utc: '2026-11-19T09:40:00Z' }), 'Europe/Belgrade'), 'Ready since about 10:40')
+  // When it actually became ready, never the estimate.
+  assert.equal(pickupWhen(pickup({ status: 'ready', estimated_ready_at_utc: '2026-11-19T09:40:00Z', ready_at_utc: '2026-11-19T09:52:00Z' }), 'Europe/Belgrade'), 'Ready since 10:52')
+  assert.equal(pickupWhen(pickup({ status: 'ready', estimated_ready_at_utc: '2026-11-19T09:40:00Z' }), 'Europe/Belgrade'), 'Ready')
   assert.equal(pickupWhen(pickup({ requested_pickup_at_utc: '2026-11-19T11:00:00Z' }), 'Europe/Belgrade'), 'Asked for 12:00')
   assert.equal(pickupWhen(pickup(), 'Europe/Belgrade'), 'As soon as possible')
 })

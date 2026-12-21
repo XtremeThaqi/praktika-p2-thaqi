@@ -7,11 +7,13 @@ type Props = {
   confirmLabel: string
   requiresReason: boolean
   destructive?: boolean
+  /** The button that closes without a change: "Back", or "Keep order" when the change would end an order. */
+  dismissLabel?: string
   onConfirm: (reason?: string) => Promise<void>
   onDismiss: () => void
 }
 
-export function ManagementActionDialog({ title, description, confirmLabel, requiresReason, destructive = false, onConfirm, onDismiss }: Props) {
+export function ManagementActionDialog({ title, description, confirmLabel, requiresReason, destructive = false, dismissLabel = 'Back', onConfirm, onDismiss }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const reasonRef = useRef<HTMLTextAreaElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
@@ -99,7 +101,7 @@ export function ManagementActionDialog({ title, description, confirmLabel, requi
       {requiresReason && <label htmlFor={reasonId} className="block text-sm font-semibold text-sofra-ink">Reason <span className="font-normal text-sofra-muted">(8–500 characters)</span><textarea ref={reasonRef} id={reasonId} value={reason} onChange={(event) => { setReason(event.target.value); setError('') }} minLength={8} maxLength={500} rows={4} required aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined} className={ui.input} disabled={submitting} /></label>}
       {error && <p id={errorId} role="alert" className={ui.dialogError}>{error}</p>}
       {submitting && <p role="status" className="text-sm text-sofra-muted">Saving change…</p>}
-      <div className="flex flex-col-reverse gap-2 border-t border-sofra-line pt-5 sm:flex-row sm:justify-end"><button ref={cancelRef} type="button" onClick={dismiss} disabled={submitting} className={ui.secondary}>Cancel</button><button type="submit" disabled={submitting} className={destructive ? ui.danger : ui.primary}>{submitting ? 'Saving…' : confirmLabel}</button></div>
+      <div className="flex flex-col-reverse gap-2 border-t border-sofra-line pt-5 sm:flex-row sm:justify-end"><button ref={cancelRef} type="button" onClick={dismiss} disabled={submitting} className={ui.secondary}>{dismissLabel}</button><button type="submit" disabled={submitting} className={destructive ? ui.danger : ui.primary}>{submitting ? 'Saving…' : confirmLabel}</button></div>
     </form>
   </dialog>
 }
