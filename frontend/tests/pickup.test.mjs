@@ -4,7 +4,9 @@ import {
   canHandOverNow,
   handoverLabel,
   formatPickupCode,
+  isCompleteCodeEnding,
   isCompletePickupCode,
+  normalizeCodeEnding,
   normalizePickupCode,
   pickupCodeMessage,
 } from '../src/lib/pickup-code.ts'
@@ -54,6 +56,15 @@ test('accepts only complete codes built from the server alphabet', () => {
   assert.equal(isCompletePickupCode('ABCD1234'), false)
   assert.equal(isCompletePickupCode(''), false)
   assert.equal(isCompletePickupCode('ABCD1234EFGH5678JKMNPQRU'), false)
+})
+
+test('the last 4 characters of a code are typed and checked like the full code', () => {
+  assert.equal(normalizeCodeEnding(' p-q r s '), 'PQRS')
+  assert.equal(normalizeCodeEnding('o1l9'), '0119')
+  assert.equal(isCompleteCodeEnding(CODE.slice(-4)), true)
+  assert.equal(isCompleteCodeEnding('pqrs'), true)
+  assert.equal(isCompleteCodeEnding('PQR'), false)
+  assert.equal(isCompleteCodeEnding('PQRU'), false, 'U is not in the code alphabet.')
 })
 
 test('formats the code in readable groups of four', () => {

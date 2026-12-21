@@ -10,6 +10,8 @@ export type NextPickup = {
   pickup_mode: 'asap' | 'scheduled' | string
   requested_pickup_at_utc: string | null
   estimated_ready_at_utc: string | null
+  /** When it actually became ready; null while it is not ready. */
+  ready_at_utc: string | null
   item_count: number
   late: boolean
 }
@@ -56,8 +58,11 @@ export function clockTime(iso: string | null, timeZone: string, nowIso?: string)
 
 /** When the order should be ready, as shown in the next pickups list. */
 export function pickupWhen(order: NextPickup, timeZone: string, nowIso?: string): string {
+  if (order.status === 'ready') {
+    const since = clockTime(order.ready_at_utc, timeZone, nowIso)
+    return since ? `Ready since ${since}` : 'Ready'
+  }
   const ready = clockTime(order.estimated_ready_at_utc, timeZone, nowIso)
-  if (order.status === 'ready') return ready ? `Ready since about ${ready}` : 'Ready now'
   if (ready) return order.late ? `Was due ${ready}` : `Due ${ready}`
   const asked = clockTime(order.requested_pickup_at_utc, timeZone, nowIso)
   return asked ? `Asked for ${asked}` : 'As soon as possible'

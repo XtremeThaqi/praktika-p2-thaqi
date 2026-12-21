@@ -257,6 +257,24 @@ class SecurityHardeningTest extends TestCase
         $this->assertNull($order->pickupToken()->firstOrFail()->used_at_utc);
     }
 
+    public function test_last_four_characters_handover_shares_the_same_rate_limit(): void
+    {
+        $order = $this->readyOrder($this->customer);
+
+        for ($attempt = 1; $attempt <= 20; $attempt++) {
+            $this->actingAs($this->pickup)
+                ->postJson($this->pickupUrl("/orders/{$order->id}/handover"), ['code_last4' => $attempt % 2 ? 'ZZZZ' : 'YYYY'])
+                ->assertNotFound();
+        }
+
+        $this->actingAs($this->pickup)
+            ->postJson($this->pickupUrl("/orders/{$order->id}/handover"), ['code_last4' => 'XXXX'])
+            ->assertStatus(429);
+
+        $this->assertSame(Order::STATUS_READY, $order->fresh()->status);
+        $this->assertNull($order->pickupToken()->firstOrFail()->used_at_utc);
+    }
+
     public function test_roles_cannot_use_manager_kitchen_or_pickup_operations_outside_their_role(): void
     {
         $endpoints = [

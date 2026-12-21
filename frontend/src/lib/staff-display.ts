@@ -31,6 +31,11 @@ export function deadlineTimer(estimatedReadyAtUtc: string | null | undefined, no
   return { label: `Late by ${formatDuration(late)}`, late: true, soon: false }
 }
 
+/** Items by quantity, as the customer ordered them: 2 × Pepperoni is 2 items on every screen. */
+export function itemCount(items: ReadonlyArray<{ quantity: number }>): number {
+  return items.reduce((sum, item) => sum + item.quantity, 0)
+}
+
 export function closedWithoutPickup(status: string): boolean {
   return status === 'rejected' || status === 'cancelled'
 }

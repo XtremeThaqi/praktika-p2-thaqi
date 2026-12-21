@@ -86,7 +86,10 @@ test('staff go back to a screen their role may open, otherwise to their own star
   assert.equal(afterSignInPath(manager, '/manage/branches/1/menu', 'manager'), '/manage/branches/1/menu')
   assert.equal(afterSignInPath(kitchen, '/manage/branches/1/orders', 'kitchen'), '/kitchen/branches/1/orders')
   assert.equal(afterSignInPath(pickup, '/kitchen/branches/1/orders', 'pickup'), '/pickup/branches/1')
-  assert.equal(afterSignInPath(admin, '/kitchen/branches/1/orders', 'admin'), '/kitchen/branches/1/orders')
+  // The demo admin always lands on the admin overview.
+  for (const from of ['/kitchen/branches/1/orders', '/manage/branches/1/orders', '/admin/users', '/cart', '/account', undefined]) {
+    assert.equal(afterSignInPath(admin, from, 'admin'), '/admin/overview', String(from))
+  }
   // The demo staff roles start on their own screen rather than on the cart or a menu.
   assert.equal(afterSignInPath(manager, '/cart', 'manager'), '/manage/branches/1/orders')
   assert.equal(afterSignInPath(admin, '/menu', 'admin'), '/admin/overview')

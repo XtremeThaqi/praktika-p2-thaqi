@@ -3,7 +3,7 @@ import { buttonStyles } from './ui/buttonStyles'
 import { StatusBadge } from './ui/StatusBadge'
 import type { ManagedOrder } from '../lib/order-management'
 import { formatInZone, statusLabel } from '../lib/order-workflow'
-import { closedWithoutPickup, deadlineTimer, itemPreparationLabel, pickupLine } from '../lib/staff-display'
+import { closedWithoutPickup, deadlineTimer, itemCount, itemPreparationLabel, pickupLine } from '../lib/staff-display'
 import { firstName, timerTone, waitingLabel, type ManagerSection } from '../lib/staff-sections'
 import { euro } from '../lib/public-menu'
 
@@ -34,7 +34,7 @@ export function ManagerOrderCard(props: Props) {
   const detailsId = useId()
   const closed = closedWithoutPickup(order.status)
   const paid = order.payment?.status === 'paid'
-  const items = order.items.reduce((sum, item) => sum + item.quantity, 0)
+  const items = itemCount(order.items)
   const timer = deadlineTimer(order.estimated_ready_at_utc, serverNow)
   const tone = timerTone(order.estimated_ready_at_utc, serverNow)
   const readyBy = order.estimated_ready_at_utc ? formatInZone(order.estimated_ready_at_utc, timeZone, serverNow) : null
@@ -65,7 +65,6 @@ export function ManagerOrderCard(props: Props) {
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-display text-xl leading-tight text-sofra-teal"><span className="sr-only">Order </span>#{order.id}</span>
-            {section === 'new' && <span className="rounded-sofra-sm bg-sofra-paprika px-1.5 py-0.5 text-[0.7rem] font-bold uppercase leading-none tracking-wider text-sofra-on-paprika">New</span>}
             {section === 'progress' && <StatusBadge tone="info">{statusLabel(order.status)}</StatusBadge>}
             <span className="truncate font-semibold text-sofra-ink">{firstName(order.customer?.name)}</span>
           </span>
@@ -74,21 +73,19 @@ export function ManagerOrderCard(props: Props) {
             {when}
             <span className="whitespace-nowrap text-sofra-muted">{items} {items === 1 ? 'item' : 'items'}</span>
             <span className="whitespace-nowrap tabular-nums text-sofra-muted">{euro(order.total_cents)}</span>
-            {!closed && <StatusBadge tone={paid ? 'success' : 'warning'}>{paid ? 'Paid' : 'Unpaid'}</StatusBadge>}
+            {/* Unpaid is the usual case (pay at pickup), so only Paid gets a badge. */}
+            {!closed && paid && <StatusBadge tone="success">Paid</StatusBadge>}
           </span>
         </span>
       </button>
 
-      <div className={`flex shrink-0 items-start gap-2 ${section === 'new' ? 'w-full sm:w-auto' : 'w-auto'}`}>
-        {section === 'new' && <>
-          <div className="flex flex-1 flex-col items-stretch sm:flex-none sm:items-end">
-            <button type="button" disabled={busy} className={buttonStyles({ variant: 'primary', size: 'md', className: 'min-h-12 w-full whitespace-nowrap px-4 sm:w-auto' })} onClick={props.onAccept}>Accept · ready {suggestedReadyLabel}</button>
-            <button type="button" disabled={busy} className="inline-flex min-h-9 items-center self-center text-xs font-semibold text-sofra-teal underline underline-offset-4 hover:text-sofra-paprika-text disabled:opacity-50 sm:self-end" onClick={props.onOtherTime}>Other time…</button>
-          </div>
-          <button type="button" disabled={busy} className={smallOutline} onClick={props.onReject}>Reject</button>
-        </>}
-        {(section === 'progress' || section === 'ready') && <button type="button" disabled={busy} className={smallOutline} onClick={props.onCancel}>Cancel</button>}
-      </div>
+      {section === 'new' && <div className="flex w-full shrink-0 items-start gap-2 sm:w-auto">
+        <div className="flex flex-1 flex-col items-stretch sm:flex-none sm:items-end">
+          <button type="button" disabled={busy} className={buttonStyles({ variant: 'primary', size: 'md', className: 'min-h-12 w-full whitespace-nowrap px-4 sm:w-auto' })} onClick={props.onAccept}>Accept · ready {suggestedReadyLabel}</button>
+          <button type="button" disabled={busy} className="inline-flex min-h-9 items-center self-center text-xs font-semibold text-sofra-teal underline underline-offset-4 hover:text-sofra-paprika-text disabled:opacity-50 sm:self-end" onClick={props.onOtherTime}>Other time…</button>
+        </div>
+        <button type="button" disabled={busy} className={smallOutline} onClick={props.onReject}>Reject</button>
+      </div>}
     </div>
 
     <div id={detailsId} hidden={!expanded} className="border-t border-sofra-line px-3 pb-4 pt-3 sm:px-4">
@@ -112,7 +109,11 @@ export function ManagerOrderCard(props: Props) {
           {!closed && <div><dt className="font-semibold text-sofra-muted">Ready by</dt><dd className="tabular-nums">{readyBy ?? 'Set when you accept'}</dd></div>}
         </dl>
 
-        {section === 'progress' && <button type="button" disabled={busy} className={`${smallSecondary} mt-3`} onClick={props.onChangeTime}>Change ready time</button>}
+        {/* Cancelling is rare, so it waits in the open card rather than sitting on every one. */}
+        {(section === 'progress' || section === 'ready') && <div className="mt-3 flex flex-wrap gap-2">
+          {section === 'progress' && <button type="button" disabled={busy} className={smallSecondary} onClick={props.onChangeTime}>Change ready time</button>}
+          <button type="button" disabled={busy} className={smallOutline} onClick={props.onCancel}>Cancel order…</button>
+        </div>}
 
         {hasHistory && <details className="mt-3 text-sm">
           <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-sofra-muted hover:text-sofra-burgundy">History</summary>

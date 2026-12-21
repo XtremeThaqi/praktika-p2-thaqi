@@ -4,11 +4,15 @@ namespace App\Support;
 
 use App\Models\Order;
 use App\Models\PickupToken;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 
 class PickupTokenService
 {
     public const CODE_LENGTH = 24;
+
+    /** Staff who picked the order from the ready list confirm it with only the code's last characters. */
+    public const ENDING_LENGTH = 4;
 
     /**
      * Crockford-style base32 alphabet: no I, L, O or U, so the manual code is
@@ -32,20 +36,7 @@ class PickupTokenService
 
     public function normalize(string $value): ?string
     {
-        $normalized = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $value) ?? '');
-        $normalized = str_replace(['O', 'I', 'L'], ['0', '1', '1'], $normalized);
-
-        if (strlen($normalized) !== self::CODE_LENGTH) {
-            return null;
-        }
-
-        for ($index = 0; $index < self::CODE_LENGTH; $index++) {
-            if (! str_contains(self::ALPHABET, $normalized[$index])) {
-                return null;
-            }
-        }
-
-        return $normalized;
+        return $this->normalizeTo($value, self::CODE_LENGTH);
     }
 
     public function findByCode(string $value): ?PickupToken
@@ -66,6 +57,20 @@ class PickupTokenService
         return $normalized !== null && hash_equals($token->token_hash, $this->hash($normalized));
     }
 
+    public function matchesEnding(PickupToken $token, string $value): bool
+    {
+        $ending = $this->normalizeTo($value, self::ENDING_LENGTH);
+        if ($ending === null) {
+            return false;
+        }
+
+        try {
+            return hash_equals(substr($this->reveal($token), -self::ENDING_LENGTH), $ending);
+        } catch (DecryptException) {
+            return false;
+        }
+    }
+
     public function reveal(PickupToken $token): string
     {
         return Crypt::decryptString($token->token_ciphertext);
@@ -74,6 +79,24 @@ class PickupTokenService
     public function hash(string $normalizedCode): string
     {
         return hash('sha256', $normalizedCode);
+    }
+
+    private function normalizeTo(string $value, int $length): ?string
+    {
+        $normalized = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $value) ?? '');
+        $normalized = str_replace(['O', 'I', 'L'], ['0', '1', '1'], $normalized);
+
+        if (strlen($normalized) !== $length) {
+            return null;
+        }
+
+        for ($index = 0; $index < $length; $index++) {
+            if (! str_contains(self::ALPHABET, $normalized[$index])) {
+                return null;
+            }
+        }
+
+        return $normalized;
     }
 
     private function generateCode(): string

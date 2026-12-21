@@ -107,7 +107,7 @@ export function PickupQrScanner({ onCode, onClose }: Props) {
       {phase === 'failed' && <p role="alert" className={ui.dialogError}>{failure}</p>}
 
       <div className="mt-5 flex justify-end">
-        <button type="button" autoFocus className={ui.secondary} onClick={() => onClose(phase === 'failed')}>{phase === 'failed' ? 'Type the code instead' : 'Cancel'}</button>
+        <button type="button" autoFocus className={ui.secondary} onClick={() => onClose(phase === 'failed')}>{phase === 'failed' ? 'Type the code instead' : 'Back'}</button>
       </div>
     </div>
   </dialog>
