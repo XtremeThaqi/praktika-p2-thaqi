@@ -201,7 +201,7 @@ export function PublicMenusPage() {
                 Restaurant menus
               </h1>
               <p className="mt-3 max-w-xl text-base leading-7 text-sofra-muted sm:mt-4">
-                Order ahead and collect at the counter. Look around without an account.
+                Order ahead, pick up at the counter.
               </p>
             </div>
             <form role="search" onSubmit={submitSearch} className="w-full">

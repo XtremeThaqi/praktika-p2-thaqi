@@ -136,7 +136,7 @@ export function deferredFailureMessage(verb: string, cause: unknown, subject = '
   const reason = error.message?.trim() || 'The change could not be saved.'
   const back = `${subject} is back to how it was.`
   if (error.code === 'demo_restricted') return `The live demo did not allow this: couldn’t ${verb}. ${reason} ${back}`
-  if (error.status === 0) return `Couldn’t ${verb}: the server could not be reached. ${back} Try again when the connection is back.`
+  if (error.status === 0) return `Couldn’t ${verb}: can’t connect. ${back} Try again when you’re back online.`
   if (error.status === 409) return `Couldn’t ${verb}: ${reason} ${back} The list now shows the latest state.`
   return `Couldn’t ${verb}: ${reason} ${back}`
 }

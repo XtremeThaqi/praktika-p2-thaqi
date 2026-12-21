@@ -76,7 +76,7 @@ export function BranchReportsPage() {
       const data = await management.reports(id, fromDate, toDate)
       if (request !== requestId.current) return
       setReport(data)
-      if (announce) setSuccess(`Reports updated for ${data.range.from} to ${data.range.to} (${data.range.timezone}).`)
+      if (announce) setSuccess('Reports updated.')
     } catch (cause) {
       if (request === requestId.current) setError(errorMessage(cause))
     } finally {
@@ -113,7 +113,6 @@ export function BranchReportsPage() {
     { label: 'Menu', to: `/manage/branches/${id}/menu` },
     { label: 'Staff', to: `/manage/branches/${id}/staff` },
     { label: 'Reports', to: `/manage/branches/${id}/reports`, active: true },
-    { label: 'Account', to: '/account' },
   ]
 
   return <main className="sofra-container flex-1 py-8 sm:py-12">
@@ -123,53 +122,50 @@ export function BranchReportsPage() {
       <PageHeader
         eyebrow={branch?.restaurant.name ?? 'Sofra management'}
         title={branch ? `Reports · ${branch.name}` : 'Reports'}
-        description="Review branch orders, collected payments, product demand and preparation performance for a selected calendar period."
-        meta={<><span>{branch?.city ?? 'Branch'}</span><span aria-hidden="true">·</span><span>{branch?.timezone ?? 'Branch timezone'}</span></>}
-        actions={<button type="button" className={ui.secondary} disabled={loading || busy} onClick={() => { if (report) void fetchRange(report.range.from, report.range.to, true); else setReloadKey((value) => value + 1) }}>{loading ? 'Loading…' : busy ? 'Updating…' : 'Refresh reports'}</button>}
+        description="Orders, money and top dishes."
+        meta={branch ? <span>{branch.city}</span> : undefined}
       />
     </div>
 
     <form className={`${ui.card} mt-6`} onSubmit={(event) => void applyRange(event)} noValidate>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
-        <Field label="Start date" hint="First calendar day in the branch timezone.">
+        <Field label="From">
           <input required type="date" className={ui.input} value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} />
         </Field>
-        <Field label="End date" hint="Inclusive final calendar day in the branch timezone.">
+        <Field label="To">
           <input required type="date" className={ui.input} value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} />
         </Field>
-        <button className={ui.primary} disabled={loading || busy || !from || !to}>{busy ? 'Applying range…' : 'Apply range'}</button>
+        <button className={ui.primary} disabled={loading || busy || !from || !to}>{busy ? 'Loading…' : 'Show'}</button>
       </div>
-      <p className="mt-4 max-w-3xl text-sm leading-6 text-sofra-muted">Dates use {branch?.timezone ?? 'the branch timezone'}. The end date is included. Revenue reflects payments received in the period, not order totals.</p>
     </form>
 
     <div className="mt-6 space-y-2"><Feedback error={error} success={success} /></div>
 
     {viewState === 'loading' && <p role="status" className="mt-10 text-sm text-sofra-muted">Loading branch reports…</p>}
 
-    {viewState === 'error' && !report && <EmptyState className="mt-8" eyebrow="Reports unavailable" title="Reports are unavailable" description={error || 'The reports could not be loaded.'} action={<button type="button" className={ui.secondary} onClick={() => setReloadKey((value) => value + 1)}>Try again</button>} />}
+    {viewState === 'error' && !report && <EmptyState className="mt-8" title="Couldn’t load reports" description={error || 'Try again in a moment.'} action={<button type="button" className={ui.secondary} onClick={() => setReloadKey((value) => value + 1)}>Try again</button>} />}
 
     {report && <>
-      {viewState === 'empty' && <p role="status" className="mt-6 border-l-2 border-sofra-teal bg-sofra-teal-soft px-4 py-3 text-sm leading-6 text-sofra-teal">No orders were placed in this period. The zero values below are valid results, not missing data.</p>}
+      {viewState === 'empty' && <p role="status" className="mt-6 border-l-2 border-sofra-teal bg-sofra-teal-soft px-4 py-3 text-sm leading-6 text-sofra-teal">No orders in these dates.</p>}
 
       <section aria-labelledby="report-summary-heading" className="mt-8">
         <SectionHeader
           id="report-summary-heading"
           eyebrow={loading ? 'Loading' : `${report.range.from} to ${report.range.to}`}
           title="Summary"
-          description={`${report.range.timezone} · ${busy ? 'Updating reports…' : 'Collected revenue uses payment timestamps.'}`}
+          description={busy ? 'Updating…' : undefined}
         />
         <dl className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {metrics.map((metric) => <div key={metric.key} className={ui.card}>
             <dt className="text-sm font-semibold text-sofra-muted">{metric.label}</dt>
             <dd className="mt-2 font-display text-3xl leading-none tabular-nums tracking-tight text-sofra-teal">{metric.value}</dd>
-            <dd className="mt-2.5 text-xs leading-5 text-sofra-muted">{metric.detail}</dd>
           </div>)}
         </dl>
       </section>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
         <section className={ui.card} aria-labelledby="top-products-heading">
-          <SectionHeader id="top-products-heading" title="Most ordered products" description="Top five by quantity, using the product name saved with each order." />
+          <SectionHeader id="top-products-heading" title="Most ordered products" />
           {products.length === 0
             ? <p className="mt-5 border-l-2 border-sofra-line bg-sofra-sand/30 px-4 py-3 text-sm text-sofra-muted">No product sales in this period.</p>
             : <ol className="mt-5 space-y-4">
@@ -184,7 +180,7 @@ export function BranchReportsPage() {
         </section>
 
         <section className={ui.card} aria-labelledby="closed-orders-heading">
-          <SectionHeader id="closed-orders-heading" title="Cancelled and rejected" description="Counted separately and never included in sold products or collected revenue." />
+          <SectionHeader id="closed-orders-heading" title="Cancelled and rejected" />
           <dl className="mt-5 grid gap-3 sm:grid-cols-2">
             <div className="border border-sofra-line bg-sofra-sand/25 p-4">
               <dt className="text-sm font-semibold text-sofra-muted">Cancelled orders</dt>
@@ -195,11 +191,9 @@ export function BranchReportsPage() {
               <dd className="mt-2 font-display text-3xl tabular-nums text-sofra-teal">{report.summary.rejected_orders}</dd>
             </div>
           </dl>
-          <p className="mt-4 text-xs leading-5 text-sofra-muted">Orders are counted by their placement date. Collected revenue uses the paid timestamp, so an order paid in this period is included even if it was placed earlier.</p>
         </section>
       </div>
 
-      <p className="mt-6 border-t border-sofra-line pt-4 text-xs leading-5 text-sofra-muted">Preparation average uses the order’s recorded preparation start and first ready transition. Late-ready counts each eligible order once when that ready transition happened after the confirmed estimated ready time. Both metrics use orders placed in the selected period and exclude cancelled and rejected orders.</p>
     </>}
   </main>
 }

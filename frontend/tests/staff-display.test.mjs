@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { byDeadline, deadlineTimer, formatDuration, itemPreparationLabel, managerPaymentLabel, pickupLine } from '../src/lib/staff-display.ts'
+import { byDeadline, deadlineTimer, formatDuration, itemCount, itemPreparationLabel, managerPaymentLabel, pickupLine } from '../src/lib/staff-display.ts'
 
 const now = Date.parse('2026-12-06T16:00:00Z') // 17:00 in Belgrade
+
+test('items are counted by quantity: 2 × Pepperoni is 2 items', () => {
+  assert.equal(itemCount([{ quantity: 2 }]), 2)
+  assert.equal(itemCount([{ quantity: 2 }, { quantity: 1 }]), 3)
+  assert.equal(itemCount([]), 0)
+})
 
 test('the timer says how long is left, or how late, once', () => {
   assert.deepEqual(deadlineTimer('2026-12-06T16:12:00Z', now), { label: '12 min left', late: false, soon: false })
@@ -32,9 +38,9 @@ test('rejected and cancelled orders take no payment and leave nothing pending', 
     assert.equal(managerPaymentLabel(status, null), 'No payment taken')
     assert.equal(itemPreparationLabel(status, 'pending'), 'Not prepared')
     assert.equal(itemPreparationLabel(status, 'in_progress'), 'Not prepared')
-    assert.equal(itemPreparationLabel(status, 'completed'), 'Completed')
+    assert.equal(itemPreparationLabel(status, 'completed'), 'Done')
   }
-  assert.equal(managerPaymentLabel('ready', { status: 'unpaid' }), 'Pay at pickup')
+  assert.equal(managerPaymentLabel('ready', { status: 'unpaid' }), 'Not paid')
   assert.equal(managerPaymentLabel('completed', { status: 'paid' }), 'Paid')
   assert.equal(managerPaymentLabel('pending', null), 'No payment record')
   assert.equal(itemPreparationLabel('accepted', 'pending'), 'Pending')

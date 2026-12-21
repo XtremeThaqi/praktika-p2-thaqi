@@ -226,7 +226,7 @@ export function HomePage() {
                   <span className="shrink-0 font-display text-2xl tabular-nums">{euro(spotlight.product.price_cents)}</span>
                 </span>
                 <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-sofra-on-teal underline decoration-sofra-on-teal-muted/60 underline-offset-4 transition-colors duration-200 group-hover:decoration-sofra-on-teal">
-                  See it on the menu <span aria-hidden="true">→</span>
+                  View dish <span aria-hidden="true">→</span>
                 </span>
               </span>
             </Link>}
@@ -292,7 +292,7 @@ export function HomePage() {
 
       <section id="how-it-works" className="sofra-on-dark scroll-mt-24 bg-sofra-teal text-sofra-on-teal" aria-labelledby="how-heading">
         <div className="sofra-container py-14 sm:py-20">
-          <h2 id="how-heading" className="max-w-xl font-display text-3xl leading-tight tracking-[-0.02em] sm:text-4xl">How pickup works</h2>
+          <h2 id="how-heading" className="max-w-xl font-display text-3xl leading-tight tracking-[-0.02em] sm:text-4xl">How it works</h2>
           <ol className="mt-10 grid gap-8 md:grid-cols-3 md:gap-10">
             {steps.map((step) => (
               <li key={step.title}>

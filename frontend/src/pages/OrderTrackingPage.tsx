@@ -351,7 +351,7 @@ export function OrderTrackingPage() {
 
           {canCustomerCancel(order) && !cancelNotice && <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
             <button type="button" onClick={() => { setCancelError(''); setCancelOpen(true) }} className={buttonStyles({ variant: 'secondary', size: 'sm' })}>Cancel order</button>
-            <p className="text-sm text-sofra-muted">Possible until the restaurant accepts it.</p>
+            <p className="text-sm text-sofra-muted">Only before it’s accepted.</p>
           </div>}
 
           {summary.tone === 'done' && <div className="mt-6"><Link to={`/menu/${order.branch_id}`} className={buttonStyles({ variant: 'secondary' })}>Order again</Link></div>}

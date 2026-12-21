@@ -97,7 +97,7 @@ export function PickupCodePanel({ orderId, variant }: { orderId: number; variant
     <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 [&::-webkit-details-marker]:hidden">
       <span>
         <span id="pickup-code-heading" className="block font-display text-lg text-sofra-teal">Your pickup code</span>
-        <span className="mt-0.5 block text-sm text-sofra-muted">You’ll show it at the counter. It moves to the top when your order is ready.</span>
+        <span className="mt-0.5 block text-sm text-sofra-muted">Show this at the counter.</span>
       </span>
       <span aria-hidden="true" className="shrink-0 text-sm font-semibold text-sofra-paprika-text"><span className="group-open:hidden">Show</span><span className="hidden group-open:inline">Hide</span></span>
     </summary>

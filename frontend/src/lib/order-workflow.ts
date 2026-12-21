@@ -8,8 +8,8 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   pending: 'Pending',
   accepted: 'Accepted',
   preparing: 'Preparing',
-  ready: 'Ready for pickup',
-  completed: 'Completed',
+  ready: 'Ready',
+  completed: 'Collected',
   rejected: 'Rejected',
   cancelled: 'Cancelled',
 }
@@ -30,7 +30,7 @@ export function statusLabel(status: string): string {
 
 export function preparationLabel(status: PreparationStatus): string {
   if (status === 'in_progress') return 'In progress'
-  if (status === 'completed') return 'Completed'
+  if (status === 'completed') return 'Done'
   return 'Pending'
 }
 

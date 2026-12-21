@@ -69,7 +69,6 @@ export function BranchOverviewPage() {
     { label: 'Menu', to: `/manage/branches/${id}/menu` },
     { label: 'Staff', to: `/manage/branches/${id}/staff` },
     { label: 'Reports', to: `/manage/branches/${id}/reports` },
-    { label: 'Account', to: '/account' },
   ]
   const branch = overview?.branch
   const open = branch ? openLabel(branch) : null
@@ -83,19 +82,19 @@ export function BranchOverviewPage() {
       <PageHeader
         eyebrow={branch?.restaurant_name ?? 'Sofra management'}
         title={branch ? `Overview · ${branch.name}` : 'Overview'}
-        description={overview ? <p role="status">{attentionSummary(overview.counts)}</p> : 'What needs attention right now, from the same orders as the orders, kitchen and pickup screens.'}
-        meta={branch && open ? <><StatusBadge tone={open.tone}>{open.text}</StatusBadge><span>{branch.timezone}</span><span aria-hidden="true">·</span><span>Updates every 30 seconds</span></> : undefined}
+        description={overview ? <p role="status">{attentionSummary(overview.counts)}</p> : 'What needs attention right now.'}
+        meta={branch && open ? <><StatusBadge tone={open.tone}>{open.text}</StatusBadge></> : undefined}
         actions={<button type="button" className={ui.secondary} disabled={loading || refreshing} onClick={() => setReloadKey((value) => value + 1)}>{loading ? 'Loading…' : refreshing ? 'Updating…' : 'Refresh'}</button>}
       />
     </div>
 
     {loading && <p role="status" className="mt-10 text-sm text-sofra-muted">Loading the overview…</p>}
     {!loading && error && !overview && <EmptyState className="mt-8" eyebrow="Overview unavailable" title="The overview could not be loaded." description={error} action={<button type="button" className={ui.secondary} onClick={() => setReloadKey((value) => value + 1)}>Try again</button>} />}
-    {error && overview && <p role="alert" className="mt-6 border-l-2 border-sofra-error bg-sofra-error-soft px-3 py-2.5 text-sm leading-6 text-sofra-error">The figures could not be updated: {error} They are from the last successful update.</p>}
+    {error && overview && <p role="alert" className="mt-6 border-l-2 border-sofra-error bg-sofra-error-soft px-3 py-2.5 text-sm leading-6 text-sofra-error">Couldn’t update. These numbers may be out of date.</p>}
 
     {overview && branch && <>
       <section className="mt-8" aria-labelledby="today-title">
-        <SectionHeader id="today-title" title="Right now" description="Live orders at this branch. Collected counts today in the branch’s timezone." />
+        <SectionHeader id="today-title" title="Right now" />
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
           {tiles.map((tile) => <li key={tile.key} className={`rounded-sofra border border-l-4 border-sofra-line bg-sofra-paper p-4 sm:p-5 ${tileTone[tile.tone]} ${tile.key === 'completed_today' ? 'col-span-2 lg:col-span-1' : ''}`}>
             <p className="text-sm font-semibold text-sofra-muted">{tile.label}</p>
@@ -103,39 +102,29 @@ export function BranchOverviewPage() {
             <p className="mt-2 text-xs leading-5 text-sofra-muted">{tile.detail}</p>
           </li>)}
         </ul>
-        {overview.counts.waiting > 0 && <p className="mt-4 text-sm"><Link className="sofra-link font-semibold" to={`/manage/branches/${id}/orders`}>Review the {overview.counts.waiting === 1 ? 'waiting order' : `${overview.counts.waiting} waiting orders`}</Link></p>}
+        {(overview.counts.waiting > 0 || links.length > 0) && <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+          {overview.counts.waiting > 0 && <Link className="sofra-link font-semibold" to={`/manage/branches/${id}/orders`}>Review the {overview.counts.waiting === 1 ? 'waiting order' : `${overview.counts.waiting} waiting orders`}</Link>}
+          {links.map((link) => <Link key={link.to} className="sofra-link font-semibold" to={link.to}>{link.label}</Link>)}
+        </p>}
       </section>
 
-      <div className="mt-10 grid gap-8 lg:grid-cols-[3fr_2fr]">
-        <section aria-labelledby="next-title">
-          <SectionHeader id="next-title" title="Next pickups" description="Accepted orders, soonest first." />
-          {overview.next_pickups.length === 0
-            ? <p className="mt-4 rounded-sofra border border-dashed border-sofra-line p-5 text-sm leading-6 text-sofra-muted">No accepted orders right now. New orders appear here once they are accepted.</p>
-            : <ol className="mt-4 divide-y divide-sofra-line rounded-sofra border border-sofra-line bg-sofra-paper">
-              {overview.next_pickups.map((order) => <li key={order.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-                <div className="min-w-0">
-                  <p className="font-semibold text-sofra-ink">Order #{order.id}<span className="font-normal text-sofra-muted"> · {order.customer_name ?? 'Customer'}</span></p>
-                  <p className={`mt-1 text-sm tabular-nums ${order.late ? 'font-semibold text-sofra-error' : 'text-sofra-muted'}`}>{pickupWhen(order, branch.timezone, overview.server_time_utc)} · {order.item_count} {order.item_count === 1 ? 'item' : 'items'}</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {order.late && <StatusBadge tone="danger">Late</StatusBadge>}
-                  <StatusBadge tone={orderStatusTone(order.status)}>{statusLabel(order.status)}</StatusBadge>
-                </div>
-              </li>)}
-            </ol>}
-        </section>
-
-        <section aria-labelledby="workspace-title">
-          <SectionHeader id="workspace-title" title="Go to" />
-          <ul className="mt-4 divide-y divide-sofra-line rounded-sofra border border-sofra-line bg-sofra-paper">
-            {links.map((link) => <li key={link.label} className="p-4">
-              {link.to
-                ? <Link to={link.to} className="group block min-h-11"><span className="font-semibold text-sofra-teal group-hover:text-sofra-burgundy group-hover:underline">{link.label}</span><span className="mt-0.5 block text-sm leading-6 text-sofra-muted">{link.description}</span></Link>
-                : <div className="min-h-11"><span className="font-semibold text-sofra-muted">{link.label}</span><span className="mt-0.5 block text-sm leading-6 text-sofra-muted">{link.unavailable}</span></div>}
+      <section className="mt-10 max-w-3xl" aria-labelledby="next-title">
+        <SectionHeader id="next-title" title="Next pickups" description="Accepted orders, soonest first." />
+        {overview.next_pickups.length === 0
+          ? <p className="mt-4 rounded-sofra border border-dashed border-sofra-line p-5 text-sm leading-6 text-sofra-muted">No accepted orders right now. New orders appear here once they are accepted.</p>
+          : <ol className="mt-4 divide-y divide-sofra-line rounded-sofra border border-sofra-line bg-sofra-paper">
+            {overview.next_pickups.map((order) => <li key={order.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <div className="min-w-0">
+                <p className="font-semibold text-sofra-ink">Order #{order.id}<span className="font-normal text-sofra-muted"> · {order.customer_name ?? 'Customer'}</span></p>
+                <p className={`mt-1 text-sm tabular-nums ${order.late ? 'font-semibold text-sofra-error' : 'text-sofra-muted'}`}>{pickupWhen(order, branch.timezone, overview.server_time_utc)} · {order.item_count} {order.item_count === 1 ? 'item' : 'items'}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {order.late && <StatusBadge tone="danger">Late</StatusBadge>}
+                <StatusBadge tone={orderStatusTone(order.status)}>{statusLabel(order.status)}</StatusBadge>
+              </div>
             </li>)}
-          </ul>
-        </section>
-      </div>
+          </ol>}
+      </section>
     </>}
   </main>
 }

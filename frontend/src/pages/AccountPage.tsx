@@ -32,7 +32,7 @@ function ReadyOrderCard({ order }: { order: CustomerOrderDetail }) {
         {instructions && <p className="mt-4 max-w-prose rounded-sofra bg-sofra-teal-deep p-3.5 text-sm leading-6"><span className="font-semibold">At the restaurant: </span>{instructions}</p>}
       </div>
       <div className="shrink-0 border-t border-sofra-on-teal/20 pt-5 md:border-0 md:pt-0 md:text-right">
-        <p className="text-sm text-sofra-on-teal-muted">{paid ? 'Paid' : 'Pay at the counter'}</p>
+        <p className="text-sm text-sofra-on-teal-muted">{paid ? 'Paid' : 'Not paid'}</p>
         <p className="text-3xl font-semibold tabular-nums">{euro(order.total_cents)}</p>
         <Link to={`/orders/${order.id}`} className={buttonStyles({ variant: 'primary', size: 'lg', className: 'mt-4 w-full md:w-auto' })}>Show pickup code</Link>
       </div>

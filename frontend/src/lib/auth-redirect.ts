@@ -47,10 +47,12 @@ export function canOpenAfterSignIn(path: string, profile: Signer): boolean {
 }
 
 // A demo staff role goes back only to a staff screen, so it isn't left on the cart or a menu.
+// The demo admin always starts on the admin overview, wherever sign-in was opened from.
 export function afterSignInPath(profile: Signer, from: unknown, demoRole?: DemoRole | null): string {
   const requested = safeAfterAuthPath(from)
   const back = requested !== DEFAULT_AFTER_AUTH && canOpenAfterSignIn(requested, profile) ? requested : null
   if (!demoRole) return back ?? DEFAULT_AFTER_AUTH
+  if (demoRole === 'admin') return demoStartPath(demoRole, profile, DEFAULT_AFTER_AUTH)
   if (back && (demoRole === 'customer' || isStaffArea(back))) return back
   return demoStartPath(demoRole, profile, DEFAULT_AFTER_AUTH)
 }

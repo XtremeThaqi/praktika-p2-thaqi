@@ -60,7 +60,7 @@ test('the results line names the count and what is filtering it', () => {
 test('the empty state says exactly what is filtering the list', () => {
   assert.equal(noResultsMessage(emptyFilters, options), 'Restaurants appear here once they have dishes available to order.')
   assert.equal(noResultsMessage({ ...emptyFilters, category: 'bakery', city: 'Ferizaj' }, options), 'No bakery in Ferizaj is taking orders right now.')
-  assert.equal(noResultsMessage({ ...emptyFilters, search: 'soup' }, options), 'No restaurant matching “soup” is taking orders right now.')
+  assert.equal(noResultsMessage({ ...emptyFilters, search: 'soup' }, options), 'No results for “soup”. Try another word.')
   assert.equal(noResultsMessage({ ...emptyFilters, sort: 'dishes' }, options), 'Restaurants appear here once they have dishes available to order.')
 })
 

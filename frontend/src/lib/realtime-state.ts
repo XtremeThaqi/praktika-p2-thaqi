@@ -1,17 +1,18 @@
 export type ConnectionState = 'connected' | 'reconnecting' | 'offline' | 'unconfigured'
 
 export const CONNECTION_LABELS: Record<ConnectionState, string> = {
-  connected: 'Connected',
-  reconnecting: 'Reconnecting',
+  connected: 'Live',
+  reconnecting: 'Reconnecting…',
   offline: 'Offline',
-  unconfigured: 'Updates unavailable',
+  unconfigured: 'Not live',
 }
 
+/** Shown only when the connection is lost; a working connection shows just "Live". */
 export const CONNECTION_DESCRIPTIONS: Record<ConnectionState, string> = {
-  connected: 'Live order updates are connected. Saved state is still reloaded whenever the connection returns.',
-  reconnecting: 'Trying to restore live order updates. The last loaded order state remains visible.',
-  offline: 'Live order updates are offline. The last loaded order state remains visible until the connection returns.',
-  unconfigured: 'Live updates are not configured for this environment. Use the refresh control to load the latest saved state.',
+  connected: 'This page updates by itself.',
+  reconnecting: 'Connection lost. Trying again…',
+  offline: 'Connection lost. Orders refresh every minute.',
+  unconfigured: 'Not live. Orders refresh every minute.',
 }
 
 export function connectionLabel(state: ConnectionState): string {

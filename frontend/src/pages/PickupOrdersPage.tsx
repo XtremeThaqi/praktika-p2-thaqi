@@ -12,12 +12,14 @@ import { orderStatusTone, paymentStatusTone } from '../lib/status-tone'
 import { ApiError, staffBranchContext, type StaffBranchContext } from '../lib/api'
 import { errorMessage, ui } from '../lib/management-ui'
 import { formatInZone, serverClockOffset, statusLabel } from '../lib/order-workflow'
-import { byDeadline, pickupLine } from '../lib/staff-display'
+import { byDeadline, itemCount, pickupLine } from '../lib/staff-display'
 import {
   canHandOverNow,
   formatPickupCode,
   handoverLabel,
+  isCompleteCodeEnding,
   isCompletePickupCode,
+  normalizeCodeEnding,
   normalizePickupCode,
   pickupStation,
   type PickupOrder,
@@ -42,12 +44,17 @@ export function PickupOrdersPage() {
   const [verified, setVerified] = useState<PickupOrder | null>(null)
   const [verifiedCode, setVerifiedCode] = useState('')
   const [busyOrder, setBusyOrder] = useState<number | null>(null)
+  // An order picked from the ready list, confirmed with only the last 4 characters of its code.
+  const [picked, setPicked] = useState<number | null>(null)
+  const [endingInput, setEndingInput] = useState('')
+  const [endingError, setEndingError] = useState('')
   const [now, setNow] = useState(() => Date.now())
   const [clockOffset, setClockOffset] = useState(0)
   const [connection, setConnection] = useState<ConnectionState>('reconnecting')
   useDocumentTitle(pageTitle('Pickup counter', branch?.name))
   const requestId = useRef(0)
   const codeRef = useRef<HTMLInputElement>(null)
+  const feedbackRef = useRef<HTMLDivElement>(null)
   const scanButtonRef = useRef<HTMLButtonElement>(null)
   const [scannerOpen, setScannerOpen] = useState(false)
   const focusAfterScanner = useRef<HTMLElement | null>(null)
@@ -146,7 +153,7 @@ export function PickupOrdersPage() {
     if (verifying) return
     const normalized = normalizePickupCode(entered)
     if (!isCompletePickupCode(normalized)) {
-      setCodeError('Enter the full 24-character pickup code shown under the customer QR.')
+      setCodeError('That code is too short. Check it and try again.')
       setVerified(null)
       setVerifiedCode('')
       return
@@ -179,23 +186,59 @@ export function PickupOrdersPage() {
     setBusyOrder(order.id)
     setError('')
     setSuccess('')
-    const wasPaid = order.payment?.status === 'paid'
     try {
-      const updated = await pickupStation.payAndHandover(id, order.id, verifiedCode)
-      setVerified(updated)
-      setVerifiedCode('')
-      setCodeInput('')
-      setSuccess(wasPaid
-        ? `Order #${order.id} handed over. The pickup code can’t be used again.`
-        : `${euro(updated.payment?.amount_cents ?? order.total_cents)} taken and order #${order.id} handed over. The pickup code can’t be used again.`)
-      await load()
-      codeRef.current?.focus({ preventScroll: true })
+      await pickupStation.payAndHandover(id, order.id, verifiedCode)
+      await handedOver(order.id)
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) await load()
       setError(errorMessage(cause))
     } finally {
       setBusyOrder(null)
     }
+  }
+
+  function pick(orderId: number) {
+    setPicked(picked === orderId ? null : orderId)
+    setEndingInput('')
+    setEndingError('')
+  }
+
+  async function handOverByEnding(event: FormEvent<HTMLFormElement>, order: PickupOrder) {
+    event.preventDefault()
+    if (busyOrder !== null) return
+    if (!isCompleteCodeEnding(endingInput)) {
+      setEndingError('Type the last 4 characters of the code.')
+      return
+    }
+    setBusyOrder(order.id)
+    setEndingError('')
+    setError('')
+    setSuccess('')
+    try {
+      await pickupStation.payAndHandoverByEnding(id, order.id, normalizeCodeEnding(endingInput))
+      await handedOver(order.id)
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 404) setEndingError(`That doesn’t match order #${order.id}. Check it and try again.`)
+      else {
+        if (cause instanceof ApiError && cause.status === 409) await load()
+        setError(errorMessage(cause))
+      }
+    } finally {
+      setBusyOrder(null)
+    }
+  }
+
+  // One message only; the order leaves the ready list and the code field is ready for the next customer.
+  async function handedOver(orderId: number) {
+    setVerified(null)
+    setVerifiedCode('')
+    setCodeInput('')
+    setPicked(null)
+    setEndingInput('')
+    setSuccess(`Order #${orderId} handed over.`)
+    await load()
+    codeRef.current?.focus({ preventScroll: true })
+    feedbackRef.current?.scrollIntoView({ block: 'center' })
   }
 
   if (!Number.isInteger(id) || id < 1) {
@@ -219,12 +262,12 @@ export function PickupOrdersPage() {
       <PageHeader
         eyebrow={branch?.restaurant.name ?? 'Pickup'}
         title={branch ? `Pickup · ${branch.name}` : 'Pickup'}
-        description="Scan or type the customer’s code. When it matches, one tap takes the payment and hands the order over."
+        description="Scan or type the pickup code, or pick an order below."
         actions={<button className={ui.secondary} disabled={loading} onClick={() => void load()}>{loading ? 'Refreshing…' : 'Refresh'}</button>}
       />
     </div>
 
-    <div className="mt-5 space-y-2"><Feedback error={error} success={success} /></div>
+    <div ref={feedbackRef} className="mt-5 space-y-2"><Feedback error={error} success={success} /></div>
 
     <section className={`${ui.card} mt-6 border-2 border-sofra-teal/30`} aria-labelledby="verify-heading">
       <h2 id="verify-heading" className="font-display text-2xl leading-tight text-sofra-teal sm:text-3xl">Pickup code</h2>
@@ -246,7 +289,7 @@ export function PickupOrdersPage() {
             aria-describedby={codeError ? 'pickup-code-error pickup-code-hint' : 'pickup-code-hint'}
             className={`${ui.input} min-h-16 font-mono text-xl tracking-wider sm:text-2xl`}
           />
-          <p id="pickup-code-hint" className="mt-2 text-sm leading-5 text-sofra-muted">The 24 characters under the customer’s QR code. Spaces and dashes are fine.</p>
+          <p id="pickup-code-hint" className="mt-2 text-sm leading-5 text-sofra-muted">The code under the QR.</p>
           {codeError && <p id="pickup-code-error" role="alert" className="mt-2 border-l-4 border-sofra-error bg-sofra-error-soft px-3 py-2 text-base leading-6 text-sofra-error">{codeError}</p>}
         </div>
         <div className="flex flex-col gap-3 sm:flex-row md:flex-col">
@@ -260,13 +303,13 @@ export function PickupOrdersPage() {
       {scannerOpen && <PickupQrScanner onCode={scanned} onClose={(typeInstead) => closeScanner(typeInstead ? codeRef.current : scanButtonRef.current)} />}
     </section>
 
-    {verified && <section className={`${ui.card} mt-6 border-l-4 ${verified.status === 'completed' ? 'border-l-sofra-success' : 'border-l-sofra-teal'}`} aria-labelledby="verified-heading">
+    {verified && <section className={`${ui.card} mt-6 border-l-4 border-l-sofra-teal`} aria-labelledby="verified-heading">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="verified-heading" className="font-display text-4xl leading-none text-sofra-teal"><span className="sr-only">Order </span>#{verified.id}</h2>
           <p className="mt-2 flex flex-wrap items-center gap-2 text-base text-sofra-ink">
             <StatusBadge tone={orderStatusTone(verified.status)}>{statusLabel(verified.status)}</StatusBadge>
-            <StatusBadge tone={paymentStatusTone(verified.payment?.status)}>{verified.payment?.status === 'paid' ? 'Paid' : verified.payment ? 'Not paid yet' : 'No payment record'}</StatusBadge>
+            <StatusBadge tone={paymentStatusTone(verified.payment?.status)}>{verified.payment?.status === 'paid' ? 'Paid' : verified.payment ? 'Not paid' : 'No payment record'}</StatusBadge>
             <span>{verified.customer?.name ?? 'Customer'}</span>
           </p>
         </div>
@@ -276,9 +319,8 @@ export function PickupOrdersPage() {
       <dl className="mt-4 grid gap-3 border-y border-sofra-line py-4 text-sm sm:grid-cols-2">
         <div><dt className="font-semibold text-sofra-muted">Pickup</dt><dd className="mt-1 tabular-nums">{pickupLine(verified.pickup_mode, verified.requested_pickup_at_utc, branch?.timezone, serverNow)}</dd></div>
         {verified.estimated_ready_at_utc && <div><dt className="font-semibold text-sofra-muted">Ready by</dt><dd className="mt-1 tabular-nums">{formatInZone(verified.estimated_ready_at_utc, branch?.timezone, serverNow)}</dd></div>}
-        <div><dt className="font-semibold text-sofra-muted">Payment</dt><dd className="mt-1">{verified.payment ? `${verified.payment.status === 'paid' ? 'Paid' : 'Not paid yet'} · ${euro(verified.payment.amount_cents)}` : 'No payment record'}{verified.payment?.recorded_by ? ` · taken by ${verified.payment.recorded_by.name}` : ''}{verified.payment?.paid_at_utc ? ` at ${formatInZone(verified.payment.paid_at_utc, branch?.timezone, serverNow)}` : ''}</dd></div>
-        <div><dt className="font-semibold text-sofra-muted">Code</dt><dd className="mt-1 font-mono text-xs tracking-wider">{verified.status === 'completed' ? 'Used for this handover' : formatPickupCode(verifiedCode || '')}</dd></div>
-        {verified.completed_by && <div><dt className="font-semibold text-sofra-muted">Handed over by</dt><dd className="mt-1">{verified.completed_by.name}{verified.completed_at_utc ? ` · ${formatInZone(verified.completed_at_utc, branch?.timezone, serverNow)}` : ''}</dd></div>}
+        <div><dt className="font-semibold text-sofra-muted">Payment</dt><dd className="mt-1">{verified.payment ? `${verified.payment.status === 'paid' ? 'Paid' : 'Not paid'} · ${euro(verified.payment.amount_cents)}` : 'No payment record'}{verified.payment?.recorded_by ? ` · taken by ${verified.payment.recorded_by.name}` : ''}{verified.payment?.paid_at_utc ? ` at ${formatInZone(verified.payment.paid_at_utc, branch?.timezone, serverNow)}` : ''}</dd></div>
+        <div><dt className="font-semibold text-sofra-muted">Code</dt><dd className="mt-1 font-mono text-xs tracking-wider">{formatPickupCode(verifiedCode)}</dd></div>
       </dl>
 
       <ul className="divide-y divide-sofra-line/70">
@@ -291,8 +333,7 @@ export function PickupOrdersPage() {
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {canHandOverNow(verified) && <button className={`${ui.primary} min-h-16 w-full px-8 text-lg sm:w-auto`} disabled={verifiedBusy || loading} onClick={() => void handOver(verified)}>{verifiedBusy ? 'Handing over…' : handoverLabel(verified, euro)}</button>}
-        {verified.status === 'completed' && <p role="status" className="border-l-4 border-sofra-success bg-sofra-success-soft px-3 py-2 text-base leading-6 text-sofra-success">Handed over. This code can’t be used again.</p>}
-        {verified.status !== 'ready' && verified.status !== 'completed' && <p role="status" className="border-l-4 border-sofra-warning bg-sofra-warning-soft px-3 py-2 text-base leading-6 text-sofra-warning">Not ready yet. You can hand it over once the kitchen marks it ready.</p>}
+        {verified.status !== 'ready' && <p role="status" className="border-l-4 border-sofra-warning bg-sofra-warning-soft px-3 py-2 text-base leading-6 text-sofra-warning">Not ready yet. Wait for the kitchen.</p>}
       </div>
     </section>}
 
@@ -314,8 +355,28 @@ export function PickupOrdersPage() {
                 <p className="text-lg font-semibold tabular-nums text-sofra-ink">{euro(order.total_cents)}</p>
               </div>
               <p className="mt-2 text-base text-sofra-ink">{order.customer?.name ?? 'Customer'}</p>
-              <p className="mt-1 text-sm text-sofra-muted">{order.items.length} {order.items.length === 1 ? 'item' : 'items'} · <span className={order.payment?.status === 'paid' ? 'font-semibold text-sofra-success' : 'font-semibold text-sofra-warning'}>{order.payment?.status === 'paid' ? 'Paid' : 'Not paid yet'}</span>{order.pickup_mode === 'scheduled' ? ` · ${pickupLine(order.pickup_mode, order.requested_pickup_at_utc, branch?.timezone, serverNow)}` : ''}</p>
-              <button className={`${ui.secondary} mt-4 w-full`} onClick={() => { codeRef.current?.focus(); codeRef.current?.scrollIntoView({ block: 'center' }) }}>Enter code for #{order.id}</button>
+              <p className="mt-1 text-sm text-sofra-muted">{itemCount(order.items)} {itemCount(order.items) === 1 ? 'item' : 'items'} · <span className={order.payment?.status === 'paid' ? 'font-semibold text-sofra-success' : 'font-semibold text-sofra-warning'}>{order.payment?.status === 'paid' ? 'Paid' : 'Not paid'}</span>{order.pickup_mode === 'scheduled' ? ` · ${pickupLine(order.pickup_mode, order.requested_pickup_at_utc, branch?.timezone, serverNow)}` : ''}</p>
+              {picked === order.id && <form id={`ending-${order.id}`} className="mt-4 grid gap-2" noValidate onSubmit={(event) => void handOverByEnding(event, order)}>
+                <label htmlFor={`ending-input-${order.id}`} className="text-sm font-semibold text-sofra-ink">Last 4 characters of the code</label>
+                <input
+                  id={`ending-input-${order.id}`}
+                  autoFocus
+                  value={endingInput}
+                  onChange={(event) => { setEndingInput(event.target.value); setEndingError('') }}
+                  inputMode="text"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  maxLength={6}
+                  placeholder="0000"
+                  aria-invalid={Boolean(endingError)}
+                  aria-describedby={endingError ? `ending-error-${order.id}` : undefined}
+                  className={`${ui.input} min-h-14 font-mono text-2xl uppercase tracking-[0.3em]`}
+                />
+                {endingError && <p id={`ending-error-${order.id}`} role="alert" className="border-l-4 border-sofra-error bg-sofra-error-soft px-3 py-2 text-sm leading-6 text-sofra-error">{endingError}</p>}
+                <button type="submit" className={`${ui.primary} min-h-14 w-full`} disabled={busyOrder !== null || loading}>{busyOrder === order.id ? 'Handing over…' : handoverLabel(order, euro)}</button>
+              </form>}
+              <button type="button" aria-expanded={picked === order.id} aria-controls={`ending-${order.id}`} className={`${ui.secondary} ${picked === order.id ? 'mt-2' : 'mt-4'} w-full`} onClick={() => pick(order.id)}>{picked === order.id ? 'Back' : `Hand over #${order.id}`}</button>
             </li>)}
           </ul>}
     </section>

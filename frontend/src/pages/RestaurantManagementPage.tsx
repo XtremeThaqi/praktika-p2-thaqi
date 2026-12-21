@@ -139,7 +139,7 @@ export function RestaurantManagementPage() {
         title="Restaurants"
         description="Review restaurant profiles and manage their approval."
         meta={<><span className="tabular-nums">{restaurants.length} in view</span><span aria-hidden="true">·</span><span>Page {page} of {Math.max(lastPage, 1)}</span></>}
-        actions={<button className={ui.primary} disabled={demoSite} onClick={() => { detailRequest.current++; setBusy(false); setPendingAction(null); setCreate(true); setSelected(null); setDraft(blank); setError(''); setSuccess('') }}>Add restaurant</button>}
+        actions={!demoSite && <button className={ui.primary} onClick={() => { detailRequest.current++; setBusy(false); setPendingAction(null); setCreate(true); setSelected(null); setDraft(blank); setError(''); setSuccess('') }}>Add restaurant</button>}
       />
     </div>
     {demoSite && <DemoReadOnlyNotice>The demo administrator can look at everything but change nothing, because everyone shares this demo.</DemoReadOnlyNotice>}
@@ -190,21 +190,21 @@ export function RestaurantManagementPage() {
               <Field label="Contact email"><input type="email" className={ui.input} value={draft.contact_email} onChange={(event) => setDraft({ ...draft, contact_email: event.target.value })} /></Field>
               <Field label="Contact phone"><input type="tel" className={ui.input} value={draft.contact_phone} onChange={(event) => setDraft({ ...draft, contact_phone: event.target.value })} /></Field>
               <div className="sm:col-span-2"><Field label="Description"><textarea className={ui.input} rows={3} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></Field></div>
-              <div className="border-t border-sofra-line pt-4 sm:col-span-2"><button disabled={busy} className={ui.primary}>{create ? 'Create restaurant' : 'Save profile'}</button></div>
+              {!demoSite && <div className="border-t border-sofra-line pt-4 sm:col-span-2"><button disabled={busy} className={ui.primary}>{create ? 'Create restaurant' : 'Save profile'}</button></div>}
             </form>
 
             {selected && <>
               <div className="mt-8 border-t border-sofra-line pt-6">
                 <SectionHeader as="h3" title="Approval" description={selected.approved_at ? `First approved ${formatDate(selected.approved_at)}` : 'This restaurant has not been approved.'} />
-                <div className="mt-4 flex flex-wrap gap-2">
+                {!demoSite && <div className="mt-4 flex flex-wrap gap-2">
                   {selected.status === 'pending' && <><button disabled={busy} className={ui.primary} onClick={() => setPendingAction({ id: selected.id, name: selected.name, kind: 'approve' })}>Approve</button><button disabled={busy} className={ui.danger} onClick={() => setPendingAction({ id: selected.id, name: selected.name, kind: 'reject' })}>Reject</button></>}
                   {selected.status === 'approved' && <button disabled={busy} className={ui.danger} onClick={() => setPendingAction({ id: selected.id, name: selected.name, kind: 'suspend' })}>Suspend restaurant</button>}
                   {selected.status === 'suspended' && <button disabled={busy} className={ui.primary} onClick={() => setPendingAction({ id: selected.id, name: selected.name, kind: 'reactivate' })}>Reactivate</button>}
-                </div>
+                </div>}
               </div>
 
               <div className="mt-8 border-t border-sofra-line pt-6">
-                <SectionHeader as="h3" title="Branches" description="Each branch keeps its own menu, orders and pickup settings." actions={<button className={ui.secondary} onClick={() => setBranchForm(!branchForm)}>{branchForm ? 'Cancel' : 'Add branch'}</button>} />
+                <SectionHeader as="h3" title="Branches" description="Each branch keeps its own menu, orders and pickup settings." actions={!demoSite && <button className={ui.secondary} onClick={() => setBranchForm(!branchForm)}>{branchForm ? 'Cancel' : 'Add branch'}</button>} />
                 {selected.branches?.length
                   ? <ul className="mt-3 divide-y divide-sofra-line">{selected.branches.map((branch) => <li key={branch.id} id={`branch-${branch.id}`} className="flex flex-wrap items-center justify-between gap-3 py-3">
                     <span className="min-w-0"><span className="font-semibold">{branch.name}</span><span className="block text-sm text-sofra-muted">{branch.city} · {statusLabel(branch.status)}</span></span>

@@ -1,5 +1,5 @@
 import { request } from './api'
-import { euro } from './money'
+import { signedEuro } from './money'
 import type { FilterOptions } from './discovery-filters'
 
 export { euro } from './money'
@@ -131,14 +131,7 @@ export const publicMenu = {
 
 export function priceDelta(cents: number): string {
   if (cents === 0) return 'No extra charge'
-  return `${cents > 0 ? '+' : '-'}${euro(Math.abs(cents))}`
-}
-
-export function groupRule(group: Pick<PublicGroup, 'min_selections' | 'max_selections'>): string {
-  if (group.min_selections === 0 && group.max_selections === 1) return 'Optional · choose up to 1'
-  if (group.min_selections === 0) return `Optional · choose up to ${group.max_selections}`
-  if (group.min_selections === group.max_selections) return `Required · choose ${group.min_selections}`
-  return `Required · choose ${group.min_selections}–${group.max_selections}`
+  return signedEuro(cents)
 }
 
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']

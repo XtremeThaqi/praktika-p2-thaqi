@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Order;
 use App\Support\OpeningSchedule;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -53,6 +54,8 @@ class BranchOverviewController extends Controller
             ->whereIn('status', [...self::IN_KITCHEN, Order::STATUS_READY])
             ->with('customer:id,name')
             ->withSum('items as item_count', 'quantity')
+            // When it really became ready, not the estimate: "Ready since 18:04".
+            ->withMax(['statusHistory as ready_at_utc' => fn ($history) => $history->where('to_status', Order::STATUS_READY)], 'changed_at_utc')
             ->orderByRaw('coalesce(estimated_ready_at_utc, requested_pickup_at_utc, created_at) asc')
             ->orderBy('id')
             ->limit(self::NEXT_PICKUPS)
@@ -64,6 +67,9 @@ class BranchOverviewController extends Controller
                 'pickup_mode' => $order->pickup_mode,
                 'requested_pickup_at_utc' => $order->requested_pickup_at_utc?->utc()->toIso8601String(),
                 'estimated_ready_at_utc' => $order->estimated_ready_at_utc?->utc()->toIso8601String(),
+                'ready_at_utc' => $order->status === Order::STATUS_READY && $order->ready_at_utc
+                    ? Carbon::parse($order->ready_at_utc, 'UTC')->toIso8601String()
+                    : null,
                 'item_count' => (int) $order->item_count,
                 'late' => in_array($order->status, self::IN_KITCHEN, true)
                     && $order->estimated_ready_at_utc !== null

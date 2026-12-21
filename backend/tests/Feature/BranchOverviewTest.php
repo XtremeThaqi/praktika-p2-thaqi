@@ -6,6 +6,7 @@ use App\Models\Branch;
 use App\Models\MenuCategory;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\OrderStatusHistory;
 use App\Models\Product;
 use App\Models\Restaurant;
 use App\Models\StaffMembership;
@@ -109,6 +110,7 @@ class BranchOverviewTest extends TestCase
         $third = $this->order(Order::STATUS_ACCEPTED, ['estimated_ready_at_utc' => $utc('2026-11-19 10:30')], quantity: 3);
         $first = $this->order(Order::STATUS_PREPARING, ['estimated_ready_at_utc' => $utc('2026-11-19 09:45')]);
         $second = $this->order(Order::STATUS_READY, ['estimated_ready_at_utc' => $utc('2026-11-19 10:00')]);
+        OrderStatusHistory::create(['order_id' => $second->id, 'version' => 2, 'from_status' => Order::STATUS_PREPARING, 'to_status' => Order::STATUS_READY, 'changed_at_utc' => $utc('2026-11-19 09:52')]);
         $this->order(Order::STATUS_COMPLETED, ['estimated_ready_at_utc' => $utc('2026-11-19 09:00')]);
         for ($i = 0; $i < 5; $i++) {
             $this->order(Order::STATUS_ACCEPTED, ['estimated_ready_at_utc' => $utc('2026-11-19 12:00')]);
@@ -119,7 +121,8 @@ class BranchOverviewTest extends TestCase
 
         $this->assertCount(6, $next);
         $this->assertSame([$first->id, $second->id, $third->id], array_slice(array_column($next, 'id'), 0, 3), 'Pending and finished orders are not pickups.');
-        $this->assertSame(['id', 'status', 'customer_name', 'pickup_mode', 'requested_pickup_at_utc', 'estimated_ready_at_utc', 'item_count', 'late'], array_keys($next[0]));
+        $this->assertSame(['id', 'status', 'customer_name', 'pickup_mode', 'requested_pickup_at_utc', 'estimated_ready_at_utc', 'ready_at_utc', 'item_count', 'late'], array_keys($next[0]));
+        $this->assertSame([null, $utc('2026-11-19 09:52')->toIso8601String(), null], array_column(array_slice($next, 0, 3), 'ready_at_utc'), 'When it really became ready, not the estimate.');
         $this->assertSame([true, false, false], array_column(array_slice($next, 0, 3), 'late'));
         $this->assertSame(3, $next[2]['item_count']);
         $this->assertSame('Arta Krasniqi', $next[0]['customer_name']);

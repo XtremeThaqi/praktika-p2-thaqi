@@ -31,6 +31,11 @@ export function deadlineTimer(estimatedReadyAtUtc: string | null | undefined, no
   return { label: `Late by ${formatDuration(late)}`, late: true, soon: false }
 }
 
+/** Items by quantity, as the customer ordered them: 2 × Pepperoni is 2 items on every screen. */
+export function itemCount(items: ReadonlyArray<{ quantity: number }>): number {
+  return items.reduce((sum, item) => sum + item.quantity, 0)
+}
+
 export function closedWithoutPickup(status: string): boolean {
   return status === 'rejected' || status === 'cancelled'
 }
@@ -39,11 +44,11 @@ export function closedWithoutPickup(status: string): boolean {
 export function managerPaymentLabel(orderStatus: string, payment: { status: string } | null | undefined): string {
   if (payment?.status === 'paid') return 'Paid'
   if (closedWithoutPickup(orderStatus)) return 'No payment taken'
-  return payment ? 'Pay at pickup' : 'No payment record'
+  return payment ? 'Not paid' : 'No payment record'
 }
 
 export function itemPreparationLabel(orderStatus: string, itemStatus: string): string {
-  if (itemStatus === 'completed') return 'Completed'
+  if (itemStatus === 'completed') return 'Done'
   if (closedWithoutPickup(orderStatus)) return 'Not prepared'
   return itemStatus === 'in_progress' ? 'In progress' : 'Pending'
 }

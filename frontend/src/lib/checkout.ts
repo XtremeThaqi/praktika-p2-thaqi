@@ -145,7 +145,7 @@ export function createIdempotencyKeyStore(generate: () => string): IdempotencyKe
     keyFor(fingerprint) {
       if (current && current.fingerprint === fingerprint) return current.key
       const key = generate()
-      if (!/^[A-Za-z0-9._-]{8,128}$/.test(key)) throw new Error('The generated idempotency key is invalid.')
+      if (!/^[A-Za-z0-9._-]{8,128}$/.test(key)) throw new Error('Something went wrong. Try again.')
       current = { fingerprint, key }
       return key
     },
@@ -196,22 +196,22 @@ export function checkoutErrorGuidance(failure: CheckoutFailure): CheckoutErrorGu
   const firstField = Object.values(failure.fields).flat()[0]
 
   if (failure.status === 401) {
-    return { message: 'Your session expired. Sign in again to place this order. Your cart is saved.', recovery: 'sign-in', regenerateKey: false }
+    return { message: 'You were signed out. Sign in again to order.', recovery: 'sign-in', regenerateKey: false }
   }
 
   if (failure.status === 409) {
     switch (failure.code) {
       case 'price_changed':
-        return { message: 'Menu prices changed while you were checking out. Review the updated total and acknowledge it before submitting again.', recovery: 'refresh-quote', regenerateKey: true }
+        return { message: 'Prices changed. Check the new total and order again.', recovery: 'refresh-quote', regenerateKey: true }
       case 'idempotency_conflict':
-        return { message: 'This checkout attempt no longer matches the order. Review the cart and submit again.', recovery: 'retry', regenerateKey: true }
+        return { message: 'Your cart changed. Check it and order again.', recovery: 'retry', regenerateKey: true }
       case 'slot_unavailable':
       case 'slot_full':
         return { message: 'That pickup time is no longer available. Choose another time.', recovery: 'refresh-slots', regenerateKey: true }
       case 'cart_invalid':
-        return { message: 'One or more items are no longer available. Review the cart before submitting again.', recovery: 'refresh-quote', regenerateKey: true }
+        return { message: 'Some items are sold out. Check your cart and order again.', recovery: 'refresh-quote', regenerateKey: true }
       case 'closed':
-        return { message: 'This branch is not accepting ASAP orders right now. Choose a scheduled pickup time or try again later.', recovery: 'retry', regenerateKey: true }
+        return { message: 'Not taking orders for now. Pick a later time.', recovery: 'retry', regenerateKey: true }
       default:
         return { message: failure.message, recovery: 'retry', regenerateKey: true }
     }
@@ -222,15 +222,15 @@ export function checkoutErrorGuidance(failure: CheckoutFailure): CheckoutErrorGu
   }
 
   if (failure.status === 429) {
-    return { message: 'Too many order attempts. Wait a moment and try again. Your cart is saved.', recovery: 'retry', regenerateKey: false }
+    return { message: 'Too many tries. Wait a moment and try again.', recovery: 'retry', regenerateKey: false }
   }
 
   return {
     message: failure.status === 0
-      ? 'The server could not be reached. Your cart is saved; retry when the connection returns.'
+      ? 'Can’t connect. Check your internet and try again.'
       : failure.status >= 500
         // Server errors carry framework text such as "Server Error"; never show that to customers.
-        ? 'Something went wrong on our side. Your cart is saved, so you can try again in a moment.'
+        ? 'Something went wrong. Try again in a moment.'
         : failure.message,
     recovery: 'retry',
     regenerateKey: false,
@@ -263,25 +263,20 @@ export function formatPickupSlot(startsAt: string, endsAt: string, timeZone: str
   return `${formatter.format(start)}–${formatter.format(end)}`
 }
 
-export type PartOfDay = 'morning' | 'afternoon' | 'evening'
+export const FIRST_SLOTS = 6
 
-export const partOfDayLabels: Record<PartOfDay, string> = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening' }
-
-export function partOfDay(startsAt: string, timeZone: string): PartOfDay {
-  const start = new Date(startsAt)
-  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(start))
-  if (hour < 12) return 'morning'
-  return hour < 17 ? 'afternoon' : 'evening'
-}
-
-export function groupSlotsByPartOfDay(slots: CheckoutSlot[], timeZone: string): Array<{ part: PartOfDay; slots: CheckoutSlot[]; available: number }> {
-  const parts: PartOfDay[] = ['morning', 'afternoon', 'evening']
-  return parts
-    .map((part) => {
-      const inPart = slots.filter((slot) => partOfDay(slot.starts_at, timeZone) === part)
-      return { part, slots: inPart, available: inPart.filter((slot) => slot.available).length }
-    })
-    .filter((group) => group.slots.length > 0)
+/**
+ * The pickup times to offer: the next few free ones, or all free ones after
+ * "More times". Full slots can't be picked, so they are left out. A picked
+ * time always stays in view.
+ */
+export function slotsToShow(slots: CheckoutSlot[], selectedStart: string, showAll: boolean, limit = FIRST_SLOTS): { shown: CheckoutSlot[]; more: number } {
+  const free = slots.filter((slot) => slot.available)
+  if (showAll || free.length <= limit) return { shown: free, more: 0 }
+  const first = free.slice(0, limit)
+  const selected = free.find((slot) => slot.starts_at === selectedStart)
+  const shown = selected && !first.includes(selected) ? [...first, selected] : first
+  return { shown, more: free.length - shown.length }
 }
 
 export function bookingDayProblem(date: string, today: string, lastDay: string | null): 'past' | 'too-far' | null {
