@@ -40,6 +40,9 @@ class FoundationDemoSeeder extends Seeder
 
     private const LEGACY_PICKUP_INSTRUCTIONS = 'Fictional demo pickup point. Present your pickup code at the counter.';
 
+    /** The names the demo customers had before; a name still in that form is replaced on the next run. */
+    private const LEGACY_CUSTOMER_NAMES = ['Demo Customer One', 'Demo Customer Two'];
+
     public const PICKUP_INSTRUCTIONS = 'Show your pickup code at the counter and pay when you collect.';
 
     /**
@@ -181,15 +184,19 @@ class FoundationDemoSeeder extends Seeder
             'manager@demo.sofra.invalid' => 'Demo Manager',
             'kitchen@demo.sofra.invalid' => 'Demo Kitchen',
             'pickup@demo.sofra.invalid' => 'Demo Pickup',
-            'customer-one@demo.sofra.invalid' => 'Demo Customer One',
-            'customer-two@demo.sofra.invalid' => 'Demo Customer Two',
+            // Fictional customers with everyday Albanian names, so order cards read like real ones.
+            'customer-one@demo.sofra.invalid' => 'Arta Krasniqi',
+            'customer-two@demo.sofra.invalid' => 'Blerim Gashi',
         ];
 
         foreach ($users as $email => $name) {
-            User::firstOrCreate(
+            $user = User::firstOrCreate(
                 ['email' => $email],
                 ['name' => $name, 'password' => Str::random(48)],
             );
+            if (in_array($user->name, self::LEGACY_CUSTOMER_NAMES, true)) {
+                $user->update(['name' => $name]);
+            }
         }
 
         $this->ensureAdministrator();
