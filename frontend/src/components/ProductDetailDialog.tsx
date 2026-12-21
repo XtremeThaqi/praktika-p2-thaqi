@@ -142,7 +142,7 @@ export function ProductDetailDialog({ product, categoryName, restaurantName, bra
             </div>
           </fieldset>
         })}
-        <label className="mt-7 block border-t border-sofra-line pt-6 text-sm font-semibold text-sofra-ink">Note for the kitchen <span className="font-normal text-sofra-muted">(optional, up to 500 characters)</span>
+        <label className="mt-7 block border-t border-sofra-line pt-6 text-sm font-semibold text-sofra-ink">Note for the kitchen <span className="font-normal text-sofra-muted">(optional)</span>
           <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} rows={2} className="sofra-field mt-2" />
         </label>
         <p className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs leading-5 text-sofra-muted"><span>The kitchen sees this note with your order.</span><span className="tabular-nums">{note.length}/500</span></p>
@@ -165,7 +165,7 @@ export function ProductDetailDialog({ product, categoryName, restaurantName, bra
           <div className="sm:text-right">
             {breakdown && <p className="text-xs tabular-nums text-sofra-muted">{breakdown}</p>}
             <button ref={addRef} type="button" aria-disabled={Boolean(selectionError)} onClick={save} className={buttonStyles({ variant: 'primary', className: 'mt-2 w-full tabular-nums sm:w-auto' })}>{initialLine ? 'Update cart' : 'Add to cart'} · {euro(Math.max(0, unit * quantity))}</button>
-            <p className="mt-2 text-xs text-sofra-muted">You pay at pickup. No card details are taken now.</p>
+            <p className="mt-2 text-xs text-sofra-muted">Pay at the counter.</p>
           </div>
         </div>}
     </div>

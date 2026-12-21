@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cents } from '../src/lib/money.ts'
+import { cents, euro, signedEuro } from '../src/lib/money.ts'
 
 test('parses exact positive and signed euro cents after trimming', () => {
   assert.equal(cents(' 8.00 '), 800)
@@ -17,4 +17,12 @@ test('rejects malformed, excessive and unauthorized negative amounts', () => {
   }
   assert.throws(() => cents(' -0.50 '))
   assert.throws(() => cents('-10000.01', true))
+})
+
+test('prices show a real minus sign: −€0.50, never €-0.50', () => {
+  assert.equal(euro(-50), '−€0.50')
+  assert.equal(euro(1250), '€12.50')
+  assert.equal(signedEuro(50), '+€0.50')
+  assert.equal(signedEuro(-50), '−€0.50')
+  assert.equal(signedEuro(0), '€0.00')
 })

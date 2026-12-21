@@ -16,6 +16,6 @@ class OrderCancelledNotification extends OrderCustomerNotification
 
     protected function message(): string
     {
-        return "{$this->orderLabel()} was cancelled by the restaurant. Open the order for details.";
+        return "{$this->restaurantName()} cancelled order #{$this->order->id}. See why.";
     }
 }

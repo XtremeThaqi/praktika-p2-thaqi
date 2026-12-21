@@ -73,7 +73,7 @@ export function ManagerOrderCard(props: Props) {
             {when}
             <span className="whitespace-nowrap text-sofra-muted">{items} {items === 1 ? 'item' : 'items'}</span>
             <span className="whitespace-nowrap tabular-nums text-sofra-muted">{euro(order.total_cents)}</span>
-            {/* Unpaid is the usual case (pay at pickup), so only Paid gets a badge. */}
+            {/* Not paid is the usual case (pay at the counter), so only Paid gets a badge. */}
             {!closed && paid && <StatusBadge tone="success">Paid</StatusBadge>}
           </span>
         </span>

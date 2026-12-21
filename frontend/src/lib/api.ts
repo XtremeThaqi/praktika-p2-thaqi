@@ -10,7 +10,7 @@ export type CustomerNotification = { id: string; title: string; message: string;
 // `?.` lets the Node tests import this file, where Vite's import.meta.env does not exist.
 const apiBaseUrl = (import.meta.env?.VITE_API_BASE_URL || `${window.location.protocol}//${window.location.hostname}:8000`).replace(/\/$/, '')
 
-export const SESSION_EXPIRED_MESSAGE = 'Your session expired. Please try again.'
+export const SESSION_EXPIRED_MESSAGE = 'The page timed out. Try again.'
 
 export class ApiError extends Error {
   status: number
@@ -43,7 +43,7 @@ async function send(path: string, options: RequestInit): Promise<Response> {
   }
   const answered = serverWake.begin()
   try { return await fetch(`${apiBaseUrl}${path}`, { ...options, headers, credentials: 'include' }) }
-  catch { throw new ApiError(0, 'The server could not be reached. Check that the API is running.') }
+  catch { throw new ApiError(0, 'Can’t connect. Check your internet and try again.') }
   finally { answered() }
 }
 

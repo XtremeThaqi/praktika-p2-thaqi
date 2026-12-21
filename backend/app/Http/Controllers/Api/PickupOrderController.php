@@ -100,7 +100,7 @@ class PickupOrderController extends Controller
     private function invalidCode(): JsonResponse
     {
         return response()->json([
-            'message' => 'That pickup code is not valid for this branch.',
+            'message' => 'Code not found. Check it and try again.',
             'code' => 'pickup_code_invalid',
         ], 404);
     }

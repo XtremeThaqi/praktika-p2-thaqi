@@ -76,7 +76,7 @@ export function ManagementActionDialog({ title, description, confirmLabel, requi
     if (submittingRef.current) return
     const trimmed = reason.trim()
     if (requiresReason && (trimmed.length < 8 || trimmed.length > 500)) {
-      setError('Enter a reason between 8 and 500 characters.')
+      setError(trimmed.length < 8 ? 'Write a reason of at least 8 characters.' : 'Keep the reason under 500 characters.')
       reasonRef.current?.focus()
       return
     }
@@ -98,7 +98,7 @@ export function ManagementActionDialog({ title, description, confirmLabel, requi
   return <dialog ref={dialogRef} tabIndex={-1} aria-labelledby={titleId} aria-describedby={descriptionId} aria-modal="true" onKeyDown={keepFocusInside} onCancel={(event) => { event.preventDefault(); dismiss() }} className={ui.dialog}>
     <form onSubmit={(event) => void submit(event)} noValidate className="space-y-5 p-5 sm:p-7">
       <div><h2 id={titleId} className={ui.dialogTitle}>{title}</h2><p id={descriptionId} className={ui.dialogDescription}>{description}</p></div>
-      {requiresReason && <label htmlFor={reasonId} className="block text-sm font-semibold text-sofra-ink">Reason <span className="font-normal text-sofra-muted">(8–500 characters)</span><textarea ref={reasonRef} id={reasonId} value={reason} onChange={(event) => { setReason(event.target.value); setError('') }} minLength={8} maxLength={500} rows={4} required aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined} className={ui.input} disabled={submitting} /></label>}
+      {requiresReason && <label htmlFor={reasonId} className="block text-sm font-semibold text-sofra-ink">Reason<textarea ref={reasonRef} id={reasonId} value={reason} onChange={(event) => { setReason(event.target.value); setError('') }} minLength={8} maxLength={500} rows={4} required aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined} className={ui.input} disabled={submitting} /></label>}
       {error && <p id={errorId} role="alert" className={ui.dialogError}>{error}</p>}
       {submitting && <p role="status" className="text-sm text-sofra-muted">Saving change…</p>}
       <div className="flex flex-col-reverse gap-2 border-t border-sofra-line pt-5 sm:flex-row sm:justify-end"><button ref={cancelRef} type="button" onClick={dismiss} disabled={submitting} className={ui.secondary}>{dismissLabel}</button><button type="submit" disabled={submitting} className={destructive ? ui.danger : ui.primary}>{submitting ? 'Saving…' : confirmLabel}</button></div>

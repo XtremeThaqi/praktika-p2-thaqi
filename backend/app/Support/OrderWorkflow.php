@@ -321,7 +321,7 @@ class OrderWorkflow
             if (! $matches) {
                 // A ready response, so the generic API 404 keeps this staff message.
                 throw new HttpResponseException(response()->json([
-                    'message' => 'That pickup code is not valid for this order.',
+                    'message' => 'That code doesn’t match this order. Check it and try again.',
                     'code' => 'pickup_code_invalid',
                 ], 404));
             }

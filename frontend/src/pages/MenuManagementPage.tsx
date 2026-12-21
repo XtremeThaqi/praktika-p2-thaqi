@@ -10,6 +10,7 @@ import { StaffNav } from '../components/ui/StaffNav'
 import { errorMessage, ui } from '../lib/management-ui'
 import { management, type Branch } from '../lib/management'
 import { menu, cents, euros, type Category, type Station, type Group, type Product, type Choice, type Assignment } from '../lib/menu'
+import { signedEuro } from '../lib/money'
 import { ApiError } from '../lib/api'
 import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
@@ -17,9 +18,9 @@ type Section = 'products' | 'categories' | 'option-groups' | 'stations'
 type Draft = { id?: number; name: string; slug: string; description: string; sort_order: number; is_active: boolean; is_available: boolean; menu_category_id: number; station_id: number | null; price: string; prep_minutes: number; ingredients: string; allergens: string }
 const empty: Draft = { name: '', slug: '', description: '', sort_order: 0, is_active: true, is_available: true, menu_category_id: 0, station_id: null, price: '0.00', prep_minutes: 0, ingredients: '', allergens: '' }
 const fields = (item: Category | Station | Group | Product, section: Section): Draft => ({ id: item.id, name: item.name, slug: item.slug, description: 'description' in item ? item.description || '' : '', sort_order: item.sort_order, is_active: 'is_active' in item ? item.is_active : true, is_available: 'is_available' in item ? item.is_available : true, menu_category_id: section === 'products' ? (item as Product).menu_category_id : 0, station_id: section === 'products' ? (item as Product).station_id : null, price: section === 'products' ? euros((item as Product).price_cents) : '0.00', prep_minutes: section === 'products' ? (item as Product).prep_minutes : 0, ingredients: section === 'products' ? (item as Product).ingredients || '' : '', allergens: section === 'products' ? (item as Product).allergens || '' : '' })
-const sectionLabel: Record<Section, string> = { products: 'Products', categories: 'Categories', 'option-groups': 'Customizations', stations: 'Stations' }
+const sectionLabel: Record<Section, string> = { products: 'Products', categories: 'Categories', 'option-groups': 'Choices', stations: 'Stations' }
 const sectionNoun: Record<Section, string> = { products: 'product', categories: 'category', 'option-groups': 'group', stations: 'station' }
-const sectionPlural: Record<Section, string> = { products: 'products', categories: 'categories', 'option-groups': 'customization groups', stations: 'stations' }
+const sectionPlural: Record<Section, string> = { products: 'products', categories: 'categories', 'option-groups': 'choice groups', stations: 'stations' }
 
 export function MenuManagementPage() {
   const { branchId } = useParams()
@@ -136,7 +137,7 @@ function MenuContent({ id }: { id: number }) {
 
   async function saveAssignments() {
     if (!selectedProduct) return
-    await perform(async () => { const saved = await menu.assignments(id, selectedProduct.id, assignments.map(({ id, min_selections, max_selections, sort_order }) => ({ id, min_selections, max_selections, sort_order }))); setAssignments(saved); setSelectedProduct({ ...selectedProduct, groups: saved }) }, 'Customizations saved.')
+    await perform(async () => { const saved = await menu.assignments(id, selectedProduct.id, assignments.map(({ id, min_selections, max_selections, sort_order }) => ({ id, min_selections, max_selections, sort_order }))); setAssignments(saved); setSelectedProduct({ ...selectedProduct, groups: saved }) }, 'Choice groups saved.')
   }
 
   async function upload(file?: File) {
@@ -165,8 +166,7 @@ function MenuContent({ id }: { id: number }) {
       <PageHeader
         eyebrow={branch?.restaurant.name || 'Sofra management'}
         title={branch ? `${branch.name} menu` : 'Branch menu'}
-        description="Manage products, choices, and preparation for this branch."
-        meta={<><span className="tabular-nums">{products.length} {products.length === 1 ? 'product' : 'products'}</span><span aria-hidden="true">·</span><span className="tabular-nums">{categories.length} {categories.length === 1 ? 'category' : 'categories'}</span><span aria-hidden="true">·</span><span className="tabular-nums">{groups.length} {groups.length === 1 ? 'customization' : 'customizations'}</span></>}
+        meta={<><span className="tabular-nums">{products.length} {products.length === 1 ? 'product' : 'products'}</span><span aria-hidden="true">·</span><span className="tabular-nums">{categories.length} {categories.length === 1 ? 'category' : 'categories'}</span><span aria-hidden="true">·</span><span className="tabular-nums">{groups.length} {groups.length === 1 ? 'choice group' : 'choice groups'}</span></>}
       />
     </div>
 
@@ -192,7 +192,6 @@ function MenuContent({ id }: { id: number }) {
       <section className={`${ui.card} min-w-0`} aria-label={`${sectionLabel[section]} list`}>
         <SectionHeader
           title={sectionLabel[section]}
-          description={section === 'products' ? 'Search, filter and edit the products shown on the public menu.' : 'Items are ordered by their saved sort order.'}
           actions={<button className={ui.primary} onClick={() => open(section)}>Add {sectionNoun[section]}</button>}
         />
 
@@ -222,12 +221,12 @@ function MenuContent({ id }: { id: number }) {
 
       <section className={`${ui.card} min-w-0`} aria-label="Editor">
         {!draft
-          ? <p className="py-10 text-sm text-sofra-muted">Select an item to edit, or add a new one.</p>
+          ? <p className="py-10 text-sm text-sofra-muted">Pick a {sectionNoun[section]} to edit.</p>
           : <>
             <SectionHeader
               headingRef={editorHeading}
               title={draft.id ? `Edit ${draft.name}` : `New ${sectionNoun[section]}`}
-              description={draft.id ? 'Changes publish to the branch menu when saved.' : 'The item is created in this branch only.'}
+              description={draft.id ? 'Customers see changes when you save.' : 'Only this branch gets it.'}
               actions={<button type="button" className={ui.secondary} onClick={() => switchTo(() => { setDraft(null); setSelectedProduct(null); setChoiceDraft(null) })}>Cancel</button>}
             />
             <form className="mt-5 space-y-6" onSubmit={(event) => void save(event)}>
@@ -251,7 +250,7 @@ function MenuContent({ id }: { id: number }) {
                   <Field label="Ingredients"><textarea className={ui.input} rows={3} maxLength={4000} value={draft.ingredients} onChange={(e) => updateDraft({ ingredients: e.target.value })} /></Field>
                   <Field label="Declared allergens"><textarea className={ui.input} rows={3} maxLength={4000} value={draft.allergens} onChange={(e) => updateDraft({ allergens: e.target.value })} /></Field>
                 </div>
-                <label className="flex min-h-11 items-center gap-2 border border-sofra-line bg-sofra-sand/25 px-3.5 text-sm font-semibold text-sofra-ink"><input type="checkbox" checked={draft.is_available} onChange={(e) => updateDraft({ is_available: e.target.checked })} />Available for future ordering</label>
+                <label className="flex min-h-11 items-center gap-2 border border-sofra-line bg-sofra-sand/25 px-3.5 text-sm font-semibold text-sofra-ink"><input type="checkbox" checked={draft.is_available} onChange={(e) => updateDraft({ is_available: e.target.checked })} />Available (untick = sold out)</label>
               </>}
 
               <div className="border-t border-sofra-line pt-4"><button disabled={saving} className={ui.primary}>{saving ? 'Saving…' : draft.id ? 'Save changes' : 'Create'}</button></div>
@@ -265,7 +264,7 @@ function MenuContent({ id }: { id: number }) {
                 {selectedProduct.image_url && <button type="button" disabled={saving} className="mt-2 inline-flex min-h-11 items-center text-xs font-semibold text-sofra-error underline underline-offset-4" onClick={() => { setSuccess(''); setRemovingImage(selectedProduct) }}>Remove image</button>}
               </div>
               <div>
-                <SectionHeader as="h3" title="Customization groups" description="Set the number of distinct choices allowed per product." />
+                <SectionHeader as="h3" title="Choice groups" description="How many can the customer pick?" />
                 {assignments.map((a) => <div key={a.id} className="mt-3 grid gap-3 border border-sofra-line bg-sofra-sand/20 p-3 sm:grid-cols-[1fr_5rem_5rem_auto] sm:items-end">
                   <span className="font-semibold sm:self-center">{a.name}</span>
                   <Field label="Min"><input type="number" min={0} max={20} className={ui.input} value={a.min_selections} onChange={(e) => setAssignments(assignments.map((row) => row.id === a.id ? { ...row, min_selections: Number(e.target.value) } : row))} /></Field>
@@ -273,7 +272,7 @@ function MenuContent({ id }: { id: number }) {
                   <button type="button" className="inline-flex min-h-11 items-center text-xs font-semibold text-sofra-error underline underline-offset-4" onClick={() => setAssignments(assignments.filter((row) => row.id !== a.id))}>Remove</button>
                 </div>)}
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <select aria-label="Add customization group" className={`${ui.input} mt-0 max-w-full sm:w-auto`} defaultValue="" onChange={(e) => { const group = groups.find((g) => g.id === Number(e.target.value)); if (group && !assignments.some((a) => a.id === group.id)) setAssignments([...assignments, { id: group.id, name: group.name, min_selections: 0, max_selections: 1, sort_order: assignments.length }]); e.target.value = '' }}>
+                  <select aria-label="Add choice group" className={`${ui.input} mt-0 max-w-full sm:w-auto`} defaultValue="" onChange={(e) => { const group = groups.find((g) => g.id === Number(e.target.value)); if (group && !assignments.some((a) => a.id === group.id)) setAssignments([...assignments, { id: group.id, name: group.name, min_selections: 0, max_selections: 1, sort_order: assignments.length }]); e.target.value = '' }}>
                     <option value="">Add group…</option>
                     {groups.filter((g) => !assignments.some((a) => a.id === g.id)).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                   </select>
@@ -286,7 +285,7 @@ function MenuContent({ id }: { id: number }) {
               <SectionHeader as="h3" title="Choices" description="Each choice can add or subtract from the base price." />
               {groups.find((g) => g.id === draft.id)?.choices.map((choice: Choice) => <button type="button" key={choice.id} className="mt-2 flex w-full justify-between gap-3 border border-sofra-line bg-sofra-sand/20 p-3 text-left transition-colors duration-200 hover:border-sofra-teal/40" onClick={() => setChoiceDraft({ id: choice.id, name: choice.name, slug: choice.slug, price: euros(choice.price_delta_cents), is_available: choice.is_available, sort_order: choice.sort_order })}>
                 <span>{choice.name}</span>
-                <span className="tabular-nums text-sofra-muted">{choice.price_delta_cents >= 0 ? '+' : ''}€{euros(choice.price_delta_cents)}</span>
+                <span className="tabular-nums text-sofra-muted">{signedEuro(choice.price_delta_cents)}</span>
               </button>)}
               <button type="button" className={`${ui.secondary} mt-3`} onClick={() => setChoiceDraft({ name: '', slug: '', price: '0.00', is_available: true, sort_order: 0 })}>Add choice</button>
               {choiceDraft && <form className="mt-4 grid gap-3 border-t border-sofra-line pt-4 sm:grid-cols-2" onSubmit={(e) => void saveChoice(e)}>

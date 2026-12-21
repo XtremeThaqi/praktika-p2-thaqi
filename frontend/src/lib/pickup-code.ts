@@ -59,7 +59,7 @@ export function canHandOverNow(order: PickupOrder): boolean {
 }
 
 export function handoverLabel(order: PickupOrder, money: (cents: number) => string): string {
-  return order.payment?.status === 'paid' ? 'Hand over order' : `Take ${money(order.payment?.amount_cents ?? order.total_cents)} & hand over`
+  return order.payment?.status === 'paid' ? 'Hand over' : `Take ${money(order.payment?.amount_cents ?? order.total_cents)} · Hand over`
 }
 
 export function pickupCodeMessage(code: PickupCode | null): string {

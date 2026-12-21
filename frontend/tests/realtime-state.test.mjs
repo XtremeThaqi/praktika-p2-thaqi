@@ -19,10 +19,10 @@ test('maps transport and app connection states to readable labels', () => {
   assert.equal(connectionStateForTransport('failed'), 'reconnecting')
   assert.equal(connectionStateForTransport('disconnected'), 'offline')
   assert.equal(connectionStateForTransport('something-new'), 'reconnecting')
-  assert.equal(connectionLabel('connected'), 'Connected')
-  assert.equal(connectionLabel('reconnecting'), 'Reconnecting')
+  assert.equal(connectionLabel('connected'), 'Live')
+  assert.equal(connectionLabel('reconnecting'), 'Reconnecting…')
   assert.equal(connectionLabel('offline'), 'Offline')
-  assert.match(connectionDescription('offline'), /last loaded order state remains visible/)
+  assert.equal(connectionDescription('offline'), 'Connection lost. Orders refresh every minute.')
 })
 
 test('only the newest API response may update displayed state', () => {

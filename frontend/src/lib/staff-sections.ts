@@ -86,7 +86,7 @@ export type KitchenStage = 'start' | 'cooking' | 'pack'
 export const KITCHEN_STAGES: Array<{ id: KitchenStage; title: string; empty: string }> = [
   { id: 'start', title: 'To start', empty: 'Nothing waiting to start.' },
   { id: 'cooking', title: 'Cooking', empty: 'Nothing on the stove.' },
-  { id: 'pack', title: 'Ready to pack', empty: 'Nothing to pack yet.' },
+  { id: 'pack', title: 'Ready', empty: 'Nothing ready yet.' },
 ]
 
 type KitchenOrderLike = {

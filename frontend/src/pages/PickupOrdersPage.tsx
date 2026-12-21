@@ -153,7 +153,7 @@ export function PickupOrdersPage() {
     if (verifying) return
     const normalized = normalizePickupCode(entered)
     if (!isCompletePickupCode(normalized)) {
-      setCodeError('Enter the full 24-character pickup code shown under the customer QR.')
+      setCodeError('That code is too short. Check it and try again.')
       setVerified(null)
       setVerifiedCode('')
       return
@@ -207,7 +207,7 @@ export function PickupOrdersPage() {
     event.preventDefault()
     if (busyOrder !== null) return
     if (!isCompleteCodeEnding(endingInput)) {
-      setEndingError('Type the last 4 characters of the customer’s code.')
+      setEndingError('Type the last 4 characters of the code.')
       return
     }
     setBusyOrder(order.id)
@@ -218,7 +218,7 @@ export function PickupOrdersPage() {
       await pickupStation.payAndHandoverByEnding(id, order.id, normalizeCodeEnding(endingInput))
       await handedOver(order.id)
     } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 404) setEndingError(`That doesn’t match order #${order.id}. Check the code with the customer.`)
+      if (cause instanceof ApiError && cause.status === 404) setEndingError(`That doesn’t match order #${order.id}. Check it and try again.`)
       else {
         if (cause instanceof ApiError && cause.status === 409) await load()
         setError(errorMessage(cause))
@@ -262,7 +262,7 @@ export function PickupOrdersPage() {
       <PageHeader
         eyebrow={branch?.restaurant.name ?? 'Pickup'}
         title={branch ? `Pickup · ${branch.name}` : 'Pickup'}
-        description="Scan or type the customer’s code, or pick the order below and type the last 4 characters. One tap then takes the payment and hands it over."
+        description="Scan or type the pickup code, or pick an order below."
         actions={<button className={ui.secondary} disabled={loading} onClick={() => void load()}>{loading ? 'Refreshing…' : 'Refresh'}</button>}
       />
     </div>
@@ -289,7 +289,7 @@ export function PickupOrdersPage() {
             aria-describedby={codeError ? 'pickup-code-error pickup-code-hint' : 'pickup-code-hint'}
             className={`${ui.input} min-h-16 font-mono text-xl tracking-wider sm:text-2xl`}
           />
-          <p id="pickup-code-hint" className="mt-2 text-sm leading-5 text-sofra-muted">The 24 characters under the customer’s QR code. Spaces and dashes are fine.</p>
+          <p id="pickup-code-hint" className="mt-2 text-sm leading-5 text-sofra-muted">The code under the QR.</p>
           {codeError && <p id="pickup-code-error" role="alert" className="mt-2 border-l-4 border-sofra-error bg-sofra-error-soft px-3 py-2 text-base leading-6 text-sofra-error">{codeError}</p>}
         </div>
         <div className="flex flex-col gap-3 sm:flex-row md:flex-col">
@@ -309,7 +309,7 @@ export function PickupOrdersPage() {
           <h2 id="verified-heading" className="font-display text-4xl leading-none text-sofra-teal"><span className="sr-only">Order </span>#{verified.id}</h2>
           <p className="mt-2 flex flex-wrap items-center gap-2 text-base text-sofra-ink">
             <StatusBadge tone={orderStatusTone(verified.status)}>{statusLabel(verified.status)}</StatusBadge>
-            <StatusBadge tone={paymentStatusTone(verified.payment?.status)}>{verified.payment?.status === 'paid' ? 'Paid' : verified.payment ? 'Not paid yet' : 'No payment record'}</StatusBadge>
+            <StatusBadge tone={paymentStatusTone(verified.payment?.status)}>{verified.payment?.status === 'paid' ? 'Paid' : verified.payment ? 'Not paid' : 'No payment record'}</StatusBadge>
             <span>{verified.customer?.name ?? 'Customer'}</span>
           </p>
         </div>
@@ -319,7 +319,7 @@ export function PickupOrdersPage() {
       <dl className="mt-4 grid gap-3 border-y border-sofra-line py-4 text-sm sm:grid-cols-2">
         <div><dt className="font-semibold text-sofra-muted">Pickup</dt><dd className="mt-1 tabular-nums">{pickupLine(verified.pickup_mode, verified.requested_pickup_at_utc, branch?.timezone, serverNow)}</dd></div>
         {verified.estimated_ready_at_utc && <div><dt className="font-semibold text-sofra-muted">Ready by</dt><dd className="mt-1 tabular-nums">{formatInZone(verified.estimated_ready_at_utc, branch?.timezone, serverNow)}</dd></div>}
-        <div><dt className="font-semibold text-sofra-muted">Payment</dt><dd className="mt-1">{verified.payment ? `${verified.payment.status === 'paid' ? 'Paid' : 'Not paid yet'} · ${euro(verified.payment.amount_cents)}` : 'No payment record'}{verified.payment?.recorded_by ? ` · taken by ${verified.payment.recorded_by.name}` : ''}{verified.payment?.paid_at_utc ? ` at ${formatInZone(verified.payment.paid_at_utc, branch?.timezone, serverNow)}` : ''}</dd></div>
+        <div><dt className="font-semibold text-sofra-muted">Payment</dt><dd className="mt-1">{verified.payment ? `${verified.payment.status === 'paid' ? 'Paid' : 'Not paid'} · ${euro(verified.payment.amount_cents)}` : 'No payment record'}{verified.payment?.recorded_by ? ` · taken by ${verified.payment.recorded_by.name}` : ''}{verified.payment?.paid_at_utc ? ` at ${formatInZone(verified.payment.paid_at_utc, branch?.timezone, serverNow)}` : ''}</dd></div>
         <div><dt className="font-semibold text-sofra-muted">Code</dt><dd className="mt-1 font-mono text-xs tracking-wider">{formatPickupCode(verifiedCode)}</dd></div>
       </dl>
 
@@ -333,7 +333,7 @@ export function PickupOrdersPage() {
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {canHandOverNow(verified) && <button className={`${ui.primary} min-h-16 w-full px-8 text-lg sm:w-auto`} disabled={verifiedBusy || loading} onClick={() => void handOver(verified)}>{verifiedBusy ? 'Handing over…' : handoverLabel(verified, euro)}</button>}
-        {verified.status !== 'ready' && <p role="status" className="border-l-4 border-sofra-warning bg-sofra-warning-soft px-3 py-2 text-base leading-6 text-sofra-warning">Not ready yet. You can hand it over once the kitchen marks it ready.</p>}
+        {verified.status !== 'ready' && <p role="status" className="border-l-4 border-sofra-warning bg-sofra-warning-soft px-3 py-2 text-base leading-6 text-sofra-warning">Not ready yet. Wait for the kitchen.</p>}
       </div>
     </section>}
 
@@ -355,7 +355,7 @@ export function PickupOrdersPage() {
                 <p className="text-lg font-semibold tabular-nums text-sofra-ink">{euro(order.total_cents)}</p>
               </div>
               <p className="mt-2 text-base text-sofra-ink">{order.customer?.name ?? 'Customer'}</p>
-              <p className="mt-1 text-sm text-sofra-muted">{itemCount(order.items)} {itemCount(order.items) === 1 ? 'item' : 'items'} · <span className={order.payment?.status === 'paid' ? 'font-semibold text-sofra-success' : 'font-semibold text-sofra-warning'}>{order.payment?.status === 'paid' ? 'Paid' : 'Not paid yet'}</span>{order.pickup_mode === 'scheduled' ? ` · ${pickupLine(order.pickup_mode, order.requested_pickup_at_utc, branch?.timezone, serverNow)}` : ''}</p>
+              <p className="mt-1 text-sm text-sofra-muted">{itemCount(order.items)} {itemCount(order.items) === 1 ? 'item' : 'items'} · <span className={order.payment?.status === 'paid' ? 'font-semibold text-sofra-success' : 'font-semibold text-sofra-warning'}>{order.payment?.status === 'paid' ? 'Paid' : 'Not paid'}</span>{order.pickup_mode === 'scheduled' ? ` · ${pickupLine(order.pickup_mode, order.requested_pickup_at_utc, branch?.timezone, serverNow)}` : ''}</p>
               {picked === order.id && <form id={`ending-${order.id}`} className="mt-4 grid gap-2" noValidate onSubmit={(event) => void handOverByEnding(event, order)}>
                 <label htmlFor={`ending-input-${order.id}`} className="text-sm font-semibold text-sofra-ink">Last 4 characters of the code</label>
                 <input

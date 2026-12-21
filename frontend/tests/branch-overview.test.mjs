@@ -7,7 +7,7 @@ const pickup = (overrides = {}) => ({ id: 7, status: 'preparing', customer_name:
 
 test('the tiles show waiting, in the kitchen, ready, late and collected, emphasising only what needs someone', () => {
   const tiles = overviewTiles(counts({ waiting: 2, accepted: 1, preparing: 3, ready: 1, late: 1, completed_today: 9 }))
-  assert.deepEqual(tiles.map((tile) => [tile.label, tile.value]), [['Waiting to accept', 2], ['In the kitchen', 4], ['Ready for pickup', 1], ['Late', 1], ['Collected today', 9]])
+  assert.deepEqual(tiles.map((tile) => [tile.label, tile.value]), [['Waiting to accept', 2], ['In the kitchen', 4], ['Ready', 1], ['Late', 1], ['Collected today', 9]])
   assert.deepEqual(tiles.filter((tile) => tile.emphasis).map((tile) => tile.key), ['waiting', 'late'])
   assert.equal(tiles[1].detail, '1 not started · 3 preparing')
   assert.deepEqual(overviewTiles(counts()).filter((tile) => tile.emphasis), [])
@@ -45,7 +45,7 @@ test('every workspace is linked; kitchen and pickup only for people who hold tha
   const managerOnly = workspaceLinks(4, { kitchen: false, pickup: false })
   assert.deepEqual(managerOnly.map((link) => link.label), ['Orders', 'Kitchen', 'Pickup counter', 'Menu', 'Staff', 'Hours and pickup', 'Reports'])
   assert.deepEqual(managerOnly.filter((link) => !link.to).map((link) => link.label), ['Kitchen', 'Pickup counter'])
-  assert.match(managerOnly[1].unavailable, /kitchen staff/)
+  assert.match(managerOnly[1].unavailable, /Kitchen staff only/)
   const admin = workspaceLinks(4, { kitchen: true, pickup: true })
   assert.equal(admin[1].to, '/kitchen/branches/4/orders')
   assert.equal(admin[2].to, '/pickup/branches/4')

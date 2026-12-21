@@ -16,6 +16,7 @@ use App\Support\OrderWorkflow;
 use App\Support\PickupTokenService;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -262,33 +263,79 @@ class OrderDemoSeeder extends Seeder
 
     public function run(): void
     {
+        $seeded = [];
         foreach (self::FIXTURES as $fixture) {
             try {
-                $this->seedFixture($fixture);
+                $orderId = $this->seedFixture($fixture);
             } catch (\Throwable $exception) {
                 throw new RuntimeException("Unable to seed {$fixture['key']}: {$exception->getMessage()}", 0, $exception);
             }
+            if ($orderId !== null) {
+                $seeded[] = $orderId;
+            }
+        }
+
+        $this->markNotificationsRead($seeded);
+    }
+
+    /**
+     * Moving the seeded orders through the workflow notifies their customers.
+     * Those updates are history, not news, so a demo customer starts with no
+     * unread notifications. Only notifications about the orders seeded in this
+     * run are touched; anything else stays as it is.
+     *
+     * Notifications are sent after their transaction commits. When the nightly
+     * refresh wraps the whole seed in one transaction they only appear once it
+     * commits, so this waits for that commit too (Laravel runs the outer
+     * transaction's callbacks after those of the transactions inside it).
+     *
+     * @param  list<int>  $orderIds
+     */
+    private function markNotificationsRead(array $orderIds): void
+    {
+        if ($orderIds === []) {
+            return;
+        }
+
+        DB::afterCommit(fn () => $this->markRead($orderIds));
+    }
+
+    /**
+     * @param  list<int>  $orderIds
+     */
+    private function markRead(array $orderIds): void
+    {
+        $ids = DatabaseNotification::query()
+            ->whereNull('read_at')
+            ->where('notifiable_type', (new User)->getMorphClass())
+            ->whereIn('notifiable_id', Order::whereIn('id', $orderIds)->select('customer_id'))
+            ->get()
+            ->filter(fn (DatabaseNotification $notification) => in_array($notification->data['order_id'] ?? null, $orderIds, true))
+            ->modelKeys();
+
+        if ($ids !== []) {
+            DatabaseNotification::whereIn('id', $ids)->update(['read_at' => now()]);
         }
     }
 
     /**
      * @param  array<string, mixed>  $fixture
      */
-    private function seedFixture(array $fixture): void
+    private function seedFixture(array $fixture): ?int
     {
         $customer = User::where('email', $fixture['customer'])->firstOrFail();
 
         if (IdempotencyKey::where('user_id', $customer->id)->where('key', $fixture['key'])->exists()) {
-            return;
+            return null;
         }
 
-        DB::transaction(function () use ($fixture, $customer) {
+        return DB::transaction(function () use ($fixture, $customer): ?int {
             $existing = IdempotencyKey::where('user_id', $customer->id)
                 ->where('key', $fixture['key'])
                 ->lockForUpdate()
                 ->first();
             if ($existing !== null) {
-                return;
+                return null;
             }
 
             $branch = $this->branch($fixture['restaurant'], $fixture['branch']);
@@ -307,6 +354,8 @@ class OrderDemoSeeder extends Seeder
                 'request_hash' => hash('sha256', json_encode($fixture, JSON_THROW_ON_ERROR)),
                 'expires_at' => now()->addDays(7),
             ]);
+
+            return $order->id;
         }, 3);
     }
 

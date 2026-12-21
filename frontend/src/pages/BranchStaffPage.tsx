@@ -236,7 +236,7 @@ export function BranchStaffPage() {
       <PageHeader
         eyebrow={branch?.restaurant.name ?? 'Sofra management'}
         title={branch ? `Staff · ${branch.name}` : 'Staff'}
-        description="Give people who already have a Sofra account access to this branch, choose what they work on, and turn access off when they leave."
+        description="Add staff by their Sofra email."
         meta={!loading && !error ? <span>{rosterSummary(members)}</span> : undefined}
       />
     </div>
@@ -245,7 +245,7 @@ export function BranchStaffPage() {
 
     <fieldset disabled={demoSite} aria-describedby={demoSite ? DEMO_READ_ONLY_ID : undefined} className="min-w-0">
     <form className={`${ui.card} mt-6`} onSubmit={(event) => void addStaff(event)} noValidate aria-labelledby="add-staff-title">
-      <SectionHeader id="add-staff-title" title="Add someone" description="They sign in with their own account. Every change is recorded in the audit log." />
+      <SectionHeader id="add-staff-title" title="Add someone" description="They sign in with their own account." />
       <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto] lg:items-start">
         <Field label="Email" hint="The address they registered with." error={emailError}>
           <input ref={emailRef} required type="email" autoComplete="off" className={ui.input} value={email} disabled={busy} onChange={(event) => { setEmail(event.target.value); if (emailError) setEmailError('') }} />

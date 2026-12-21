@@ -38,3 +38,8 @@ export function customerNavActions({ signedIn, isStaff, itemCount, pathname = '/
     afterSignIn: !signedIn && itemCount > 0 ? '/cart' : null,
   }
 }
+
+/** The footer's "Browse without an account…" note and cart link are for visitors and customers, not staff. */
+export function showCustomerFooter({ isStaff }: { isStaff: boolean }): boolean {
+  return !isStaff
+}

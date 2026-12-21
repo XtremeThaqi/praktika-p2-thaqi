@@ -43,8 +43,8 @@ export function isValidReportDate(value: string): boolean {
 }
 
 export function validateReportRange(from: string, to: string): string | null {
-  if (!isValidReportDate(from) || !isValidReportDate(to)) return 'Choose valid start and end dates in YYYY-MM-DD format.'
-  if (from > to) return 'The start date must be on or before the end date.'
+  if (!isValidReportDate(from) || !isValidReportDate(to)) return 'Pick both dates and try again.'
+  if (from > to) return '“From” can’t be after “To”. Change the dates.'
   return null
 }
 
@@ -86,25 +86,25 @@ export function reportMetrics(report: BranchReport, formatEuro: (cents: number) 
       key: 'orders',
       label: 'Orders placed',
       value: String(summary.orders),
-      detail: 'All orders created in the selected period, including cancelled and rejected orders.',
+      detail: 'All orders placed, including cancelled and rejected.',
     },
     {
       key: 'revenue',
       label: 'Collected revenue',
       value: formatEuro(summary.collected_revenue_cents),
-      detail: 'Actual paid amounts received in the period; cancelled and rejected orders are excluded.',
+      detail: 'Money taken at the counter.',
     },
     {
       key: 'preparation',
       label: 'Average preparation',
       value: formatPreparationDuration(summary.average_preparation_seconds),
-      detail: 'From preparation start to the first recorded ready transition.',
+      detail: 'From start to ready.',
     },
     {
       key: 'late',
       label: 'Late ready orders',
       value: String(summary.late_ready_orders),
-      detail: 'Orders marked ready after their confirmed estimated ready time.',
+      detail: 'Ready after the time the customer was given.',
     },
   ]
 }

@@ -32,9 +32,9 @@ test('wrong password, taken email and throttling get customer copy', () => {
     message: null, fields: { email: 'An account with this email already exists.' }, emailTaken: true,
   })
   assert.equal(authFailureCopy('login', { status: 429, message: 'Too Many Attempts.', fields: {} }).message, 'Too many attempts. Wait a minute, then try again.')
-  assert.equal(authFailureCopy('login', { status: 500, message: 'Server Error', fields: {} }).message, 'Something went wrong on our side. Please try again in a moment.')
+  assert.equal(authFailureCopy('login', { status: 500, message: 'Server Error', fields: {} }).message, 'Something went wrong. Try again in a moment.')
   assert.equal(authFailureCopy('login', { status: 0, message: '', fields: {} }).message, 'We couldn’t reach Sofra. Check your connection and try again.')
-  assert.equal(authFailureCopy('login', { status: 419, message: 'CSRF token mismatch.', fields: {} }).message, 'Your session expired. Please try again.')
+  assert.equal(authFailureCopy('login', { status: 419, message: 'CSRF token mismatch.', fields: {} }).message, 'The page timed out. Try again.')
 })
 
 test('other server validation is mapped to the right field or shown as a message', () => {

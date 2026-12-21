@@ -141,9 +141,9 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
             <PageHeader
               eyebrow={branch.restaurant.name}
               title={branch.name}
-              description="Contact details, pickup limits and weekly opening hours for this branch."
+              description="Address, pickup and hours."
               meta={<><span>{branch.city}</span><span aria-hidden="true">·</span><StatusBadge tone={restaurantStatusTone(branch.status)}>{statusLabel(branch.status)}</StatusBadge><span aria-hidden="true">·</span><span>{branch.timezone}</span></>}
-              actions={user?.is_platform_admin && <button disabled={busy || demoSite} className={branch.status === 'active' ? ui.danger : ui.primary} onClick={() => setPendingAction(branch.status === 'active' ? 'suspend' : 'reactivate')}>{branch.status === 'active' ? 'Suspend branch' : 'Reactivate branch'}</button>}
+              actions={user?.is_platform_admin && !demoSite && <button disabled={busy} className={branch.status === 'active' ? ui.danger : ui.primary} onClick={() => setPendingAction(branch.status === 'active' ? 'suspend' : 'reactivate')}>{branch.status === 'active' ? 'Suspend branch' : 'Reactivate branch'}</button>}
             />
           </div>
           {demoSite && <DemoReadOnlyNotice>Everyone shares this demo, so branch details, pickup settings and opening hours can be looked at but not changed.</DemoReadOnlyNotice>}
@@ -154,7 +154,14 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
             <section className={ui.card}>
               <SectionHeader title="Branch profile" description="Contact details and pickup location." />
               <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={(event) => void saveProfile(event)}>
-                {([['name', 'Name'], ['slug', 'Slug'], ['address_line_1', 'Street address'], ['address_line_2', 'Address line 2'], ['city', 'City'], ['postal_code', 'Postal code'], ['contact_phone', 'Phone'], ['contact_email', 'Email'], ['latitude', 'Latitude'], ['longitude', 'Longitude'], ['timezone', 'Timezone']] as const).map(([key, label]) => <Field key={key} label={label}><input className={ui.input} type={key === 'contact_email' ? 'email' : key === 'latitude' || key === 'longitude' ? 'number' : 'text'} step={key === 'latitude' || key === 'longitude' ? 'any' : undefined} required={['name', 'slug', 'address_line_1', 'city', 'timezone'].includes(key)} value={profile[key]} onChange={(event) => setProfile({ ...profile, [key]: event.target.value })} /></Field>)}
+                {([['name', 'Name'], ['address_line_1', 'Street address'], ['address_line_2', 'Address line 2'], ['city', 'City'], ['postal_code', 'Postal code'], ['contact_phone', 'Phone'], ['contact_email', 'Email']] as const).map(([key, label]) => <Field key={key} label={label}><input className={ui.input} type={key === 'contact_email' ? 'email' : 'text'} required={['name', 'address_line_1', 'city'].includes(key)} value={profile[key]} onChange={(event) => setProfile({ ...profile, [key]: event.target.value })} /></Field>)}
+                <details className="sm:col-span-2">
+                  <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-sofra-teal">Advanced</summary>
+                  {/* Rarely changed; the server still checks them, so they are not required here where they may be hidden. */}
+                  <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                    {([['slug', 'Web address name'], ['latitude', 'Latitude'], ['longitude', 'Longitude'], ['timezone', 'Time zone']] as const).map(([key, label]) => <Field key={key} label={label}><input className={ui.input} type={key === 'latitude' || key === 'longitude' ? 'number' : 'text'} step={key === 'latitude' || key === 'longitude' ? 'any' : undefined} value={profile[key]} onChange={(event) => setProfile({ ...profile, [key]: event.target.value })} /></Field>)}
+                  </div>
+                </details>
                 <div className="sm:col-span-2"><Field label="Pickup instructions"><textarea rows={3} className={ui.input} value={profile.pickup_instructions} onChange={(event) => setProfile({ ...profile, pickup_instructions: event.target.value })} /></Field></div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-sofra-line pt-4 sm:col-span-2"><button disabled={busy} className={ui.primary}>Save branch profile</button>{sectionStatus('profile')}</div>
               </form>
@@ -162,7 +169,7 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
 
             <div className="space-y-5">
               <section className={ui.card}>
-                <SectionHeader title="Pickup settings" description="These limits guide scheduled pickup allocation." />
+                <SectionHeader title="Pickup settings" description="How many orders you can take per time slot." />
                 <form onSubmit={(event) => void saveSettings(event)} className="mt-5 grid gap-4 sm:grid-cols-2">
                   <label className="flex min-h-11 items-center gap-3 border border-sofra-line bg-sofra-sand/25 px-3.5 text-sm font-semibold text-sofra-ink sm:col-span-2">
                     <input type="checkbox" checked={settings.pickup_enabled} onChange={(event) => setSettings({ ...settings, pickup_enabled: event.target.checked })} />
@@ -175,7 +182,7 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
               </section>
 
               <section className={ui.card}>
-                <SectionHeader title="Opening hours" description={`All times use ${branch.timezone}. Add intervals for open days; no intervals means closed. Overnight intervals close the following day.`} />
+                <SectionHeader title="Opening hours" description="Days with no hours are closed." />
                 <form onSubmit={(event) => void saveHours(event)} className="mt-5 space-y-4">
                   {hours.map((interval, index) => <div key={index} className="grid gap-3 border border-sofra-line bg-sofra-sand/20 p-3 sm:grid-cols-[1.3fr_1fr_1fr_auto]">
                     <label className="text-sm font-semibold text-sofra-muted">Day

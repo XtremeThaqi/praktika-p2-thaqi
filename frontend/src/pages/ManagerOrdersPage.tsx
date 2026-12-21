@@ -298,7 +298,7 @@ export function ManagerOrdersPage() {
       <PageHeader
         eyebrow={branch?.restaurant.name ?? 'Orders'}
         title={branch ? `Orders · ${branch.name}` : 'Orders'}
-        description="New orders at the top. Accept in one tap; every step can be undone for a few seconds."
+        description="New orders appear at the top."
         actions={<>
           <button type="button" aria-pressed={soundOn} className={ui.secondary} onClick={toggleSound}>
             <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8v4h3l4 3V5L7 8H4z" />{soundOn ? <path d="M14 7.5a3.5 3.5 0 0 1 0 5M16 5.5a6.5 6.5 0 0 1 0 9" /> : <path d="m14 8 4 4m0-4-4 4" />}</svg>
@@ -345,8 +345,8 @@ export function ManagerOrdersPage() {
     <UndoToast pending={pending} onUndo={undo} error={delayedError} onDismissError={() => setDelayedError('')} />
 
     {action?.kind === 'accept' && <OrderDeadlineDialog key={`accept-${action.order.id}`} title={`Accept order #${action.order.id}?`} description="Choose when it will be ready. The customer sees this time." confirmLabel="Accept order" initialValue={initialDeadline} requiresReason={false} onConfirm={acceptAt} onDismiss={() => setAction(null)} />}
-    {action?.kind === 'deadline' && <OrderDeadlineDialog key={`deadline-${action.order.id}`} title={`Change the ready time for order #${action.order.id}`} description="Every change keeps the reason, who made it and the previous time. The order status does not change." confirmLabel="Save ready time" initialValue={initialDeadline} requiresReason onConfirm={changeDeadline} onDismiss={() => setAction(null)} />}
-    {action?.kind === 'reject' && <ManagementActionDialog key={`reject-${action.order.id}`} title={`Reject order #${action.order.id}?`} description="The customer is told, with your reason. A rejected order cannot be reopened." confirmLabel="Reject order" dismissLabel="Keep order" requiresReason destructive onConfirm={rejectOrCancel} onDismiss={() => setAction(null)} />}
-    {action?.kind === 'cancel' && <ManagementActionDialog key={`cancel-${action.order.id}`} title={`Cancel order #${action.order.id}?`} description="The customer is told, with your reason. The order closes for good." confirmLabel="Cancel order" dismissLabel="Keep order" requiresReason destructive onConfirm={rejectOrCancel} onDismiss={() => setAction(null)} />}
+    {action?.kind === 'deadline' && <OrderDeadlineDialog key={`deadline-${action.order.id}`} title={`Change the ready time for order #${action.order.id}`} description="The customer sees the new time." confirmLabel="Save ready time" initialValue={initialDeadline} requiresReason onConfirm={changeDeadline} onDismiss={() => setAction(null)} />}
+    {action?.kind === 'reject' && <ManagementActionDialog key={`reject-${action.order.id}`} title={`Reject order #${action.order.id}?`} description="We’ll tell the customer why. This can’t be undone." confirmLabel="Reject order" dismissLabel="Keep order" requiresReason destructive onConfirm={rejectOrCancel} onDismiss={() => setAction(null)} />}
+    {action?.kind === 'cancel' && <ManagementActionDialog key={`cancel-${action.order.id}`} title={`Cancel order #${action.order.id}?`} description="We’ll tell the customer why. This can’t be undone." confirmLabel="Cancel order" dismissLabel="Keep order" requiresReason destructive onConfirm={rejectOrCancel} onDismiss={() => setAction(null)} />}
   </main>
 }
