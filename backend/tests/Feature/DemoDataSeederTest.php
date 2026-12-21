@@ -183,6 +183,26 @@ class DemoDataSeederTest extends TestCase
         }
     }
 
+    public function test_demo_customers_have_everyday_names_that_staff_see_on_order_cards(): void
+    {
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+
+        $this->assertSame('Arta Krasniqi', User::where('email', 'customer-one@demo.sofra.invalid')->value('name'));
+        $this->assertSame('Blerim Gashi', User::where('email', 'customer-two@demo.sofra.invalid')->value('name'));
+        $customerNames = User::whereIn('id', Order::select('customer_id'))->pluck('name');
+        $this->assertNotEmpty($customerNames);
+        foreach ($customerNames as $name) {
+            $this->assertDoesNotMatchRegularExpression('/demo|customer/i', $name);
+        }
+
+        // A database seeded with the old names gets the new ones; a name someone changed is kept.
+        User::where('email', 'customer-one@demo.sofra.invalid')->update(['name' => 'Demo Customer One']);
+        User::where('email', 'customer-two@demo.sofra.invalid')->update(['name' => 'Blerta']);
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+        $this->assertSame('Arta Krasniqi', User::where('email', 'customer-one@demo.sofra.invalid')->value('name'));
+        $this->assertSame('Blerta', User::where('email', 'customer-two@demo.sofra.invalid')->value('name'));
+    }
+
     public function test_a_database_seeded_with_the_old_demo_names_is_renamed_but_keeps_edits(): void
     {
         $this->artisan('sofra:demo-seed')->assertSuccessful();
