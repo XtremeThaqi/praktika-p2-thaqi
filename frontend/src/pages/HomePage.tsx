@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '../components/ui/Button'
 import { buttonStyles } from '../components/ui/buttonStyles'
 import { PlateIllustration, ProductMedia } from '../components/ProductMedia'
@@ -23,6 +23,9 @@ type Discovery = {
 
 const emptyDiscovery: Discovery = { branches: [], total: 0, featured: [] }
 
+/** Restaurants asked for, and skeleton cards shown while they load. */
+const PAGE_SIZE = 6
+
 function DishCard({ dish }: { dish: FeaturedDish }) {
   return (
     <Link
@@ -44,15 +47,16 @@ function DishCard({ dish }: { dish: FeaturedDish }) {
   )
 }
 
+/** Line for line as tall as DishCard, so "On the menus now" keeps its height when the dishes arrive. */
 function DishCardSkeleton() {
   return (
     <div aria-hidden="true" className="overflow-hidden rounded-sofra border border-sofra-line bg-sofra-field motion-reduce:animate-none animate-pulse">
       <span className="block aspect-[16/10] w-full bg-sofra-sand sm:aspect-[4/3]" />
-      <span className="block p-5">
-        <span className="block h-3 w-1/3 rounded-sofra-sm bg-sofra-sand" />
-        <span className="mt-3 block h-6 w-3/4 rounded-sofra-sm bg-sofra-sand" />
-        <span className="mt-2 block h-4 w-1/2 rounded-sofra-sm bg-sofra-sand/70" />
-        <span className="mt-6 block h-4 w-1/4 rounded-sofra-sm bg-sofra-sand" />
+      <span className="flex flex-col p-4 sm:p-5">
+        <span className="my-0.5 block h-4 w-1/3 rounded-sofra-sm bg-sofra-sand" />
+        <span className="mt-1 block h-[1lh] w-3/4 rounded-sofra-sm bg-sofra-sand text-xl leading-snug" />
+        <span className="mb-0.5 mt-1.5 block h-4 w-1/2 rounded-sofra-sm bg-sofra-sand/70" />
+        <span className="mb-1 mt-5 block h-4 w-1/4 rounded-sofra-sm bg-sofra-sand" />
       </span>
     </div>
   )
@@ -102,7 +106,6 @@ export function HomePage() {
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [search, setSearch] = useState('')
-  const { hash } = useLocation()
   const navigate = useNavigate()
 
   const retry = useCallback(() => setAttempt((value) => value + 1), [])
@@ -112,20 +115,8 @@ export function HomePage() {
   }, [])
 
   useEffect(() => {
-    if (!hash) return
-    const id = decodeURIComponent(hash.slice(1))
-    const frame = window.requestAnimationFrame(() => {
-      document.getElementById(id)?.scrollIntoView({
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-        block: 'start',
-      })
-    })
-    return () => window.cancelAnimationFrame(frame)
-  }, [hash])
-
-  useEffect(() => {
     const controller = new AbortController()
-    const params = new URLSearchParams({ page: '1', per_page: '6', featured: '1' })
+    const params = new URLSearchParams({ page: '1', per_page: String(PAGE_SIZE), featured: '1' })
     // A retry or first load starts a fresh request; the sections show a skeleton until it settles.
     // oxlint-disable-next-line react/set-state-in-effect
     setState('loading')
@@ -203,9 +194,10 @@ export function HomePage() {
           <div className="sofra-rise">
             {state === 'loading' && <div aria-hidden="true" className="overflow-hidden rounded-sofra-lg bg-sofra-teal shadow-sofra-lg motion-reduce:animate-none animate-pulse">
               <span className="block aspect-[4/3] w-full bg-sofra-on-teal/10" />
-              <span className="block p-6">
-                <span className="block h-7 w-2/3 rounded-sofra-sm bg-sofra-on-teal/15" />
-                <span className="mt-3 block h-4 w-1/2 rounded-sofra-sm bg-sofra-on-teal/10" />
+              <span className="flex flex-col p-6 sm:p-7">
+                <span className="my-0.5 block h-4 w-1/2 rounded-sofra-sm bg-sofra-on-teal/10" />
+                <span className="mt-1 block h-[1lh] w-2/3 rounded-sofra-sm bg-sofra-on-teal/15 text-2xl leading-tight sm:text-3xl" />
+                <span className="mb-0.5 mt-5 block h-4 w-1/3 rounded-sofra-sm bg-sofra-on-teal/10" />
               </span>
             </div>}
 
@@ -259,7 +251,7 @@ export function HomePage() {
           {state === 'loading' && <>
             <p className="sr-only" role="status">Loading restaurants...</p>
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 3 }, (_, index) => <li key={index}><RestaurantCardSkeleton /></li>)}
+              {Array.from({ length: PAGE_SIZE }, (_, index) => <li key={index}><RestaurantCardSkeleton /></li>)}
             </ul>
           </>}
 

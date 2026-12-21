@@ -65,16 +65,23 @@ export function RestaurantCard({ branch }: { branch: PublicBranchSummary }) {
   )
 }
 
+/**
+ * Each bar takes the height of the RestaurantCard line it stands for (category,
+ * name, area, two description lines, dish count), so a list keeps its height
+ * when the cards arrive and the content below it doesn't move.
+ */
 export function RestaurantCardSkeleton() {
   return (
     <div aria-hidden="true" className="flex h-full flex-col overflow-hidden rounded-sofra border border-sofra-line bg-sofra-field motion-reduce:animate-none animate-pulse">
-      <span className="block aspect-video bg-sofra-sand" />
-      <span className="flex flex-col p-4 sm:p-5">
-      <span className="block h-7 w-2/3 rounded-sofra-sm bg-sofra-sand" />
-      <span className="mt-2 block h-4 w-1/2 rounded-sofra-sm bg-sofra-sand/70" />
-      <span className="mt-3 block h-4 w-full rounded-sofra-sm bg-sofra-sand/60" />
-      <span className="mt-2 block h-4 w-3/4 rounded-sofra-sm bg-sofra-sand/60" />
-      <span className="mt-5 block h-4 w-1/2 rounded-sofra-sm bg-sofra-sand/70" />
+      <span className="block aspect-video shrink-0 border-b border-sofra-line bg-sofra-sand" />
+      <span className="flex flex-1 flex-col p-4 sm:p-5">
+        <span className="mb-1.5 mt-0.5 block h-4 w-1/4 rounded-sofra-sm bg-sofra-sand/70" />
+        <span className="block h-[1lh] w-2/3 rounded-sofra-sm bg-sofra-sand text-xl leading-tight sm:text-2xl" />
+        <span className="mb-0.5 mt-1.5 block h-4 w-1/2 rounded-sofra-sm bg-sofra-sand/70" />
+        <span className="mt-3 block h-4 w-full rounded-sofra-sm bg-sofra-sand/60" />
+        <span className="mb-1 mt-2 block h-4 w-3/4 rounded-sofra-sm bg-sofra-sand/60" />
+        <span className="block min-h-3 flex-1" />
+        <span className="my-0.5 block h-4 w-1/4 rounded-sofra-sm bg-sofra-sand/70" />
       </span>
     </div>
   )
