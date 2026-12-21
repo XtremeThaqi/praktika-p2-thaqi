@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bookingDayProblem, bookingWindowMessage, groupSlotsByPartOfDay, partOfDay } from '../src/lib/checkout.ts'
+import { bookingDayProblem, bookingWindowMessage, slotsToShow } from '../src/lib/checkout.ts'
 import { addDays, nextOpening, nextOpeningLabel } from '../src/lib/restaurant-hours.ts'
 
 const zone = 'Europe/Belgrade'
@@ -37,19 +37,21 @@ test('addDays moves calendar dates across month and year ends', () => {
   assert.equal(addDays('2026-02-27', 2), '2026-03-01')
 })
 
-test('pickup slots are grouped by the branch’s part of the day', () => {
-  const slot = (utc, available = true) => ({ starts_at: utc, ends_at: utc, available, remaining: available ? 3 : 0 })
-  // Belgrade is UTC+1 in December.
-  const slots = [slot('2026-12-18T10:30:00Z'), slot('2026-12-18T11:00:00Z', false), slot('2026-12-18T15:45:00Z'), slot('2026-12-18T16:00:00Z')]
-  assert.equal(partOfDay('2026-12-18T10:30:00Z', zone), 'morning')
-  assert.equal(partOfDay('2026-12-18T11:00:00Z', zone), 'afternoon')
-  assert.equal(partOfDay('2026-12-18T16:00:00Z', zone), 'evening')
-  assert.deepEqual(groupSlotsByPartOfDay(slots, zone).map(({ part, slots: inPart, available }) => [part, inPart.length, available]), [
-    ['morning', 1, 1],
-    ['afternoon', 2, 1],
-    ['evening', 1, 1],
-  ])
-  assert.deepEqual(groupSlotsByPartOfDay([], zone), [])
+test('checkout offers the next six free pickup times, then the rest on request', () => {
+  const slot = (minute, available = true) => ({ starts_at: `2026-12-18T10:${String(minute).padStart(2, '0')}:00Z`, ends_at: '', available, remaining: available ? 3 : 0 })
+  const slots = [slot(0), slot(5, false), ...[10, 15, 20, 25, 30, 35, 40, 45].map((minute) => slot(minute))]
+  const first = slotsToShow(slots, '', false)
+  assert.equal(first.shown.length, 6)
+  assert.ok(first.shown.every((entry) => entry.available), 'full times are not offered')
+  assert.equal(first.shown[1].starts_at, '2026-12-18T10:10:00Z')
+  assert.equal(first.more, 3)
+  assert.equal(slotsToShow(slots, '', true).shown.length, 9)
+  assert.equal(slotsToShow(slots, '', true).more, 0)
+  const picked = slotsToShow(slots, '2026-12-18T10:45:00Z', false)
+  assert.equal(picked.shown.at(-1).starts_at, '2026-12-18T10:45:00Z', 'a picked later time stays visible')
+  assert.equal(picked.more, 2)
+  assert.deepEqual(slotsToShow(slots.slice(0, 4), '', false), { shown: [slots[0], slots[2], slots[3]], more: 0 })
+  assert.deepEqual(slotsToShow([], '', false), { shown: [], more: 0 })
 })
 
 test('the pickup day must sit inside the booking window', () => {

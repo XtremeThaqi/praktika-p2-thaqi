@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\StaffMembership;
+use App\Models\Station;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -38,7 +39,10 @@ class BranchAuthorizationTest extends TestCase
         $this->member($manager, $a, StaffMembership::ROLE_MANAGER);
 
         $this->actingAs($manager)->getJson('/api/staff/branches')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $a->id);
-        $this->actingAs($manager)->getJson("/api/staff/branches/{$a->id}/context")->assertOk()->assertJsonPath('data.role', 'manager');
+        $this->actingAs($manager)->getJson("/api/staff/branches/{$a->id}/context")->assertOk()->assertJsonPath('data.role', 'manager')->assertJsonPath('data.station_count', 0);
+        Station::factory()->create(['branch_id' => $a->id]);
+        Station::factory()->create(['branch_id' => $a->id, 'is_active' => false]);
+        $this->actingAs($manager)->getJson("/api/staff/branches/{$a->id}/context")->assertJsonPath('data.station_count', 1);
         $this->actingAs($manager)->getJson("/api/staff/branches/{$b->id}/context")->assertNotFound();
         $this->actingAs($manager)->getJson("/api/staff/branches/{$b->id}/memberships")->assertNotFound();
         $this->actingAs($manager)->postJson("/api/staff/branches/{$b->id}/memberships", ['user_id' => $target->id, 'role' => 'kitchen'])->assertNotFound();

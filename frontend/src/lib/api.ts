@@ -4,7 +4,7 @@ export type HealthResponse = { status: 'ok'; service: string }
 export type Membership = { branch_id: number; branch_name: string; restaurant_id: number; restaurant_name: string; role: 'manager' | 'kitchen' | 'pickup'; station_id?: number | null; station_name?: string | null }
 export type Profile = { id: number; name: string; email: string; is_platform_admin: boolean; memberships: Membership[] }
 export type StaffBranch = { id: number; name: string; city: string; status: string; restaurant: { id: number; name: string }; role: string }
-export type StaffBranchContext = StaffBranch & { timezone: string; default_prep_minutes: number }
+export type StaffBranchContext = StaffBranch & { timezone: string; default_prep_minutes: number; station_count?: number }
 export type CustomerNotification = { id: string; title: string; message: string; kind: string; order_id: number | null; estimated_ready_at_utc: string | null; tracking_path: string | null; read_at: string | null; created_at: string }
 
 // `?.` lets the Node tests import this file, where Vite's import.meta.env does not exist.

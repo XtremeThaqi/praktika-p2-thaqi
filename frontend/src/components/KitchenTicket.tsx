@@ -13,6 +13,7 @@ type Props = {
   waiting: boolean
   onStart: () => void
   onItemDone: (item: ManagedOrderItem) => void
+  onAllDone: (items: ManagedOrderItem[]) => void
   onPackedReady: () => void
   onChangeTime: () => void
 }
@@ -26,21 +27,24 @@ const timerStyles = {
 
 const ticketBorder = { calm: 'border-sofra-line', soon: 'border-sofra-saffron', late: 'border-sofra-error', none: 'border-sofra-line' } as const
 
-export function KitchenTicket({ order, stage, timeZone, serverNow, showStations, waiting, onStart, onItemDone, onPackedReady, onChangeTime }: Props) {
+export function KitchenTicket({ order, stage, timeZone, serverNow, showStations, waiting, onStart, onItemDone, onAllDone, onPackedReady, onChangeTime }: Props) {
   const timer = deadlineTimer(order.estimated_ready_at_utc, serverNow)
   const tone = timerTone(order.estimated_ready_at_utc, serverNow)
   const titleId = `ticket-${order.id}`
   const othersPending = stage === 'cooking' && order.items.every((item) => item.preparation_status === 'completed')
+  const left = order.items.filter((item) => item.preparation_status !== 'completed')
+  const readyBy = order.estimated_ready_at_utc ? formatInZone(order.estimated_ready_at_utc, timeZone, serverNow) : null
 
   return <li className={`rounded-sofra border-2 bg-sofra-paper ${ticketBorder[tone]} ${waiting ? 'opacity-90' : ''}`}>
     <article aria-labelledby={titleId} className="p-3 sm:p-4">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 id={titleId} className="font-display text-3xl leading-none text-sofra-teal"><span className="sr-only">Order </span>#{order.id}</h3>
-          <p className="mt-1.5 text-sm text-sofra-muted">{pickupLine(order.pickup_mode, order.requested_pickup_at_utc, timeZone, serverNow)}{order.estimated_ready_at_utc ? ` · ready by ${formatInZone(order.estimated_ready_at_utc, timeZone, serverNow)}` : ''}</p>
+          {/* The deadline shows once, as the countdown; the pickup time only when there is no deadline yet. */}
+          <p className="mt-1.5 text-sm text-sofra-muted">{order.pickup_mode === 'asap' ? 'As soon as possible' : readyBy ? 'Scheduled pickup' : pickupLine(order.pickup_mode, order.requested_pickup_at_utc, timeZone, serverNow)}</p>
         </div>
-        <p className={`shrink-0 rounded-sofra-sm px-2.5 py-1.5 text-lg font-bold leading-none tabular-nums ${timerStyles[tone]}`}>
-          {tone === 'late' && <span aria-hidden="true">! </span>}{timer.label}
+        <p title={readyBy ? `Ready by ${readyBy}` : undefined} className={`shrink-0 rounded-sofra-sm px-2.5 py-1.5 text-lg font-bold leading-none tabular-nums ${timerStyles[tone]}`}>
+          {tone === 'late' && <span aria-hidden="true">! </span>}{timer.label}{readyBy && <span className="sr-only"> (ready by {readyBy})</span>}
         </p>
       </header>
 
@@ -65,7 +69,10 @@ export function KitchenTicket({ order, stage, timeZone, serverNow, showStations,
 
       <div className="mt-3">
         {stage === 'start' && <button type="button" className={buttonStyles({ variant: 'solid', className: 'min-h-14 w-full text-lg' })} onClick={onStart}>Start preparing</button>}
-        {stage === 'cooking' && <p className="text-base text-sofra-muted"><span className="font-semibold tabular-nums text-sofra-ink">{order.preparation.items_completed} of {order.preparation.items_total}</span> done{othersPending ? ' · waiting for other stations' : ''}</p>}
+        {stage === 'cooking' && <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-base text-sofra-muted"><span className="font-semibold tabular-nums text-sofra-ink">{order.preparation.items_completed} of {order.preparation.items_total}</span> done{othersPending ? ' · waiting for other stations' : ''}</p>
+          {left.length > 1 && <button type="button" className={buttonStyles({ variant: 'solid', className: 'min-h-12 px-5 text-base' })} onClick={() => onAllDone(left)}>All done<span className="sr-only"> on order #{order.id}</span></button>}
+        </div>}
         {stage === 'pack' && <button type="button" className={buttonStyles({ variant: 'primary', className: 'min-h-14 w-full text-lg' })} onClick={onPackedReady}>Packed &amp; ready</button>}
         {(order.status === 'accepted' || order.status === 'preparing') && <button type="button" className={buttonStyles({ variant: 'text', size: 'sm', className: 'mt-2 min-h-11 px-0' })} onClick={onChangeTime}>Change ready time<span className="sr-only"> for order #{order.id}</span></button>}
       </div>

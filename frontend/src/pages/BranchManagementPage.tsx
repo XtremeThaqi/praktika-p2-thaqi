@@ -11,11 +11,11 @@ import { StatusBadge } from '../components/ui/StatusBadge'
 import { restaurantStatusTone, statusLabel } from '../lib/status-tone'
 import { errorMessage, ui } from '../lib/management-ui'
 import { management, type Branch, type Interval, type PickupSettings } from '../lib/management'
+import { weekdayLabel } from '../lib/restaurant-hours'
+import { addShift, intervalsFor, isAllDay, replaceDay, setAllDay, setOpen, WEEKDAYS, withTimes } from '../lib/weekly-hours'
 import { demoSite } from '../lib/demo'
 import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
-const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-const emptyInterval: Interval = { weekday: 1, opens_at: '09:00', closes_at: '17:00', closes_next_day: false }
 type Section = 'profile' | 'settings' | 'hours'
 type SaveResult = { section: Section; ok: boolean; message: string }
 type ProfileDraft = Pick<Branch, 'name' | 'slug' | 'address_line_1' | 'city' | 'timezone'> & { address_line_2: string; postal_code: string; contact_email: string; contact_phone: string; latitude: string; longitude: string; pickup_instructions: string }
@@ -126,7 +126,6 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
     { label: 'Menu', to: `/manage/branches/${id}/menu` },
     { label: 'Staff', to: `/manage/branches/${id}/staff` },
     { label: 'Reports', to: `/manage/branches/${id}/reports` },
-    { label: 'Account', to: '/account' },
   ]
 
   return <main className="sofra-container flex-1 py-8 sm:py-12">
@@ -182,19 +181,29 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
               </section>
 
               <section className={ui.card}>
-                <SectionHeader title="Opening hours" description="Days with no hours are closed." />
-                <form onSubmit={(event) => void saveHours(event)} className="mt-5 space-y-4">
-                  {hours.map((interval, index) => <div key={index} className="grid gap-3 border border-sofra-line bg-sofra-sand/20 p-3 sm:grid-cols-[1.3fr_1fr_1fr_auto]">
-                    <label className="text-sm font-semibold text-sofra-muted">Day
-                      <select className={ui.input} value={interval.weekday} onChange={(event) => setHours(hours.map((row, i) => i === index ? { ...row, weekday: Number(event.target.value) } : row))}>{days.map((day, i) => <option key={day} value={i + 1}>{day}</option>)}</select>
-                    </label>
-                    <Field label="Opens"><input required type="time" className={ui.input} value={interval.opens_at} onChange={(event) => setHours(hours.map((row, i) => i === index ? { ...row, opens_at: event.target.value } : row))} /></Field>
-                    <Field label="Closes"><input required type="time" className={ui.input} value={interval.closes_at} onChange={(event) => setHours(hours.map((row, i) => i === index ? { ...row, closes_at: event.target.value } : row))} /></Field>
-                    <button type="button" className="inline-flex min-h-11 items-center self-end text-xs font-semibold text-sofra-error underline underline-offset-4 hover:text-sofra-error/80" onClick={() => setHours(hours.filter((_, i) => i !== index))}>Remove</button>
-                    <label className="flex items-center gap-2 text-sm text-sofra-muted sm:col-span-4"><input type="checkbox" checked={interval.closes_next_day} onChange={(event) => setHours(hours.map((row, i) => i === index ? { ...row, closes_next_day: event.target.checked } : row))} />Closes next day</label>
-                  </div>)}
-                  <div className="flex flex-wrap items-center gap-2 border-t border-sofra-line pt-4">
-                    <button type="button" className={ui.secondary} onClick={() => setHours([...hours, { ...emptyInterval }])}>Add interval</button>
+                <SectionHeader title="Opening hours" description="Untick a day to close it." />
+                <form onSubmit={(event) => void saveHours(event)} className="mt-3">
+                  {WEEKDAYS.map((weekday) => {
+                    const day = intervalsFor(hours, weekday)
+                    const name = weekdayLabel(weekday)
+                    const wholeDay = isAllDay(day)
+                    return <div key={weekday} role="group" aria-label={name} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-sofra-line py-2">
+                      <p className="w-24 text-sm font-semibold text-sofra-ink">{name}</p>
+                      <label className="flex min-h-11 items-center gap-2 text-sm text-sofra-muted"><input type="checkbox" checked={day.length > 0} onChange={(event) => setHours(setOpen(hours, weekday, event.target.checked))} />Open</label>
+                      {day.length > 0 && <label className="flex min-h-11 items-center gap-2 text-sm text-sofra-muted"><input type="checkbox" checked={wholeDay} onChange={(event) => setHours(setAllDay(hours, weekday, event.target.checked))} />Open 24 hours</label>}
+                      {day.length > 0 && !wholeDay && <div className="basis-full space-y-2 pb-1 sm:pl-28">
+                        {day.map((interval, index) => <div key={index} className="flex flex-wrap items-center gap-2">
+                          <input required type="time" aria-label={`${name} opens`} className={`${ui.input} mt-0 w-32`} value={interval.opens_at} onChange={(event) => setHours(replaceDay(hours, weekday, day.map((row, i) => i === index ? withTimes(row, event.target.value, row.closes_at) : row)))} />
+                          <span aria-hidden="true" className="text-sofra-muted">–</span>
+                          <input required type="time" aria-label={`${name} closes`} className={`${ui.input} mt-0 w-32`} value={interval.closes_at} onChange={(event) => setHours(replaceDay(hours, weekday, day.map((row, i) => i === index ? withTimes(row, row.opens_at, event.target.value) : row)))} />
+                          {interval.closes_next_day && <span className="text-xs text-sofra-muted">next day</span>}
+                          {day.length > 1 && <button type="button" className="inline-flex min-h-11 items-center px-1 text-xs font-semibold text-sofra-error underline underline-offset-4 hover:text-sofra-error/80" onClick={() => setHours(replaceDay(hours, weekday, day.filter((_, i) => i !== index)))}>Remove<span className="sr-only"> {name} {interval.opens_at}–{interval.closes_at}</span></button>}
+                        </div>)}
+                        {day.length < 2 && <button type="button" className="inline-flex min-h-9 items-center text-xs font-semibold text-sofra-teal underline underline-offset-4" onClick={() => setHours(addShift(hours, weekday))}>Add a second shift<span className="sr-only"> on {name}</span></button>}
+                      </div>}
+                    </div>
+                  })}
+                  <div className="flex flex-wrap items-center gap-2 pt-4">
                     <button disabled={busy} className={ui.primary}>Save opening hours</button>
                     {sectionStatus('hours', 'basis-full')}
                   </div>

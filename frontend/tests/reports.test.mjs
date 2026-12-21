@@ -80,8 +80,7 @@ test('renders the main metrics from the API summary with exact euro cents', () =
   const metrics = reportMetrics(report(), euro)
   assert.deepEqual(metrics.map((metric) => metric.key), ['orders', 'revenue', 'preparation', 'late'])
   assert.deepEqual(metrics.map((metric) => metric.value), ['12', '€34.50', '15 min 5 sec', '2'])
-  assert.equal(metrics[1].detail, 'Money taken at the counter.')
-  assert.equal(metrics[3].detail, 'Ready after the time the customer was given.')
+  assert.ok(metrics.every((metric) => !('detail' in metric)), 'no explanations under the figures')
 
   const emptyMetrics = reportMetrics(report({ summary: { orders: 0, collected_revenue_cents: 0, average_preparation_seconds: null, late_ready_orders: 0, cancelled_orders: 0, rejected_orders: 0 } }), euro)
   assert.deepEqual(emptyMetrics.map((metric) => metric.value), ['0', '€0.00', '—', '0'])

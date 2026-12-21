@@ -113,7 +113,6 @@ export function BranchReportsPage() {
     { label: 'Menu', to: `/manage/branches/${id}/menu` },
     { label: 'Staff', to: `/manage/branches/${id}/staff` },
     { label: 'Reports', to: `/manage/branches/${id}/reports`, active: true },
-    { label: 'Account', to: '/account' },
   ]
 
   return <main className="sofra-container flex-1 py-8 sm:py-12">
@@ -138,7 +137,6 @@ export function BranchReportsPage() {
         </Field>
         <button className={ui.primary} disabled={loading || busy || !from || !to}>{busy ? 'Loading…' : 'Show'}</button>
       </div>
-      <p className="mt-4 max-w-3xl text-sm leading-6 text-sofra-muted">Money counts on the day it was paid.</p>
     </form>
 
     <div className="mt-6 space-y-2"><Feedback error={error} success={success} /></div>
@@ -161,14 +159,13 @@ export function BranchReportsPage() {
           {metrics.map((metric) => <div key={metric.key} className={ui.card}>
             <dt className="text-sm font-semibold text-sofra-muted">{metric.label}</dt>
             <dd className="mt-2 font-display text-3xl leading-none tabular-nums tracking-tight text-sofra-teal">{metric.value}</dd>
-            <dd className="mt-2.5 text-xs leading-5 text-sofra-muted">{metric.detail}</dd>
           </div>)}
         </dl>
       </section>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
         <section className={ui.card} aria-labelledby="top-products-heading">
-          <SectionHeader id="top-products-heading" title="Most ordered products" description="Top five by quantity." />
+          <SectionHeader id="top-products-heading" title="Most ordered products" />
           {products.length === 0
             ? <p className="mt-5 border-l-2 border-sofra-line bg-sofra-sand/30 px-4 py-3 text-sm text-sofra-muted">No product sales in this period.</p>
             : <ol className="mt-5 space-y-4">
@@ -183,7 +180,7 @@ export function BranchReportsPage() {
         </section>
 
         <section className={ui.card} aria-labelledby="closed-orders-heading">
-          <SectionHeader id="closed-orders-heading" title="Cancelled and rejected" description="Not counted in sales or money taken." />
+          <SectionHeader id="closed-orders-heading" title="Cancelled and rejected" />
           <dl className="mt-5 grid gap-3 sm:grid-cols-2">
             <div className="border border-sofra-line bg-sofra-sand/25 p-4">
               <dt className="text-sm font-semibold text-sofra-muted">Cancelled orders</dt>

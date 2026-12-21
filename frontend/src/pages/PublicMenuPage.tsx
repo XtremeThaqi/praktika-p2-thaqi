@@ -14,7 +14,7 @@ import {
   type PublicProduct,
 } from '../lib/public-menu'
 import { openingState } from '../lib/restaurant-hours'
-import { estimatedSubtotal } from '../lib/cart-domain'
+import { estimatedSubtotal, makeLine } from '../lib/cart-domain'
 import { useCart } from '../cart/context'
 import { dishCountLabel } from '../lib/menu-selection'
 import { demoSite, isDemoStaffBranch } from '../lib/demo'
@@ -179,11 +179,17 @@ function SoldOutCard({ product }: { product: PublicProduct }) {
   )
 }
 
-function ProductCard({ product, onOpen }: { product: PublicProduct; onOpen: () => void }) {
+function ProductCard({ product, onOpen, onQuickAdd }: { product: PublicProduct; onOpen: () => void; onQuickAdd: () => boolean }) {
+  const [added, setAdded] = useState(false)
+  useEffect(() => {
+    if (!added) return
+    const timer = window.setTimeout(() => setAdded(false), 1500)
+    return () => window.clearTimeout(timer)
+  }, [added])
   if (isSoldOut(product)) return <SoldOutCard product={product} />
   const customizable = product.groups.length > 0
   return (
-    <li>
+    <li className="relative">
       <button
         type="button"
         id={`menu-product-${product.id}`}
@@ -209,11 +215,22 @@ function ProductCard({ product, onOpen }: { product: PublicProduct; onOpen: () =
             decorative
             className="h-full w-full overflow-hidden rounded-sofra-sm"
           />
-          <span aria-hidden="true" className="absolute -bottom-1.5 -right-1.5 inline-flex h-9 w-9 items-center justify-center rounded-sofra-sm border-2 border-sofra-field bg-sofra-paprika text-sofra-on-paprika transition-colors duration-200 group-hover:bg-sofra-paprika-deep">
+          {customizable && <span aria-hidden="true" className="absolute -bottom-1.5 -right-1.5 inline-flex h-9 w-9 items-center justify-center rounded-sofra-sm border-2 border-sofra-field bg-sofra-paprika text-sofra-on-paprika transition-colors duration-200 group-hover:bg-sofra-paprika-deep">
             <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-          </span>
+          </span>}
         </span>
       </button>
+      {/* Nothing to choose: add straight from the menu. A sibling of the card's button, since buttons can't nest. */}
+      {!customizable && <button
+        type="button"
+        onClick={() => { if (onQuickAdd()) setAdded(true) }}
+        aria-label={`Add ${product.name} to cart, ${euro(product.price_cents)}`}
+        className="absolute bottom-2.5 right-2.5 inline-flex h-9 items-center gap-1 rounded-sofra-sm border-2 border-sofra-field bg-sofra-paprika px-2.5 text-sm font-semibold text-sofra-on-paprika transition-colors duration-200 hover:bg-sofra-paprika-deep"
+      >
+        {added
+          ? <><svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8.5l3.5 3.5L13 5" /></svg>Added</>
+          : <><svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>Add</>}
+      </button>}
     </li>
   )
 }
@@ -341,6 +358,23 @@ function MenuContent({ branchId }: { branchId: number }) {
     return () => window.cancelAnimationFrame(frame)
   }, [menu, hash])
 
+  // One of a dish with nothing to choose. A cart from another branch needs the dialog's "Replace cart?" step.
+  function quickAdd(product: PublicProduct, categoryName: string): boolean {
+    if (!menu) return false
+    try {
+      const line = makeLine(menu.branch.id, product, [], 1, '', crypto.randomUUID())
+      if (cart.add({ id: menu.branch.id, name: menu.branch.name, restaurantName: menu.restaurant.name }, line) === 'branch_conflict') {
+        setSelected({ product, categoryName })
+        return false
+      }
+      setCartNotice(`${product.name} added to cart.`)
+      return true
+    } catch (cause) {
+      setCartNotice(cause instanceof Error ? cause.message : 'Could not update the cart.')
+      return false
+    }
+  }
+
   function retry() {
     setMenu(null)
     setError('')
@@ -439,6 +473,7 @@ function MenuContent({ branchId }: { branchId: number }) {
                     key={product.id}
                     product={product}
                     onOpen={() => setSelected({ product, categoryName: category.name })}
+                    onQuickAdd={() => quickAdd(product, category.name)}
                   />)}
                 </ul>
               </section>)}

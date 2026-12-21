@@ -68,23 +68,13 @@ export function pickupWhen(order: NextPickup, timeZone: string, nowIso?: string)
   return asked ? `Asked for ${asked}` : 'As soon as possible'
 }
 
-export type WorkspaceLink = { label: string; description: string; to: string | null; unavailable?: string }
 
 /** Every place the manager works from. Kitchen and pickup screens open only for people who hold that role. */
-export function workspaceLinks(id: number, access: { kitchen: boolean; pickup: boolean }): WorkspaceLink[] {
-  const staff = `/manage/branches/${id}/staff`
+/** The kitchen and pickup screens, which aren't tabs: shown on the overview to whoever may open them. */
+export function workspaceLinks(id: number, access: { kitchen: boolean; pickup: boolean }): Array<{ label: string; to: string }> {
   return [
-    { label: 'Orders', description: 'Accept, reject and follow every order.', to: `/manage/branches/${id}/orders` },
-    access.kitchen
-      ? { label: 'Kitchen', description: 'The kitchen queue, item by item.', to: `/kitchen/branches/${id}/orders` }
-      : { label: 'Kitchen', description: 'The kitchen queue, item by item.', to: null, unavailable: 'Kitchen staff only. Add a cook on Staff.' },
-    access.pickup
-      ? { label: 'Pickup counter', description: 'Check pickup codes and hand orders over.', to: `/pickup/branches/${id}` }
-      : { label: 'Pickup counter', description: 'Check pickup codes and hand orders over.', to: null, unavailable: 'Open to pickup staff. Add someone on Staff.' },
-    { label: 'Menu', description: 'Dishes, prices, options and stations.', to: `/manage/branches/${id}/menu` },
-    { label: 'Staff', description: 'Who works here and in which role.', to: staff },
-    { label: 'Hours and pickup', description: 'Opening hours, slot sizes and preparation time.', to: `/manage/branches/${id}` },
-    { label: 'Reports', description: 'Orders, payments and popular dishes by date.', to: `/manage/branches/${id}/reports` },
+    ...(access.kitchen ? [{ label: 'Kitchen', to: `/kitchen/branches/${id}/orders` }] : []),
+    ...(access.pickup ? [{ label: 'Pickup counter', to: `/pickup/branches/${id}` }] : []),
   ]
 }
 
