@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { ManagementActionDialog } from '../components/ManagementActionDialog'
 import { Feedback, Field } from '../components/ManagementUI'
-import { DEMO_READ_ONLY_ID, DemoReadOnlyNotice } from '../components/DemoReadOnlyNotice'
+import { DemoReadOnlyNotice } from '../components/DemoReadOnlyNotice'
 import { EmptyState } from '../components/ui/EmptyState'
 import { PageHeader, SectionHeader } from '../components/ui/PageHeader'
 import { StaffNav } from '../components/ui/StaffNav'
@@ -28,14 +28,11 @@ function apiFieldErrors(cause: unknown): Errors | null {
   return Object.keys(errors).length ? errors : null
 }
 
-/** Name, web address name and description. The slug follows the name until it is edited by hand. */
+/** Name and description. A new type's web address name is made from its name; an existing one keeps its own, so links stay the same. */
 function CategoryFields({ draft, errors, busy, onChange, autoSlug }: { draft: CategoryDraft; errors: Errors; busy: boolean; onChange: (draft: CategoryDraft) => void; autoSlug: boolean }) {
   return <>
-    <Field label="Name" error={errors.name}>
+    <Field label="Name" error={errors.name ?? (errors.slug ? 'That name can’t be used. Try another.' : undefined)}>
       <input required className={ui.input} value={draft.name} maxLength={160} disabled={busy} onChange={(event) => onChange({ ...draft, name: event.target.value, slug: autoSlug ? slugFromName(event.target.value) : draft.slug })} />
-    </Field>
-    <Field label="Web address name" hint="Used in filter links, like /menu?category=grill-house." error={errors.slug}>
-      <input required className={ui.input} value={draft.slug} maxLength={120} disabled={busy} spellCheck={false} onChange={(event) => onChange({ ...draft, slug: event.target.value })} />
     </Field>
     <div className="sm:col-span-2">
       <Field label="Description" hint="Optional. Up to 500 characters." error={errors.description}>
@@ -45,10 +42,11 @@ function CategoryFields({ draft, errors, busy, onChange, autoSlug }: { draft: Ca
   </>
 }
 
-function CategoryRow({ category, others, busy, onSave, onToggle }: {
+function CategoryRow({ category, others, busy, readOnly, onSave, onToggle }: {
   category: AdminCategory
   others: AdminCategory[]
   busy: boolean
+  readOnly: boolean
   onSave: (draft: CategoryDraft) => Promise<Errors | null>
   onToggle: () => void
 }) {
@@ -72,7 +70,6 @@ function CategoryRow({ category, others, busy, onSave, onToggle }: {
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <h3 className="break-words font-display text-lg leading-snug text-sofra-teal">{category.name}</h3>
-        <p className="break-all font-mono text-xs text-sofra-muted">{category.slug}</p>
         {category.description && <p className="mt-2 text-sm leading-6 text-sofra-muted">{category.description}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -88,7 +85,7 @@ function CategoryRow({ category, others, busy, onSave, onToggle }: {
           <button className={ui.primary} disabled={busy}>Save changes</button>
         </div>
       </form>
-      : <div className="mt-4 flex flex-wrap justify-end gap-3 border-t border-sofra-line pt-4">
+      : !readOnly && <div className="mt-4 flex flex-wrap justify-end gap-3 border-t border-sofra-line pt-4">
         <button ref={editButton} type="button" className={ui.secondary} disabled={busy} onClick={() => setEditing(true)}>Edit</button>
         <button type="button" className={category.is_active ? ui.danger : ui.secondary} disabled={busy} onClick={onToggle}>{category.is_active ? 'Deactivate' : 'Reactivate'}</button>
       </div>}
@@ -105,7 +102,6 @@ export function BusinessCategoriesPage() {
   const [success, setSuccess] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
   const [draft, setDraft] = useState<CategoryDraft>(emptyDraft)
-  const [slugEdited, setSlugEdited] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
   const [toggling, setToggling] = useState<AdminCategory | null>(null)
   useDocumentTitle(pageTitle('Restaurant types'))
@@ -137,7 +133,6 @@ export function BusinessCategoriesPage() {
       const created = await management.createCategory({ name: draft.name.trim(), slug: draft.slug.trim(), description: draft.description.trim() || null })
       setCategories(await management.allCategories())
       setDraft(emptyDraft)
-      setSlugEdited(false)
       setSuccess(`${created.name} added. Restaurants can now be given this type.`)
     } catch (cause) {
       const fields = apiFieldErrors(cause)
@@ -196,27 +191,25 @@ export function BusinessCategoriesPage() {
       <PageHeader
         eyebrow="Platform administration"
         title="Restaurant types"
-        description="The types customers filter by on the restaurant list, like Bakery or Pizzeria. Types are never deleted: deactivating one hides it from the filters and from new restaurants, and restaurants already in it keep it."
+        description="Types customers filter by, like Bakery or Pizzeria. Deactivating a type hides it from filters."
         meta={!loading && !error ? <span>{categoriesSummary(categories)}</span> : undefined}
       />
     </div>
     {demoSite && <DemoReadOnlyNotice>The demo administrator can look at everything but change nothing, because everyone shares this demo.</DemoReadOnlyNotice>}
 
-    <fieldset disabled={demoSite} aria-describedby={demoSite ? DEMO_READ_ONLY_ID : undefined} className="min-w-0">
-    <form className={`${ui.card} mt-6`} onSubmit={(event) => void create(event)} noValidate aria-labelledby="add-type-title">
-      <SectionHeader id="add-type-title" title="Add a type" description="Every change is recorded in the audit log." />
+    {!demoSite && <form className={`${ui.card} mt-6`} onSubmit={(event) => void create(event)} noValidate aria-labelledby="add-type-title">
+      <SectionHeader id="add-type-title" title="Add a type" />
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <CategoryFields
           draft={draft}
           errors={errors}
           busy={busy}
-          autoSlug={!slugEdited}
-          onChange={(next) => { if (next.slug !== draft.slug && next.name === draft.name) setSlugEdited(true); setDraft(next) }}
+          autoSlug
+          onChange={setDraft}
         />
         <div className="sm:col-span-2"><button className={ui.primary} disabled={busy}>{busy ? 'Saving…' : 'Add type'}</button></div>
       </div>
-    </form>
-    </fieldset>
+    </form>}
 
     <div className="mt-6 space-y-2"><Feedback error={error} success={success} /></div>
 
@@ -225,16 +218,17 @@ export function BusinessCategoriesPage() {
 
     {!loading && categories.length > 0 && <section className="mt-8" aria-labelledby="types-list-title">
       <SectionHeader id="types-list-title" title="All types" />
-      <fieldset disabled={demoSite} aria-describedby={demoSite ? DEMO_READ_ONLY_ID : undefined} className="min-w-0"><ul className="mt-4 grid gap-4 lg:grid-cols-2">
+      <ul className="mt-4 grid gap-4 lg:grid-cols-2">
         {categories.map((category) => <CategoryRow
           key={`${category.id}-${category.name}-${category.slug}-${category.description ?? ''}-${category.is_active}`}
           category={category}
           others={categories.filter((other) => other.id !== category.id)}
           busy={busy}
+          readOnly={demoSite}
           onSave={(next) => save(category, next)}
           onToggle={() => { setSuccess(''); setError(''); setToggling(category) }}
         />)}
-      </ul></fieldset>
+      </ul>
     </section>}
 
     {toggling && <ManagementActionDialog

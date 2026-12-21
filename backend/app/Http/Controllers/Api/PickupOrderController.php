@@ -84,12 +84,15 @@ class PickupOrderController extends Controller
     {
         Gate::authorize('handlePickup', $branch);
 
+        // Either the full code, or the last four characters of the code of the order staff picked from the ready list.
         $data = $request->validate([
-            'code' => ['required', 'string', 'max:64'],
+            'code' => ['required_without:code_last4', 'prohibits:code_last4', 'string', 'max:64'],
+            'code_last4' => ['required_without:code', 'string', 'max:16'],
             'record_payment' => ['sometimes', 'boolean'],
         ]);
 
-        $updated = $workflow->handover($order, $branch->id, $request->user(), $data['code'], (bool) ($data['record_payment'] ?? false));
+        $lastFour = ! isset($data['code']);
+        $updated = $workflow->handover($order, $branch->id, $request->user(), $lastFour ? $data['code_last4'] : $data['code'], (bool) ($data['record_payment'] ?? false), $lastFour);
 
         return response()->json(['data' => $payload->pickup($updated)]);
     }
@@ -97,7 +100,7 @@ class PickupOrderController extends Controller
     private function invalidCode(): JsonResponse
     {
         return response()->json([
-            'message' => 'That pickup code is not valid for this branch.',
+            'message' => 'Code not found. Check it and try again.',
             'code' => 'pickup_code_invalid',
         ], 404);
     }

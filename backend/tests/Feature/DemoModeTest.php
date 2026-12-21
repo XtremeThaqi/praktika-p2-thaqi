@@ -14,6 +14,7 @@ use Illuminate\Broadcasting\Broadcasters\NullBroadcaster;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -214,6 +215,15 @@ class DemoModeTest extends TestCase
             $this->assertStringStartsWith('demo-photos/', $path);
             $this->assertFileExists(database_path('seeders/assets/'.$path));
         }
+    }
+
+    public function test_refresh_leaves_demo_customers_with_no_unread_notifications(): void
+    {
+        // The refresh seeds inside one transaction, so notifications only arrive when it commits.
+        $this->artisan('sofra:demo-refresh')->assertSuccessful();
+
+        $this->assertGreaterThan(0, DB::table('notifications')->count());
+        $this->assertSame(0, DB::table('notifications')->whereNull('read_at')->count());
     }
 
     public function test_refresh_sends_no_live_updates_and_turns_them_back_on(): void

@@ -4,7 +4,9 @@ import {
   canHandOverNow,
   handoverLabel,
   formatPickupCode,
+  isCompleteCodeEnding,
   isCompletePickupCode,
+  normalizeCodeEnding,
   normalizePickupCode,
   pickupCodeMessage,
 } from '../src/lib/pickup-code.ts'
@@ -56,6 +58,15 @@ test('accepts only complete codes built from the server alphabet', () => {
   assert.equal(isCompletePickupCode('ABCD1234EFGH5678JKMNPQRU'), false)
 })
 
+test('the last 4 characters of a code are typed and checked like the full code', () => {
+  assert.equal(normalizeCodeEnding(' p-q r s '), 'PQRS')
+  assert.equal(normalizeCodeEnding('o1l9'), '0119')
+  assert.equal(isCompleteCodeEnding(CODE.slice(-4)), true)
+  assert.equal(isCompleteCodeEnding('pqrs'), true)
+  assert.equal(isCompleteCodeEnding('PQR'), false)
+  assert.equal(isCompleteCodeEnding('PQRU'), false, 'U is not in the code alphabet.')
+})
+
 test('formats the code in readable groups of four', () => {
   assert.equal(formatPickupCode(CODE), 'ABCD 1234 EFGH 5678 JKMN PQRS')
   assert.equal(formatPickupCode('abcd1234efgh5678jkmnpqrs'), 'ABCD 1234 EFGH 5678 JKMN PQRS')
@@ -71,8 +82,8 @@ test('a checked code hands a ready order over in one step, paid or not', () => {
 
 test('the handover button names the amount it takes', () => {
   const euro = (cents) => `€${(cents / 100).toFixed(2)}`
-  assert.equal(handoverLabel(order({ total_cents: 1250, payment: { status: 'unpaid', amount_cents: 1250 } }), euro), 'Take €12.50 & hand over')
-  assert.equal(handoverLabel(order({ payment: { status: 'paid', amount_cents: 1250 } }), euro), 'Hand over order')
+  assert.equal(handoverLabel(order({ total_cents: 1250, payment: { status: 'unpaid', amount_cents: 1250 } }), euro), 'Take €12.50 · Hand over')
+  assert.equal(handoverLabel(order({ payment: { status: 'paid', amount_cents: 1250 } }), euro), 'Hand over')
 })
 
 test('explains why a pickup code is shown, used or unavailable', () => {

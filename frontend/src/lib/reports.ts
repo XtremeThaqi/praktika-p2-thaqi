@@ -26,7 +26,7 @@ export type BranchReport = {
   top_products: ReportProduct[]
 }
 
-export type ReportMetric = { key: string; label: string; value: string; detail: string }
+export type ReportMetric = { key: string; label: string; value: string }
 export type ReportProductRow = ReportProduct & { rank: number; share: number }
 export type ReportViewState = 'loading' | 'error' | 'empty' | 'ready'
 
@@ -43,8 +43,8 @@ export function isValidReportDate(value: string): boolean {
 }
 
 export function validateReportRange(from: string, to: string): string | null {
-  if (!isValidReportDate(from) || !isValidReportDate(to)) return 'Choose valid start and end dates in YYYY-MM-DD format.'
-  if (from > to) return 'The start date must be on or before the end date.'
+  if (!isValidReportDate(from) || !isValidReportDate(to)) return 'Pick both dates and try again.'
+  if (from > to) return '“From” can’t be after “To”. Change the dates.'
   return null
 }
 
@@ -86,25 +86,21 @@ export function reportMetrics(report: BranchReport, formatEuro: (cents: number) 
       key: 'orders',
       label: 'Orders placed',
       value: String(summary.orders),
-      detail: 'All orders created in the selected period, including cancelled and rejected orders.',
     },
     {
       key: 'revenue',
       label: 'Collected revenue',
       value: formatEuro(summary.collected_revenue_cents),
-      detail: 'Actual paid amounts received in the period; cancelled and rejected orders are excluded.',
     },
     {
       key: 'preparation',
       label: 'Average preparation',
       value: formatPreparationDuration(summary.average_preparation_seconds),
-      detail: 'From preparation start to the first recorded ready transition.',
     },
     {
       key: 'late',
       label: 'Late ready orders',
       value: String(summary.late_ready_orders),
-      detail: 'Orders marked ready after their confirmed estimated ready time.',
     },
   ]
 }

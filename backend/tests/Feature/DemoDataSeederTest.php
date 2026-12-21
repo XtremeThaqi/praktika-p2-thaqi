@@ -183,6 +183,20 @@ class DemoDataSeederTest extends TestCase
         }
     }
 
+    public function test_demo_customers_start_with_their_order_updates_already_read(): void
+    {
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+
+        $customer = User::where('email', 'customer-one@demo.sofra.invalid')->firstOrFail();
+        $this->assertGreaterThan(0, $customer->notifications()->count());
+        $this->assertSame(0, DB::table('notifications')->whereNull('read_at')->count());
+
+        // A notification that is not about a seeded order is left alone by a rerun.
+        $customer->notifications()->first()->forceFill(['read_at' => null, 'data' => ['order_id' => 999999]])->save();
+        $this->artisan('sofra:demo-seed')->assertSuccessful();
+        $this->assertSame(1, $customer->unreadNotifications()->count());
+    }
+
     public function test_demo_customers_have_everyday_names_that_staff_see_on_order_cards(): void
     {
         $this->artisan('sofra:demo-seed')->assertSuccessful();

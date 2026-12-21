@@ -22,6 +22,11 @@ export function toggleChoiceSelection(selected: number[], group: ChoiceGroup, ch
   return currentGroup.length >= group.max_selections ? selected : [...selected, choiceId]
 }
 
+/** The one line a choice group shows: whether it must be answered, and how many are picked of how many allowed. */
+export function groupStatus(group: Pick<ChoiceGroup, 'min_selections' | 'max_selections'>, count: number): string {
+  return `${group.min_selections > 0 ? 'Required' : 'Optional'} · ${count}/${group.max_selections}`
+}
+
 // So the usual order needs no extra taps. Only free choices, and only in required single-choice groups.
 export function defaultChoiceIds(product: Pick<PublicProduct, 'groups'>): number[] {
   return product.groups.flatMap((group) => {

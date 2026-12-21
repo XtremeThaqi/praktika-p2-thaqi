@@ -19,7 +19,7 @@ import {
   staffRoleLabel,
 } from '../src/lib/customer-display.ts'
 import { orderProgress, stageStateLabel } from '../src/lib/order-progress.ts'
-import { customerNavActions } from '../src/lib/customer-navigation.ts'
+import { customerNavActions, showCustomerFooter } from '../src/lib/customer-navigation.ts'
 import { productIdFromHash } from '../src/lib/menu-navigation.ts'
 import { euro } from '../src/lib/money.ts'
 
@@ -127,15 +127,15 @@ test('pickup choices distinguish ASAP from scheduled and avoid missing-data labe
 test('payment presentation never contradicts the order status', () => {
   assert.equal(paymentPresentation('rejected', 'unpaid'), 'No payment was collected.')
   assert.equal(paymentPresentation('cancelled', 'unpaid'), 'No payment was collected.')
-  assert.equal(paymentPresentation('cancelled', 'paid'), 'Payment was recorded before cancellation. Contact the branch about your payment.')
-  assert.equal(paymentPresentation('rejected', 'paid'), 'Payment was recorded before the order was rejected. Contact the branch about your payment.')
-  assert.equal(paymentPresentation('pending', 'unpaid'), 'Pay at pickup.')
-  assert.equal(paymentPresentation('accepted', 'unpaid'), 'Pay at pickup.')
-  assert.equal(paymentPresentation('preparing', 'unpaid'), 'Pay at pickup.')
-  assert.equal(paymentPresentation('ready', 'unpaid'), 'Pay at pickup.')
+  assert.equal(paymentPresentation('cancelled', 'paid'), 'Paid before it was cancelled. Contact the restaurant about a refund.')
+  assert.equal(paymentPresentation('rejected', 'paid'), 'Paid before it was rejected. Contact the restaurant about a refund.')
+  assert.equal(paymentPresentation('pending', 'unpaid'), 'Not paid. Pay at the counter.')
+  assert.equal(paymentPresentation('accepted', 'unpaid'), 'Not paid. Pay at the counter.')
+  assert.equal(paymentPresentation('preparing', 'unpaid'), 'Not paid. Pay at the counter.')
+  assert.equal(paymentPresentation('ready', 'unpaid'), 'Not paid. Pay at the counter.')
   assert.equal(paymentPresentation('ready', 'paid'), 'Paid.')
   assert.equal(paymentPresentation('completed', 'paid'), 'Paid.')
-  assert.equal(paymentPresentation('pending', null), 'Payment at pickup.')
+  assert.equal(paymentPresentation('pending', null), 'Not paid. Pay at the counter.')
   assert.equal(paymentPresentation('rejected', null), 'No payment was collected.')
 })
 
@@ -165,7 +165,7 @@ test('order progress maps real statuses to customer stages', () => {
   assert.equal(completed.currentKey, 'collected')
   assert.ok(completed.stages.every((stage) => stage.state === 'complete'))
 
-  assert.equal(stageStateLabel('complete'), 'Completed')
+  assert.equal(stageStateLabel('complete'), 'Done')
   assert.equal(stageStateLabel('current'), 'Current step')
   assert.equal(stageStateLabel('upcoming'), 'Upcoming')
 
@@ -313,4 +313,9 @@ test('staff roles read as capitalized names', () => {
   assert.equal(staffRoleLabel('kitchen'), 'Kitchen')
   assert.equal(staffRoleLabel('pickup'), 'Pickup')
   assert.equal(staffRoleLabel('auditor'), 'Auditor')
+})
+
+test('the footer keeps the browse note and cart link for visitors and customers only', () => {
+  assert.equal(showCustomerFooter({ isStaff: false }), true)
+  assert.equal(showCustomerFooter({ isStaff: true }), false)
 })

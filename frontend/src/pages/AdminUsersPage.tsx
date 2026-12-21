@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { ManagementActionDialog } from '../components/ManagementActionDialog'
 import { Feedback, Field } from '../components/ManagementUI'
-import { DEMO_READ_ONLY_ID, DemoReadOnlyNotice } from '../components/DemoReadOnlyNotice'
+import { DemoReadOnlyNotice } from '../components/DemoReadOnlyNotice'
 import { EmptyState } from '../components/ui/EmptyState'
 import { PageHeader, SectionHeader } from '../components/ui/PageHeader'
 import { StaffNav } from '../components/ui/StaffNav'
@@ -21,7 +21,7 @@ function shortDate(iso: string | null): string {
   return formatDate(iso) ?? 'unknown date'
 }
 
-function UserRow({ account, viewerId, busy, onSuspend, onReactivate }: { account: AdminUser; viewerId: number; busy: boolean; onSuspend: () => void; onReactivate: () => void }) {
+function UserRow({ account, viewerId, busy, readOnly, onSuspend, onReactivate }: { account: AdminUser; viewerId: number; busy: boolean; readOnly: boolean; onSuspend: () => void; onReactivate: () => void }) {
   const kind = accountKind(account)
   const roles = membershipLabels(account)
   const blocked = suspendBlockedReason(account, viewerId)
@@ -44,13 +44,14 @@ function UserRow({ account, viewerId, busy, onSuspend, onReactivate }: { account
     <p className="mt-3 text-xs leading-5 text-sofra-muted">
       Joined {shortDate(account.created_at)}{suspended && <> · suspended {shortDate(account.suspended_at)}</>}
     </p>
-    <div className="mt-4 flex flex-wrap items-center justify-end gap-3 border-t border-sofra-line pt-4">
+    {/* The read-only demo hides these actions rather than showing them disabled. */}
+    {!readOnly && <div className="mt-4 flex flex-wrap items-center justify-end gap-3 border-t border-sofra-line pt-4">
       {suspended
         ? <button type="button" className={ui.secondary} disabled={busy} onClick={onReactivate}>Reactivate</button>
         : blocked
           ? <p className="text-xs leading-5 text-sofra-muted">{blocked}</p>
           : <button type="button" className={ui.danger} disabled={busy} onClick={onSuspend}>Suspend</button>}
-    </div>
+    </div>}
   </li>
 }
 
@@ -129,7 +130,7 @@ export function AdminUsersPage() {
       <PageHeader
         eyebrow="Platform administration"
         title="User accounts"
-        description="Find any account and suspend it if it is misused. A suspended account is signed out and cannot sign in; its orders, roles and history are kept, and you can reactivate it at any time."
+        description="Suspended people can’t sign in. Their orders are kept."
         meta={!loading && !error ? <span>{resultsLabel(meta.total)}{filtered ? ' match these filters' : ''}</span> : undefined}
       />
     </div>
@@ -168,16 +169,17 @@ export function AdminUsersPage() {
 
     {!loading && !error && accounts.length > 0 && <section className="mt-8" aria-labelledby="accounts-title">
       <SectionHeader id="accounts-title" title="Accounts" />
-      <fieldset disabled={demoSite} aria-describedby={demoSite ? DEMO_READ_ONLY_ID : undefined} className="min-w-0"><ul className="mt-4 grid gap-4 lg:grid-cols-2">
+      <ul className="mt-4 grid gap-4 lg:grid-cols-2">
         {accounts.map((account) => <UserRow
           key={account.id}
           account={account}
           viewerId={user?.id ?? 0}
           busy={busy}
+          readOnly={demoSite}
           onSuspend={() => { setSuccess(''); setAction({ kind: 'suspend', account }) }}
           onReactivate={() => { setSuccess(''); setAction({ kind: 'reactivate', account }) }}
         />)}
-      </ul></fieldset>
+      </ul>
       {meta.last_page > 1 && <nav aria-label="Account pages" className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <button type="button" className={ui.secondary} disabled={meta.current_page <= 1} onClick={() => setFilters({ ...filters, page: meta.current_page - 1 })}>Previous</button>
         <span className="text-sm tabular-nums text-sofra-muted">Page {meta.current_page} of {meta.last_page}</span>
@@ -188,8 +190,8 @@ export function AdminUsersPage() {
     {action && <ManagementActionDialog
       title={action.kind === 'suspend' ? `Suspend ${action.account.name}?` : `Reactivate ${action.account.name}?`}
       description={action.kind === 'suspend'
-        ? 'They will be signed out everywhere and cannot sign in until an administrator reactivates the account. Their orders, branch roles and history are kept. The reason is recorded in the audit log.'
-        : 'They will be able to sign in again, with the same orders and branch roles as before.'}
+        ? 'They’ll be signed out and can’t sign in until you reactivate them. Their orders are kept.'
+        : 'They can sign in again, with the same orders and roles.'}
       confirmLabel={action.kind === 'suspend' ? 'Suspend account' : 'Reactivate account'}
       requiresReason={action.kind === 'suspend'}
       destructive={action.kind === 'suspend'}

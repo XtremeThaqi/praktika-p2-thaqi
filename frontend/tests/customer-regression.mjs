@@ -494,7 +494,7 @@ async function runProgressAccessibility() {
   const current = stages.filter((stage) => stage.current === 'step')
   check('exactly one stage is aria-current=step', current.length === 1, JSON.stringify(stages))
   check('current stage announces "Current step"', current[0]?.text.includes('Current step') === true, current[0]?.text ?? 'missing')
-  check('completed stages announce "Completed"', stages[0]?.text.includes('Completed') === true && stages[1]?.text.includes('Completed') === true, JSON.stringify(stages.slice(0, 2)))
+  check('completed stages announce "Done"', stages[0]?.text.includes('Done') === true && stages[1]?.text.includes('Done') === true, JSON.stringify(stages.slice(0, 2)))
   check('upcoming stages announce "Upcoming"', stages[3]?.text.includes('Upcoming') === true && stages[4]?.text.includes('Upcoming') === true, JSON.stringify(stages.slice(3)))
   check('visual "now" marker is hidden from assistive tech', !current[0]?.text.includes('· now'), current[0]?.text ?? 'missing')
 }

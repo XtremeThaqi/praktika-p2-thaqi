@@ -3,11 +3,11 @@ import test from 'node:test'
 import { attentionSummary, clockTime, openLabel, overviewTiles, pickupWhen, workspaceLinks } from '../src/lib/branch-overview.ts'
 
 const counts = (overrides = {}) => ({ waiting: 0, accepted: 0, preparing: 0, ready: 0, late: 0, completed_today: 0, ...overrides })
-const pickup = (overrides = {}) => ({ id: 7, status: 'preparing', customer_name: 'Arta', pickup_mode: 'asap', requested_pickup_at_utc: null, estimated_ready_at_utc: null, item_count: 2, late: false, ...overrides })
+const pickup = (overrides = {}) => ({ id: 7, status: 'preparing', customer_name: 'Arta', pickup_mode: 'asap', requested_pickup_at_utc: null, estimated_ready_at_utc: null, ready_at_utc: null, item_count: 2, late: false, ...overrides })
 
 test('the tiles show waiting, in the kitchen, ready, late and collected, emphasising only what needs someone', () => {
   const tiles = overviewTiles(counts({ waiting: 2, accepted: 1, preparing: 3, ready: 1, late: 1, completed_today: 9 }))
-  assert.deepEqual(tiles.map((tile) => [tile.label, tile.value]), [['Waiting to accept', 2], ['In the kitchen', 4], ['Ready for pickup', 1], ['Late', 1], ['Collected today', 9]])
+  assert.deepEqual(tiles.map((tile) => [tile.label, tile.value]), [['Waiting to accept', 2], ['In the kitchen', 4], ['Ready', 1], ['Late', 1], ['Collected today', 9]])
   assert.deepEqual(tiles.filter((tile) => tile.emphasis).map((tile) => tile.key), ['waiting', 'late'])
   assert.equal(tiles[1].detail, '1 not started · 3 preparing')
   assert.deepEqual(overviewTiles(counts()).filter((tile) => tile.emphasis), [])
@@ -26,7 +26,9 @@ test('pickup times are shown in the branch timezone', () => {
   assert.equal(clockTime('not a date', 'Europe/Belgrade'), null)
   assert.equal(pickupWhen(pickup({ estimated_ready_at_utc: '2026-11-19T09:40:00Z' }), 'Europe/Belgrade'), 'Due 10:40')
   assert.equal(pickupWhen(pickup({ estimated_ready_at_utc: '2026-11-19T09:40:00Z', late: true }), 'Europe/Belgrade'), 'Was due 10:40')
-  assert.equal(pickupWhen(pickup({ status: 'ready', estimated_ready_at_utc: '2026-11-19T09:40:00Z' }), 'Europe/Belgrade'), 'Ready since about 10:40')
+  // When it actually became ready, never the estimate.
+  assert.equal(pickupWhen(pickup({ status: 'ready', estimated_ready_at_utc: '2026-11-19T09:40:00Z', ready_at_utc: '2026-11-19T09:52:00Z' }), 'Europe/Belgrade'), 'Ready since 10:52')
+  assert.equal(pickupWhen(pickup({ status: 'ready', estimated_ready_at_utc: '2026-11-19T09:40:00Z' }), 'Europe/Belgrade'), 'Ready')
   assert.equal(pickupWhen(pickup({ requested_pickup_at_utc: '2026-11-19T11:00:00Z' }), 'Europe/Belgrade'), 'Asked for 12:00')
   assert.equal(pickupWhen(pickup(), 'Europe/Belgrade'), 'As soon as possible')
 })
@@ -39,15 +41,12 @@ test('a time from another day carries its date, judged in the branch timezone', 
   assert.equal(pickupWhen(pickup({ estimated_ready_at_utc: '2026-11-17T18:37:00Z', late: true }), 'Europe/Belgrade', now), 'Was due 17 Nov, 19:37')
 })
 
-test('every workspace is linked; kitchen and pickup only for people who hold that role', () => {
-  const managerOnly = workspaceLinks(4, { kitchen: false, pickup: false })
-  assert.deepEqual(managerOnly.map((link) => link.label), ['Orders', 'Kitchen', 'Pickup counter', 'Menu', 'Staff', 'Hours and pickup', 'Reports'])
-  assert.deepEqual(managerOnly.filter((link) => !link.to).map((link) => link.label), ['Kitchen', 'Pickup counter'])
-  assert.match(managerOnly[1].unavailable, /kitchen staff/)
-  const admin = workspaceLinks(4, { kitchen: true, pickup: true })
-  assert.equal(admin[1].to, '/kitchen/branches/4/orders')
-  assert.equal(admin[2].to, '/pickup/branches/4')
-  assert.equal(admin[6].to, '/manage/branches/4/reports')
+test('the overview links the kitchen and pickup screens only for people who hold that role', () => {
+  assert.deepEqual(workspaceLinks(4, { kitchen: false, pickup: false }), [], 'the tabs already lead everywhere else')
+  assert.deepEqual(workspaceLinks(4, { kitchen: true, pickup: true }), [
+    { label: 'Kitchen', to: '/kitchen/branches/4/orders' },
+    { label: 'Pickup counter', to: '/pickup/branches/4' },
+  ])
 })
 
 test('the open label never claims a suspended branch is open', () => {

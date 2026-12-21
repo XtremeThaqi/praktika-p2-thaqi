@@ -302,9 +302,10 @@ class OrderWorkflow
     }
 
     // $recordPayment: payment and handover in one transaction, so the counter's one step can't stop halfway.
-    public function handover(int $orderId, int $branchId, User $actor, string $pickupCode, bool $recordPayment = false): Order
+    // $lastFour: staff picked this order from the ready list, so the code's last four characters confirm it.
+    public function handover(int $orderId, int $branchId, User $actor, string $pickupCode, bool $recordPayment = false, bool $lastFour = false): Order
     {
-        $order = DB::transaction(function () use ($orderId, $branchId, $actor, $pickupCode, $recordPayment) {
+        $order = DB::transaction(function () use ($orderId, $branchId, $actor, $pickupCode, $recordPayment, $lastFour) {
             $order = $this->lockOrder($orderId, $branchId);
             $this->requireStatus($order, [Order::STATUS_READY], 'Only ready orders can be handed over.');
             $this->assertEveryItemCompleted($order, 'Every item must be completed before handover.');
@@ -314,10 +315,13 @@ class OrderWorkflow
             }
 
             $token = PickupToken::where('order_id', $order->id)->lockForUpdate()->first();
-            if ($token === null || ! $this->pickupTokens->matches($token, $pickupCode)) {
+            $matches = $token !== null && ($lastFour
+                ? $this->pickupTokens->matchesEnding($token, $pickupCode)
+                : $this->pickupTokens->matches($token, $pickupCode));
+            if (! $matches) {
                 // A ready response, so the generic API 404 keeps this staff message.
                 throw new HttpResponseException(response()->json([
-                    'message' => 'That pickup code is not valid for this order.',
+                    'message' => 'That code doesn’t match this order. Check it and try again.',
                     'code' => 'pickup_code_invalid',
                 ], 404));
             }

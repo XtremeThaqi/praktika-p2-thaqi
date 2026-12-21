@@ -4,13 +4,13 @@ export type HealthResponse = { status: 'ok'; service: string }
 export type Membership = { branch_id: number; branch_name: string; restaurant_id: number; restaurant_name: string; role: 'manager' | 'kitchen' | 'pickup'; station_id?: number | null; station_name?: string | null }
 export type Profile = { id: number; name: string; email: string; is_platform_admin: boolean; memberships: Membership[] }
 export type StaffBranch = { id: number; name: string; city: string; status: string; restaurant: { id: number; name: string }; role: string }
-export type StaffBranchContext = StaffBranch & { timezone: string; default_prep_minutes: number }
+export type StaffBranchContext = StaffBranch & { timezone: string; default_prep_minutes: number; station_count?: number }
 export type CustomerNotification = { id: string; title: string; message: string; kind: string; order_id: number | null; estimated_ready_at_utc: string | null; tracking_path: string | null; read_at: string | null; created_at: string }
 
 // `?.` lets the Node tests import this file, where Vite's import.meta.env does not exist.
 const apiBaseUrl = (import.meta.env?.VITE_API_BASE_URL || `${window.location.protocol}//${window.location.hostname}:8000`).replace(/\/$/, '')
 
-export const SESSION_EXPIRED_MESSAGE = 'Your session expired. Please try again.'
+export const SESSION_EXPIRED_MESSAGE = 'The page timed out. Try again.'
 
 export class ApiError extends Error {
   status: number
@@ -43,7 +43,7 @@ async function send(path: string, options: RequestInit): Promise<Response> {
   }
   const answered = serverWake.begin()
   try { return await fetch(`${apiBaseUrl}${path}`, { ...options, headers, credentials: 'include' }) }
-  catch { throw new ApiError(0, 'The server could not be reached. Check that the API is running.') }
+  catch { throw new ApiError(0, 'Can’t connect. Check your internet and try again.') }
   finally { answered() }
 }
 

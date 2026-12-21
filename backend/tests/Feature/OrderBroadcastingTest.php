@@ -663,7 +663,7 @@ class OrderBroadcastingTest extends TestCase
         $this->assertSame(2, $this->customer->notifications()->count());
         $data = $saved(OrderRejectedNotification::class);
         $this->assertSame('order_rejected', $data['kind']);
-        $this->assertStringStartsWith("Order #{$rejected} from Demo Pizzeria Ardhi was rejected.", $data['message']);
+        $this->assertSame("Demo Pizzeria Ardhi rejected order #{$rejected}. See why.", $data['message']);
 
         $this->actingAs($this->manager)->postJson($this->managerUrl($accepted, '/cancel'), [
             'reason' => 'The branch cannot fulfil this order.',
@@ -672,7 +672,7 @@ class OrderBroadcastingTest extends TestCase
         $data = $saved(OrderCancelledNotification::class);
         $this->assertSame('order_cancelled', $data['kind']);
         $this->assertSame($accepted, $data['order_id']);
-        $this->assertStringStartsWith("Order #{$accepted} from Demo Pizzeria Ardhi was cancelled by the restaurant.", $data['message']);
+        $this->assertSame("Demo Pizzeria Ardhi cancelled order #{$accepted}. See why.", $data['message']);
 
         // A customer who cancels their own order is not told about it.
         $ownCancel = $this->placeOrder();

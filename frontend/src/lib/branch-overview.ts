@@ -10,6 +10,8 @@ export type NextPickup = {
   pickup_mode: 'asap' | 'scheduled' | string
   requested_pickup_at_utc: string | null
   estimated_ready_at_utc: string | null
+  /** When it actually became ready; null while it is not ready. */
+  ready_at_utc: string | null
   item_count: number
   late: boolean
 }
@@ -31,7 +33,7 @@ export function overviewTiles(counts: OverviewCounts): OverviewTile[] {
   return [
     { key: 'waiting', label: 'Waiting to accept', value: counts.waiting, detail: counts.waiting ? 'Accept or reject these first.' : 'Nothing waiting.', tone: 'warning', emphasis: counts.waiting > 0 },
     { key: 'preparing', label: 'In the kitchen', value: counts.accepted + counts.preparing, detail: `${counts.accepted} not started · ${counts.preparing} preparing`, tone: 'info', emphasis: false },
-    { key: 'ready', label: 'Ready for pickup', value: counts.ready, detail: counts.ready ? 'Waiting at the counter.' : 'None at the counter.', tone: 'success', emphasis: false },
+    { key: 'ready', label: 'Ready', value: counts.ready, detail: counts.ready ? 'Waiting at the counter.' : 'None at the counter.', tone: 'success', emphasis: false },
     { key: 'late', label: 'Late', value: counts.late, detail: counts.late ? 'Past their ready time and not ready yet.' : 'Everything is on time.', tone: 'danger', emphasis: counts.late > 0 },
     { key: 'completed_today', label: 'Collected today', value: counts.completed_today, detail: 'Handed over since midnight.', tone: 'neutral', emphasis: false },
   ]
@@ -56,30 +58,23 @@ export function clockTime(iso: string | null, timeZone: string, nowIso?: string)
 
 /** When the order should be ready, as shown in the next pickups list. */
 export function pickupWhen(order: NextPickup, timeZone: string, nowIso?: string): string {
+  if (order.status === 'ready') {
+    const since = clockTime(order.ready_at_utc, timeZone, nowIso)
+    return since ? `Ready since ${since}` : 'Ready'
+  }
   const ready = clockTime(order.estimated_ready_at_utc, timeZone, nowIso)
-  if (order.status === 'ready') return ready ? `Ready since about ${ready}` : 'Ready now'
   if (ready) return order.late ? `Was due ${ready}` : `Due ${ready}`
   const asked = clockTime(order.requested_pickup_at_utc, timeZone, nowIso)
   return asked ? `Asked for ${asked}` : 'As soon as possible'
 }
 
-export type WorkspaceLink = { label: string; description: string; to: string | null; unavailable?: string }
 
 /** Every place the manager works from. Kitchen and pickup screens open only for people who hold that role. */
-export function workspaceLinks(id: number, access: { kitchen: boolean; pickup: boolean }): WorkspaceLink[] {
-  const staff = `/manage/branches/${id}/staff`
+/** The kitchen and pickup screens, which aren't tabs: shown on the overview to whoever may open them. */
+export function workspaceLinks(id: number, access: { kitchen: boolean; pickup: boolean }): Array<{ label: string; to: string }> {
   return [
-    { label: 'Orders', description: 'Accept, reject and follow every order.', to: `/manage/branches/${id}/orders` },
-    access.kitchen
-      ? { label: 'Kitchen', description: 'The kitchen queue, item by item.', to: `/kitchen/branches/${id}/orders` }
-      : { label: 'Kitchen', description: 'The kitchen queue, item by item.', to: null, unavailable: 'Open to kitchen staff. Add a cook on Staff.' },
-    access.pickup
-      ? { label: 'Pickup counter', description: 'Check pickup codes and hand orders over.', to: `/pickup/branches/${id}` }
-      : { label: 'Pickup counter', description: 'Check pickup codes and hand orders over.', to: null, unavailable: 'Open to pickup staff. Add someone on Staff.' },
-    { label: 'Menu', description: 'Dishes, prices, options and stations.', to: `/manage/branches/${id}/menu` },
-    { label: 'Staff', description: 'Who works here and in which role.', to: staff },
-    { label: 'Hours and pickup', description: 'Opening hours, slot sizes and preparation time.', to: `/manage/branches/${id}` },
-    { label: 'Reports', description: 'Orders, payments and popular dishes by date.', to: `/manage/branches/${id}/reports` },
+    ...(access.kitchen ? [{ label: 'Kitchen', to: `/kitchen/branches/${id}/orders` }] : []),
+    ...(access.pickup ? [{ label: 'Pickup counter', to: `/pickup/branches/${id}` }] : []),
   ]
 }
 

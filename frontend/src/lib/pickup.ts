@@ -57,7 +57,9 @@ export {
   canHandOverNow,
   handoverLabel,
   formatPickupCode,
+  isCompleteCodeEnding,
   isCompletePickupCode,
+  normalizeCodeEnding,
   normalizePickupCode,
   pickupCodeFromScan,
   pickupCodeMessage,
@@ -79,4 +81,7 @@ export const pickupStation = {
     data<PickupOrder>(pickupPath(branch, `/orders/${order}/handover`), { method: 'POST', body: JSON.stringify({ code }) }),
   payAndHandover: (branch: number, order: number, code: string) =>
     data<PickupOrder>(pickupPath(branch, `/orders/${order}/handover`), { method: 'POST', body: JSON.stringify({ code, record_payment: true }) }),
+  // The order was picked from the ready list, so the code's last four characters confirm it.
+  payAndHandoverByEnding: (branch: number, order: number, ending: string) =>
+    data<PickupOrder>(pickupPath(branch, `/orders/${order}/handover`), { method: 'POST', body: JSON.stringify({ code_last4: ending, record_payment: true }) }),
 }

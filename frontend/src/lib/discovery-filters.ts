@@ -85,12 +85,13 @@ export function resultsLabel(total: number, filters: DiscoveryFilters, options: 
 /** The empty state's explanation, naming exactly what is filtering the list: "No bakery in Ferizaj is taking orders right now." */
 export function noResultsMessage(filters: DiscoveryFilters, options: FilterOptions): string {
   if (!hasNarrowingFilters(filters)) return 'Restaurants appear here once they have dishes available to order.'
+  // A search that finds nothing says only that, so it never hints that a restaurant exists.
+  if (filters.search) return `No results for “${filters.search}”. Try another word.`
   const category = options.categories.find((option) => option.slug === filters.category)?.name
   const noun = category ? category.toLowerCase() : 'restaurant'
   const where = filters.city ? ` in ${filters.city}` : ''
-  const matching = filters.search ? ` matching “${filters.search}”` : ''
-  if (filters.openNow) return `No ${noun}${where}${matching} is open right now.`
-  return `No ${noun}${where}${matching} is taking orders right now.`
+  if (filters.openNow) return `No ${noun}${where} is open right now.`
+  return `No ${noun}${where} is taking orders right now.`
 }
 
 /** City choice is only worth showing when there is a choice, or one is already applied. */

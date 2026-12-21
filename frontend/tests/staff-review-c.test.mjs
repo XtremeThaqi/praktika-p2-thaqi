@@ -57,6 +57,19 @@ test('screens the live demo refuses to save say so and switch their controls off
   for (const page of ['BranchManagementPage', 'BranchStaffPage', 'AdminOverviewPage', 'AdminUsersPage', 'RestaurantManagementPage', 'BusinessCategoriesPage']) {
     const source = readFileSync(new URL(`../src/pages/${page}.tsx`, import.meta.url), 'utf8')
     assert.match(source, /\{demoSite && <DemoReadOnlyNotice>/, page)
-    if (page !== 'AdminOverviewPage') assert.match(source, /<fieldset disabled=\{demoSite\}/, page)
+    if (['BranchManagementPage', 'BranchStaffPage', 'RestaurantManagementPage'].includes(page)) assert.match(source, /<fieldset disabled=\{demoSite\}/, page)
   }
+})
+
+test('the read-only demo hides admin actions such as Suspend instead of showing them disabled', () => {
+  for (const page of ['AdminUsersPage', 'BusinessCategoriesPage']) {
+    const source = readFileSync(new URL(`../src/pages/${page}.tsx`, import.meta.url), 'utf8')
+    assert.match(source, /readOnly=\{demoSite\}/, page)
+    assert.doesNotMatch(source, /disabled=\{demoSite\}/, page)
+  }
+  const restaurants = readFileSync(new URL('../src/pages/RestaurantManagementPage.tsx', import.meta.url), 'utf8')
+  assert.match(restaurants, /actions=\{!demoSite && <button/)
+  assert.match(restaurants, /\{!demoSite && <div className="mt-4 flex flex-wrap gap-2">/)
+  const branch = readFileSync(new URL('../src/pages/BranchManagementPage.tsx', import.meta.url), 'utf8')
+  assert.match(branch, /is_platform_admin && !demoSite && <button/)
 })

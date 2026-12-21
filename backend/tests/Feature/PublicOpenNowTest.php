@@ -97,6 +97,23 @@ class PublicOpenNowTest extends TestCase
         ], $rows['Beta Bakery · Qendra']['opening_hours']);
     }
 
+    public function test_open_branches_come_first_and_lead_the_featured_dishes(): void
+    {
+        // A photo on a closed branch's dish still doesn't put it ahead of an open one.
+        $closed = Branch::query()->where('name', 'Stacioni')->firstOrFail();
+        Product::query()->where('branch_id', $closed->id)->update(['image_path' => 'products/closed.jpg']);
+
+        $this->assertSame(
+            ['Alpha Pizza · Qendra', 'Beta Bakery · Qendra', 'Alpha Pizza · Stacioni', 'Gamma Cafe · Sheshi'],
+            $this->names($this->getJson('/api/public/branches')->assertOk()),
+        );
+        $featured = $this->getJson('/api/public/branches?featured=1')->assertOk()->json('featured');
+        $open = $this->getJson('/api/public/branches?open_now=1')->json('data.*.id');
+        $this->assertContains($featured[0]['branch_id'], $open);
+        $this->assertContains($featured[1]['branch_id'], $open);
+        $this->assertSame($closed->id, $featured[2]['branch_id']);
+    }
+
     public function test_pagination_counts_only_open_branches(): void
     {
         $first = $this->getJson('/api/public/branches?open_now=1&per_page=1')->assertOk()

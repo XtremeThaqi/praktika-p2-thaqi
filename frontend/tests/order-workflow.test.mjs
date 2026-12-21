@@ -11,14 +11,14 @@ test('maps every order and preparation status to a readable label', () => {
   assert.equal(statusLabel('pending'), 'Pending')
   assert.equal(statusLabel('accepted'), 'Accepted')
   assert.equal(statusLabel('preparing'), 'Preparing')
-  assert.equal(statusLabel('ready'), 'Ready for pickup')
-  assert.equal(statusLabel('completed'), 'Completed')
+  assert.equal(statusLabel('ready'), 'Ready')
+  assert.equal(statusLabel('completed'), 'Collected')
   assert.equal(statusLabel('rejected'), 'Rejected')
   assert.equal(statusLabel('cancelled'), 'Cancelled')
   assert.equal(statusLabel('unexpected'), 'unexpected')
   assert.equal(preparationLabel('pending'), 'Pending')
   assert.equal(preparationLabel('in_progress'), 'In progress')
-  assert.equal(preparationLabel('completed'), 'Completed')
+  assert.equal(preparationLabel('completed'), 'Done')
 })
 
 test('computes the remaining minutes from the stored UTC deadline and handles expiry without changing status', () => {

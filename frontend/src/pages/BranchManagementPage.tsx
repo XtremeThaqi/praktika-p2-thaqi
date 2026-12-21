@@ -11,11 +11,11 @@ import { StatusBadge } from '../components/ui/StatusBadge'
 import { restaurantStatusTone, statusLabel } from '../lib/status-tone'
 import { errorMessage, ui } from '../lib/management-ui'
 import { management, type Branch, type Interval, type PickupSettings } from '../lib/management'
+import { weekdayLabel } from '../lib/restaurant-hours'
+import { addShift, intervalsFor, isAllDay, replaceDay, setAllDay, setOpen, WEEKDAYS, withTimes } from '../lib/weekly-hours'
 import { demoSite } from '../lib/demo'
 import { pageTitle, useDocumentTitle } from '../lib/document-title'
 
-const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-const emptyInterval: Interval = { weekday: 1, opens_at: '09:00', closes_at: '17:00', closes_next_day: false }
 type Section = 'profile' | 'settings' | 'hours'
 type SaveResult = { section: Section; ok: boolean; message: string }
 type ProfileDraft = Pick<Branch, 'name' | 'slug' | 'address_line_1' | 'city' | 'timezone'> & { address_line_2: string; postal_code: string; contact_email: string; contact_phone: string; latitude: string; longitude: string; pickup_instructions: string }
@@ -126,7 +126,6 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
     { label: 'Menu', to: `/manage/branches/${id}/menu` },
     { label: 'Staff', to: `/manage/branches/${id}/staff` },
     { label: 'Reports', to: `/manage/branches/${id}/reports` },
-    { label: 'Account', to: '/account' },
   ]
 
   return <main className="sofra-container flex-1 py-8 sm:py-12">
@@ -141,9 +140,9 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
             <PageHeader
               eyebrow={branch.restaurant.name}
               title={branch.name}
-              description="Contact details, pickup limits and weekly opening hours for this branch."
+              description="Address, pickup and hours."
               meta={<><span>{branch.city}</span><span aria-hidden="true">·</span><StatusBadge tone={restaurantStatusTone(branch.status)}>{statusLabel(branch.status)}</StatusBadge><span aria-hidden="true">·</span><span>{branch.timezone}</span></>}
-              actions={user?.is_platform_admin && <button disabled={busy || demoSite} className={branch.status === 'active' ? ui.danger : ui.primary} onClick={() => setPendingAction(branch.status === 'active' ? 'suspend' : 'reactivate')}>{branch.status === 'active' ? 'Suspend branch' : 'Reactivate branch'}</button>}
+              actions={user?.is_platform_admin && !demoSite && <button disabled={busy} className={branch.status === 'active' ? ui.danger : ui.primary} onClick={() => setPendingAction(branch.status === 'active' ? 'suspend' : 'reactivate')}>{branch.status === 'active' ? 'Suspend branch' : 'Reactivate branch'}</button>}
             />
           </div>
           {demoSite && <DemoReadOnlyNotice>Everyone shares this demo, so branch details, pickup settings and opening hours can be looked at but not changed.</DemoReadOnlyNotice>}
@@ -154,7 +153,14 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
             <section className={ui.card}>
               <SectionHeader title="Branch profile" description="Contact details and pickup location." />
               <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={(event) => void saveProfile(event)}>
-                {([['name', 'Name'], ['slug', 'Slug'], ['address_line_1', 'Street address'], ['address_line_2', 'Address line 2'], ['city', 'City'], ['postal_code', 'Postal code'], ['contact_phone', 'Phone'], ['contact_email', 'Email'], ['latitude', 'Latitude'], ['longitude', 'Longitude'], ['timezone', 'Timezone']] as const).map(([key, label]) => <Field key={key} label={label}><input className={ui.input} type={key === 'contact_email' ? 'email' : key === 'latitude' || key === 'longitude' ? 'number' : 'text'} step={key === 'latitude' || key === 'longitude' ? 'any' : undefined} required={['name', 'slug', 'address_line_1', 'city', 'timezone'].includes(key)} value={profile[key]} onChange={(event) => setProfile({ ...profile, [key]: event.target.value })} /></Field>)}
+                {([['name', 'Name'], ['address_line_1', 'Street address'], ['address_line_2', 'Address line 2'], ['city', 'City'], ['postal_code', 'Postal code'], ['contact_phone', 'Phone'], ['contact_email', 'Email']] as const).map(([key, label]) => <Field key={key} label={label}><input className={ui.input} type={key === 'contact_email' ? 'email' : 'text'} required={['name', 'address_line_1', 'city'].includes(key)} value={profile[key]} onChange={(event) => setProfile({ ...profile, [key]: event.target.value })} /></Field>)}
+                <details className="sm:col-span-2">
+                  <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-sofra-teal">Advanced</summary>
+                  {/* Rarely changed; the server still checks them, so they are not required here where they may be hidden. */}
+                  <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                    {([['slug', 'Web address name'], ['latitude', 'Latitude'], ['longitude', 'Longitude'], ['timezone', 'Time zone']] as const).map(([key, label]) => <Field key={key} label={label}><input className={ui.input} type={key === 'latitude' || key === 'longitude' ? 'number' : 'text'} step={key === 'latitude' || key === 'longitude' ? 'any' : undefined} value={profile[key]} onChange={(event) => setProfile({ ...profile, [key]: event.target.value })} /></Field>)}
+                  </div>
+                </details>
                 <div className="sm:col-span-2"><Field label="Pickup instructions"><textarea rows={3} className={ui.input} value={profile.pickup_instructions} onChange={(event) => setProfile({ ...profile, pickup_instructions: event.target.value })} /></Field></div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-sofra-line pt-4 sm:col-span-2"><button disabled={busy} className={ui.primary}>Save branch profile</button>{sectionStatus('profile')}</div>
               </form>
@@ -162,7 +168,7 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
 
             <div className="space-y-5">
               <section className={ui.card}>
-                <SectionHeader title="Pickup settings" description="These limits guide scheduled pickup allocation." />
+                <SectionHeader title="Pickup settings" description="How many orders you can take per time slot." />
                 <form onSubmit={(event) => void saveSettings(event)} className="mt-5 grid gap-4 sm:grid-cols-2">
                   <label className="flex min-h-11 items-center gap-3 border border-sofra-line bg-sofra-sand/25 px-3.5 text-sm font-semibold text-sofra-ink sm:col-span-2">
                     <input type="checkbox" checked={settings.pickup_enabled} onChange={(event) => setSettings({ ...settings, pickup_enabled: event.target.checked })} />
@@ -175,19 +181,29 @@ function BranchManagementContent({ branchId }: { branchId?: string }) {
               </section>
 
               <section className={ui.card}>
-                <SectionHeader title="Opening hours" description={`All times use ${branch.timezone}. Add intervals for open days; no intervals means closed. Overnight intervals close the following day.`} />
-                <form onSubmit={(event) => void saveHours(event)} className="mt-5 space-y-4">
-                  {hours.map((interval, index) => <div key={index} className="grid gap-3 border border-sofra-line bg-sofra-sand/20 p-3 sm:grid-cols-[1.3fr_1fr_1fr_auto]">
-                    <label className="text-sm font-semibold text-sofra-muted">Day
-                      <select className={ui.input} value={interval.weekday} onChange={(event) => setHours(hours.map((row, i) => i === index ? { ...row, weekday: Number(event.target.value) } : row))}>{days.map((day, i) => <option key={day} value={i + 1}>{day}</option>)}</select>
-                    </label>
-                    <Field label="Opens"><input required type="time" className={ui.input} value={interval.opens_at} onChange={(event) => setHours(hours.map((row, i) => i === index ? { ...row, opens_at: event.target.value } : row))} /></Field>
-                    <Field label="Closes"><input required type="time" className={ui.input} value={interval.closes_at} onChange={(event) => setHours(hours.map((row, i) => i === index ? { ...row, closes_at: event.target.value } : row))} /></Field>
-                    <button type="button" className="inline-flex min-h-11 items-center self-end text-xs font-semibold text-sofra-error underline underline-offset-4 hover:text-sofra-error/80" onClick={() => setHours(hours.filter((_, i) => i !== index))}>Remove</button>
-                    <label className="flex items-center gap-2 text-sm text-sofra-muted sm:col-span-4"><input type="checkbox" checked={interval.closes_next_day} onChange={(event) => setHours(hours.map((row, i) => i === index ? { ...row, closes_next_day: event.target.checked } : row))} />Closes next day</label>
-                  </div>)}
-                  <div className="flex flex-wrap items-center gap-2 border-t border-sofra-line pt-4">
-                    <button type="button" className={ui.secondary} onClick={() => setHours([...hours, { ...emptyInterval }])}>Add interval</button>
+                <SectionHeader title="Opening hours" description="Untick a day to close it." />
+                <form onSubmit={(event) => void saveHours(event)} className="mt-3">
+                  {WEEKDAYS.map((weekday) => {
+                    const day = intervalsFor(hours, weekday)
+                    const name = weekdayLabel(weekday)
+                    const wholeDay = isAllDay(day)
+                    return <div key={weekday} role="group" aria-label={name} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-sofra-line py-2">
+                      <p className="w-24 text-sm font-semibold text-sofra-ink">{name}</p>
+                      <label className="flex min-h-11 items-center gap-2 text-sm text-sofra-muted"><input type="checkbox" checked={day.length > 0} onChange={(event) => setHours(setOpen(hours, weekday, event.target.checked))} />Open</label>
+                      {day.length > 0 && <label className="flex min-h-11 items-center gap-2 text-sm text-sofra-muted"><input type="checkbox" checked={wholeDay} onChange={(event) => setHours(setAllDay(hours, weekday, event.target.checked))} />Open 24 hours</label>}
+                      {day.length > 0 && !wholeDay && <div className="basis-full space-y-2 pb-1 sm:pl-28">
+                        {day.map((interval, index) => <div key={index} className="flex flex-wrap items-center gap-2">
+                          <input required type="time" aria-label={`${name} opens`} className={`${ui.input} mt-0 w-32`} value={interval.opens_at} onChange={(event) => setHours(replaceDay(hours, weekday, day.map((row, i) => i === index ? withTimes(row, event.target.value, row.closes_at) : row)))} />
+                          <span aria-hidden="true" className="text-sofra-muted">–</span>
+                          <input required type="time" aria-label={`${name} closes`} className={`${ui.input} mt-0 w-32`} value={interval.closes_at} onChange={(event) => setHours(replaceDay(hours, weekday, day.map((row, i) => i === index ? withTimes(row, row.opens_at, event.target.value) : row)))} />
+                          {interval.closes_next_day && <span className="text-xs text-sofra-muted">next day</span>}
+                          {day.length > 1 && <button type="button" className="inline-flex min-h-11 items-center px-1 text-xs font-semibold text-sofra-error underline underline-offset-4 hover:text-sofra-error/80" onClick={() => setHours(replaceDay(hours, weekday, day.filter((_, i) => i !== index)))}>Remove<span className="sr-only"> {name} {interval.opens_at}–{interval.closes_at}</span></button>}
+                        </div>)}
+                        {day.length < 2 && <button type="button" className="inline-flex min-h-9 items-center text-xs font-semibold text-sofra-teal underline underline-offset-4" onClick={() => setHours(addShift(hours, weekday))}>Add a second shift<span className="sr-only"> on {name}</span></button>}
+                      </div>}
+                    </div>
+                  })}
+                  <div className="flex flex-wrap items-center gap-2 pt-4">
                     <button disabled={busy} className={ui.primary}>Save opening hours</button>
                     {sectionStatus('hours', 'basis-full')}
                   </div>

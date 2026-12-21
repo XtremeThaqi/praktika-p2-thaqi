@@ -2,6 +2,8 @@ import type { PickupCode, PickupOrder } from './pickup'
 
 export const PICKUP_CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 export const PICKUP_CODE_LENGTH = 24
+/** Staff who picked the order from the ready list confirm it with only the code's last characters. */
+export const PICKUP_CODE_ENDING_LENGTH = 4
 
 /**
  * Mirrors the server's normalization so manual entry tolerates spaces,
@@ -22,6 +24,16 @@ export function isCompletePickupCode(value: string): boolean {
   const normalized = normalizePickupCode(value)
   return normalized.length === PICKUP_CODE_LENGTH
     && [...normalized].every((character) => PICKUP_CODE_ALPHABET.includes(character))
+}
+
+/** The last characters as typed, normalized like the full code. */
+export function normalizeCodeEnding(value: string): string {
+  return normalizePickupCode(value).slice(0, PICKUP_CODE_ENDING_LENGTH)
+}
+
+export function isCompleteCodeEnding(value: string): boolean {
+  const normalized = normalizeCodeEnding(value)
+  return normalized.length === PICKUP_CODE_ENDING_LENGTH && [...normalized].every((character) => PICKUP_CODE_ALPHABET.includes(character))
 }
 
 // Stricter than typing: a QR holding something else, such as a web address, must not pass as a code.
@@ -47,7 +59,7 @@ export function canHandOverNow(order: PickupOrder): boolean {
 }
 
 export function handoverLabel(order: PickupOrder, money: (cents: number) => string): string {
-  return order.payment?.status === 'paid' ? 'Hand over order' : `Take ${money(order.payment?.amount_cents ?? order.total_cents)} & hand over`
+  return order.payment?.status === 'paid' ? 'Hand over' : `Take ${money(order.payment?.amount_cents ?? order.total_cents)} · Hand over`
 }
 
 export function pickupCodeMessage(code: PickupCode | null): string {

@@ -11,11 +11,11 @@ class OrderRejectedNotification extends OrderCustomerNotification
 
     protected function title(): string
     {
-        return 'Order not accepted';
+        return 'Order rejected';
     }
 
     protected function message(): string
     {
-        return "{$this->orderLabel()} was rejected. Open the order for details.";
+        return "{$this->restaurantName()} rejected order #{$this->order->id}. See why.";
     }
 }

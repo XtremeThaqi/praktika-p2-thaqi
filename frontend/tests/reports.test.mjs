@@ -53,9 +53,9 @@ test('validates real calendar date keys, including leap days and malformed input
 
 test('rejects invalid and reversed report ranges before submission', () => {
   assert.equal(validateReportRange('2026-11-13', '2026-11-19'), null)
-  assert.match(validateReportRange('2026-11-20', '2026-11-19'), /start date must be on or before/i)
-  assert.match(validateReportRange('2026-02-30', '2026-03-01'), /valid start and end dates/i)
-  assert.match(validateReportRange('', '2026-03-01'), /valid start and end dates/i)
+  assert.match(validateReportRange('2026-11-20', '2026-11-19'), /can’t be after/)
+  assert.match(validateReportRange('2026-02-30', '2026-03-01'), /Pick both dates/)
+  assert.match(validateReportRange('', '2026-03-01'), /Pick both dates/)
 })
 
 test('defaults to the branch calendar day and the six preceding days', () => {
@@ -80,8 +80,7 @@ test('renders the main metrics from the API summary with exact euro cents', () =
   const metrics = reportMetrics(report(), euro)
   assert.deepEqual(metrics.map((metric) => metric.key), ['orders', 'revenue', 'preparation', 'late'])
   assert.deepEqual(metrics.map((metric) => metric.value), ['12', '€34.50', '15 min 5 sec', '2'])
-  assert.match(metrics[1].detail, /paid amounts/i)
-  assert.match(metrics[3].detail, /estimated ready time/i)
+  assert.ok(metrics.every((metric) => !('detail' in metric)), 'no explanations under the figures')
 
   const emptyMetrics = reportMetrics(report({ summary: { orders: 0, collected_revenue_cents: 0, average_preparation_seconds: null, late_ready_orders: 0, cancelled_orders: 0, rejected_orders: 0 } }), euro)
   assert.deepEqual(emptyMetrics.map((metric) => metric.value), ['0', '€0.00', '—', '0'])
