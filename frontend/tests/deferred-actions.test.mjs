@@ -129,6 +129,6 @@ test('a failed step says which order, why, and that it was put back', () => {
   assert.match(demo, /The order is back to how it was\.$/)
   assert.match(deferredFailureMessage('turn Arta’s access back on', { status: 500, message: 'Server error.' }, 'Their access'), /Their access is back to how it was\.$/)
   assert.match(deferredFailureMessage('accept order #4', { status: 409, message: 'Only pending orders can be accepted.' }), /^Couldn’t accept order #4: Only pending orders can be accepted\. The order is back to how it was\. The list now shows the latest state\.$/)
-  assert.match(deferredFailureMessage('accept order #4', { status: 0, message: 'x' }), /server could not be reached/)
+  assert.match(deferredFailureMessage('accept order #4', { status: 0, message: 'x' }), /can’t connect/)
   assert.match(deferredFailureMessage('accept order #4', null), /The change could not be saved\./)
 })

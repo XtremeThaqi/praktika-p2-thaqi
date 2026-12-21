@@ -109,7 +109,7 @@ test('a second 419 is not retried again and gives a clear session-expired messag
   await assert.rejects(api.updateProfile('Demo'), (error) => {
     assert.ok(error instanceof api.ApiError)
     assert.equal(error.status, 419)
-    assert.equal(error.message, 'Your session expired. Please try again.')
+    assert.equal(error.message, 'The page timed out. Try again.')
     return true
   })
   assert.deepEqual(steps(), ['PATCH /api/auth/profile', 'GET /sanctum/csrf-cookie', 'PATCH /api/auth/profile'])

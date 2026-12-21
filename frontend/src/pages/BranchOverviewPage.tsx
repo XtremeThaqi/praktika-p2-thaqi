@@ -83,19 +83,19 @@ export function BranchOverviewPage() {
       <PageHeader
         eyebrow={branch?.restaurant_name ?? 'Sofra management'}
         title={branch ? `Overview · ${branch.name}` : 'Overview'}
-        description={overview ? <p role="status">{attentionSummary(overview.counts)}</p> : 'What needs attention right now, from the same orders as the orders, kitchen and pickup screens.'}
-        meta={branch && open ? <><StatusBadge tone={open.tone}>{open.text}</StatusBadge><span>{branch.timezone}</span><span aria-hidden="true">·</span><span>Updates every 30 seconds</span></> : undefined}
+        description={overview ? <p role="status">{attentionSummary(overview.counts)}</p> : 'What needs attention right now.'}
+        meta={branch && open ? <><StatusBadge tone={open.tone}>{open.text}</StatusBadge></> : undefined}
         actions={<button type="button" className={ui.secondary} disabled={loading || refreshing} onClick={() => setReloadKey((value) => value + 1)}>{loading ? 'Loading…' : refreshing ? 'Updating…' : 'Refresh'}</button>}
       />
     </div>
 
     {loading && <p role="status" className="mt-10 text-sm text-sofra-muted">Loading the overview…</p>}
     {!loading && error && !overview && <EmptyState className="mt-8" eyebrow="Overview unavailable" title="The overview could not be loaded." description={error} action={<button type="button" className={ui.secondary} onClick={() => setReloadKey((value) => value + 1)}>Try again</button>} />}
-    {error && overview && <p role="alert" className="mt-6 border-l-2 border-sofra-error bg-sofra-error-soft px-3 py-2.5 text-sm leading-6 text-sofra-error">The figures could not be updated: {error} They are from the last successful update.</p>}
+    {error && overview && <p role="alert" className="mt-6 border-l-2 border-sofra-error bg-sofra-error-soft px-3 py-2.5 text-sm leading-6 text-sofra-error">Couldn’t update. These numbers may be out of date.</p>}
 
     {overview && branch && <>
       <section className="mt-8" aria-labelledby="today-title">
-        <SectionHeader id="today-title" title="Right now" description="Live orders at this branch. Collected counts today in the branch’s timezone." />
+        <SectionHeader id="today-title" title="Right now" />
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
           {tiles.map((tile) => <li key={tile.key} className={`rounded-sofra border border-l-4 border-sofra-line bg-sofra-paper p-4 sm:p-5 ${tileTone[tile.tone]} ${tile.key === 'completed_today' ? 'col-span-2 lg:col-span-1' : ''}`}>
             <p className="text-sm font-semibold text-sofra-muted">{tile.label}</p>

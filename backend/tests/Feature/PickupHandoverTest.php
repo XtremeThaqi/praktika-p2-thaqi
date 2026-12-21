@@ -590,7 +590,7 @@ class PickupHandoverTest extends TestCase
         $this->actingAs($this->pickup)
             ->postJson($this->pickupUrl("/orders/{$orderId}/handover"), ['code' => '000000000000000000000000'])
             ->assertNotFound()
-            ->assertJsonPath('message', 'That pickup code is not valid for this order.');
+            ->assertJsonPath('message', 'That code doesn’t match this order. Check it and try again.');
 
         $this->assertSame(Order::STATUS_READY, Order::findOrFail($orderId)->status);
         $token = PickupToken::where('order_id', $orderId)->firstOrFail();
@@ -635,7 +635,7 @@ class PickupHandoverTest extends TestCase
             $this->actingAs($this->pickup)
                 ->postJson($this->pickupUrl("/orders/{$orderId}/handover"), ['code_last4' => $attempt])
                 ->assertNotFound()
-                ->assertJsonPath('message', 'That pickup code is not valid for this order.');
+                ->assertJsonPath('message', 'That code doesn’t match this order. Check it and try again.');
         }
         if (substr($otherCode, -4) !== substr($code, -4)) {
             $this->actingAs($this->pickup)

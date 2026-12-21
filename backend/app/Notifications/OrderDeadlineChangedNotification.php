@@ -11,11 +11,11 @@ class OrderDeadlineChangedNotification extends OrderCustomerNotification
 
     protected function title(): string
     {
-        return 'Estimated pickup time changed';
+        return 'Pickup time changed';
     }
 
     protected function message(): string
     {
-        return "{$this->restaurantName()} updated the estimated pickup time for order #{$this->order->id}.";
+        return "{$this->restaurantName()} changed the pickup time for order #{$this->order->id}.";
     }
 }

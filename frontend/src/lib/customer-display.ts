@@ -86,17 +86,16 @@ export function pickupChoiceLabel(
 
 /**
  * One payment sentence for both the status banner and the detail row, so a
- * terminal order can never say both "no payment" and "pay at pickup".
+ * terminal order can never say both "no payment" and "not paid".
  */
 export function paymentPresentation(orderStatus: string, paymentStatus?: string | null): string {
   if (paymentStatus === 'paid') {
-    if (orderStatus === 'cancelled') return 'Payment was recorded before cancellation. Contact the branch about your payment.'
-    if (orderStatus === 'rejected') return 'Payment was recorded before the order was rejected. Contact the branch about your payment.'
+    if (orderStatus === 'cancelled') return 'Paid before it was cancelled. Contact the restaurant about a refund.'
+    if (orderStatus === 'rejected') return 'Paid before it was rejected. Contact the restaurant about a refund.'
     return 'Paid.'
   }
   if (orderStatus === 'rejected' || orderStatus === 'cancelled') return 'No payment was collected.'
-  if (paymentStatus === 'unpaid') return 'Pay at pickup.'
-  return 'Payment at pickup.'
+  return 'Not paid. Pay at the counter.'
 }
 
 // Branches often write "pay when you collect"; once the order is paid, those sentences are left out.

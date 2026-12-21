@@ -22,7 +22,7 @@ export function UndoToast({ pending, onUndo, error, onDismissError }: Props) {
         <div className="flex min-h-14 items-center gap-3 py-1.5 pl-4 pr-1.5">
           <p className="min-w-0 flex-1 text-sm font-semibold leading-5">{action.label}</p>
           {action.state === 'waiting'
-            ? <button type="button" className="inline-flex min-h-11 shrink-0 items-center rounded-sofra-sm px-4 text-sm font-bold uppercase tracking-wide text-sofra-sand hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" onClick={() => onUndo(action.id)}>Undo<span className="sr-only">: {action.label}</span></button>
+            ? <button type="button" className="inline-flex min-h-11 shrink-0 items-center rounded-sofra-sm px-4 text-sm font-bold text-sofra-sand hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" onClick={() => onUndo(action.id)}>Undo<span className="sr-only">: {action.label}</span></button>
             : <span className="shrink-0 px-4 text-sm text-white/75">Saving…</span>}
         </div>
         {/* Mounted with the step, so the bar runs once over the whole window and re-renders do not restart it. */}

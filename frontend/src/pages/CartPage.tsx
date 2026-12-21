@@ -41,7 +41,7 @@ function EmptyCart() {
       <p className="mx-auto mt-3 max-w-sm text-base leading-7 text-sofra-muted">Add dishes from a restaurant’s menu and they’ll appear here. Your cart is saved on this device.</p>
       <div className="mt-7 flex flex-wrap justify-center gap-3">
         <Link to="/menu" className={buttonStyles({ variant: 'primary' })}>Find a restaurant</Link>
-        <Link to="/#how-it-works" className={buttonStyles({ variant: 'secondary' })}>How pickup works</Link>
+        <Link to="/#how-it-works" className={buttonStyles({ variant: 'secondary' })}>How it works</Link>
       </div>
     </div>
   </main>
@@ -101,8 +101,8 @@ function checkoutBlockerMessage(reason: CheckoutBlocker): string {
     case 'empty-cart': return 'Your cart is empty.'
     case 'quote-missing': return 'Wait for the current price check before placing the order.'
     case 'quote-invalid': return 'Some items need attention. Edit or remove them first.'
-    case 'quote-mismatch': return 'The cart changed while checking out. Review it and try again.'
-    case 'prices-changed': return 'Menu prices changed. Acknowledge the updated total before placing the order.'
+    case 'quote-mismatch': return 'Your cart changed. Check it and try again.'
+    case 'prices-changed': return 'Prices changed. Check the new total and order again.'
     case 'slot-required': return 'Choose an available pickup time.'
     case 'slot-unavailable': return 'That pickup time is no longer available. Choose another time.'
   }
@@ -424,7 +424,7 @@ export function CartPage() {
         return
       }
       if (freshChanged.length > 0) {
-        setSubmitError('Menu prices changed. Acknowledge the updated total before placing the order.')
+        setSubmitError('Prices changed. Check the new total and order again.')
         return
       }
 
@@ -563,7 +563,7 @@ export function CartPage() {
 
         {needsSignIn && <div className="mt-4 rounded-sofra border border-sofra-line bg-sofra-field p-4">
           <p className="font-semibold text-sofra-ink">Sign in to place your order</p>
-          <p className="mt-1 text-sm leading-6 text-sofra-muted">Your cart stays saved on this device while you sign in.</p>
+          <p className="mt-1 text-sm leading-6 text-sofra-muted">Your cart is kept.</p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
             <Link to="/login" state={{ from: '/cart' }} className={buttonStyles({ variant: 'primary' })}>Sign in</Link>
             <Link to="/register" state={{ from: '/cart' }} className={buttonStyles({ variant: 'secondary' })}>Create account</Link>
@@ -659,14 +659,13 @@ export function CartPage() {
           </CartNotice></div>}
         </section>
 
-        <p className="mt-4 text-sm leading-6 text-sofra-muted">Prices are checked with the restaurant again just before your order is placed.</p>
       </div></aside>
     </div>
 
     <div className="fixed inset-x-0 bottom-0 z-30 border-t border-sofra-line bg-sofra-field pb-[env(safe-area-inset-bottom)] shadow-sofra-lg lg:hidden" role="region" aria-label="Cart total and next step">
       <div className="sofra-container flex items-center justify-between gap-3 py-3">
         <div className="min-w-0">
-          <p className="whitespace-nowrap text-xs text-sofra-muted">Pay at pickup</p>
+          <p className="whitespace-nowrap text-xs text-sofra-muted">Pay at the counter</p>
           <p className="whitespace-nowrap text-xl font-semibold tabular-nums text-sofra-ink">{total !== null ? euro(total) : checking ? 'Checking...' : '—'}</p>
         </div>
         {needsSignIn ? <div className="flex shrink-0 gap-2">

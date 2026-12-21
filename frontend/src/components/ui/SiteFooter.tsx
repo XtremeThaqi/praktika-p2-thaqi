@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/context'
 import { BrandMark } from './BrandMark'
+import { showCustomerFooter } from '../../lib/customer-navigation'
 
 export function SiteFooter() {
   const { user } = useAuth()
+  const forCustomers = showCustomerFooter({ isStaff: Boolean(user?.is_platform_admin || user?.memberships.length) })
   return (
     <footer className="sofra-on-dark mt-auto border-t border-sofra-on-teal/20 bg-sofra-teal-deep text-sofra-on-teal">
       <div className="sofra-container grid gap-10 py-12 sm:py-16 lg:grid-cols-[1.4fr_1fr_1fr] lg:gap-16">
@@ -12,17 +14,17 @@ export function SiteFooter() {
           <p className="mt-6 text-sm leading-7 text-sofra-on-teal-muted">
             Restaurant menus, pickup ordering and preparation updates in one calm place.
           </p>
-          <p className="mt-4 text-xs leading-6 text-sofra-on-teal-muted">
+          {forCustomers && <p className="mt-4 text-xs leading-6 text-sofra-on-teal-muted">
             Browse without an account. Sign in when you are ready to place a pickup order.
-          </p>
+          </p>}
         </div>
 
         <nav aria-label="Explore Sofra">
           <h2 className="text-sm font-semibold text-sofra-on-teal-muted">Explore</h2>
           <ul className="mt-5 space-y-3 text-sm">
             <li><Link to="/menu" className="text-sofra-on-teal transition-colors duration-200 hover:text-sofra-saffron">Restaurant menus</Link></li>
-            <li><Link to="/#how-it-works" className="text-sofra-on-teal transition-colors duration-200 hover:text-sofra-saffron">How ordering works</Link></li>
-            <li><Link to="/cart" className="text-sofra-on-teal transition-colors duration-200 hover:text-sofra-saffron">Your cart</Link></li>
+            <li><Link to="/#how-it-works" className="text-sofra-on-teal transition-colors duration-200 hover:text-sofra-saffron">How it works</Link></li>
+            {forCustomers && <li><Link to="/cart" className="text-sofra-on-teal transition-colors duration-200 hover:text-sofra-saffron">Your cart</Link></li>}
           </ul>
         </nav>
 

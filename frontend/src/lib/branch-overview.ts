@@ -33,7 +33,7 @@ export function overviewTiles(counts: OverviewCounts): OverviewTile[] {
   return [
     { key: 'waiting', label: 'Waiting to accept', value: counts.waiting, detail: counts.waiting ? 'Accept or reject these first.' : 'Nothing waiting.', tone: 'warning', emphasis: counts.waiting > 0 },
     { key: 'preparing', label: 'In the kitchen', value: counts.accepted + counts.preparing, detail: `${counts.accepted} not started · ${counts.preparing} preparing`, tone: 'info', emphasis: false },
-    { key: 'ready', label: 'Ready for pickup', value: counts.ready, detail: counts.ready ? 'Waiting at the counter.' : 'None at the counter.', tone: 'success', emphasis: false },
+    { key: 'ready', label: 'Ready', value: counts.ready, detail: counts.ready ? 'Waiting at the counter.' : 'None at the counter.', tone: 'success', emphasis: false },
     { key: 'late', label: 'Late', value: counts.late, detail: counts.late ? 'Past their ready time and not ready yet.' : 'Everything is on time.', tone: 'danger', emphasis: counts.late > 0 },
     { key: 'completed_today', label: 'Collected today', value: counts.completed_today, detail: 'Handed over since midnight.', tone: 'neutral', emphasis: false },
   ]
@@ -77,7 +77,7 @@ export function workspaceLinks(id: number, access: { kitchen: boolean; pickup: b
     { label: 'Orders', description: 'Accept, reject and follow every order.', to: `/manage/branches/${id}/orders` },
     access.kitchen
       ? { label: 'Kitchen', description: 'The kitchen queue, item by item.', to: `/kitchen/branches/${id}/orders` }
-      : { label: 'Kitchen', description: 'The kitchen queue, item by item.', to: null, unavailable: 'Open to kitchen staff. Add a cook on Staff.' },
+      : { label: 'Kitchen', description: 'The kitchen queue, item by item.', to: null, unavailable: 'Kitchen staff only. Add a cook on Staff.' },
     access.pickup
       ? { label: 'Pickup counter', description: 'Check pickup codes and hand orders over.', to: `/pickup/branches/${id}` }
       : { label: 'Pickup counter', description: 'Check pickup codes and hand orders over.', to: null, unavailable: 'Open to pickup staff. Add someone on Staff.' },

@@ -82,8 +82,8 @@ test('a checked code hands a ready order over in one step, paid or not', () => {
 
 test('the handover button names the amount it takes', () => {
   const euro = (cents) => `€${(cents / 100).toFixed(2)}`
-  assert.equal(handoverLabel(order({ total_cents: 1250, payment: { status: 'unpaid', amount_cents: 1250 } }), euro), 'Take €12.50 & hand over')
-  assert.equal(handoverLabel(order({ payment: { status: 'paid', amount_cents: 1250 } }), euro), 'Hand over order')
+  assert.equal(handoverLabel(order({ total_cents: 1250, payment: { status: 'unpaid', amount_cents: 1250 } }), euro), 'Take €12.50 · Hand over')
+  assert.equal(handoverLabel(order({ payment: { status: 'paid', amount_cents: 1250 } }), euro), 'Hand over')
 })
 
 test('explains why a pickup code is shown, used or unavailable', () => {

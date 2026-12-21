@@ -38,9 +38,9 @@ export function authFailureCopy(mode: AuthMode, failure: AuthFailure): AuthFailu
   if (failure.status === 0) return { message: 'We couldn’t reach Sofra. Check your connection and try again.', fields: {}, emailTaken: false }
   if (failure.code === 'account_suspended') return { message: 'This account is suspended. Contact Sofra if you think this is a mistake.', fields: {}, emailTaken: false }
   if (failure.status === 401 && mode === 'login') return { message: 'That email and password don’t match. Check both and try again.', fields: {}, emailTaken: false }
-  if (failure.status === 419) return { message: 'Your session expired. Please try again.', fields: {}, emailTaken: false }
+  if (failure.status === 419) return { message: 'The page timed out. Try again.', fields: {}, emailTaken: false }
   if (failure.status === 429) return { message: 'Too many attempts. Wait a minute, then try again.', fields: {}, emailTaken: false }
-  if (failure.status >= 500) return { message: 'Something went wrong on our side. Please try again in a moment.', fields: {}, emailTaken: false }
+  if (failure.status >= 500) return { message: 'Something went wrong. Try again in a moment.', fields: {}, emailTaken: false }
 
   const fields: AuthFieldErrors = {}
   let emailTaken = false

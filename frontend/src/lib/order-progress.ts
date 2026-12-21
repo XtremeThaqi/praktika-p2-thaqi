@@ -21,7 +21,7 @@ export type OrderProgress = {
 
 /** Screen-reader wording for a stage's visual state. */
 export function stageStateLabel(state: ProgressStageState['state']): string {
-  if (state === 'complete') return 'Completed'
+  if (state === 'complete') return 'Done'
   if (state === 'current') return 'Current step'
   return 'Upcoming'
 }

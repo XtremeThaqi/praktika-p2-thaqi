@@ -44,11 +44,11 @@ export function closedWithoutPickup(status: string): boolean {
 export function managerPaymentLabel(orderStatus: string, payment: { status: string } | null | undefined): string {
   if (payment?.status === 'paid') return 'Paid'
   if (closedWithoutPickup(orderStatus)) return 'No payment taken'
-  return payment ? 'Pay at pickup' : 'No payment record'
+  return payment ? 'Not paid' : 'No payment record'
 }
 
 export function itemPreparationLabel(orderStatus: string, itemStatus: string): string {
-  if (itemStatus === 'completed') return 'Completed'
+  if (itemStatus === 'completed') return 'Done'
   if (closedWithoutPickup(orderStatus)) return 'Not prepared'
   return itemStatus === 'in_progress' ? 'In progress' : 'Pending'
 }

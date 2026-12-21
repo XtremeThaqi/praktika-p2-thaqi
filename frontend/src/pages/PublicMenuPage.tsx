@@ -189,7 +189,7 @@ function ProductCard({ product, onOpen }: { product: PublicProduct; onOpen: () =
         id={`menu-product-${product.id}`}
         onClick={onOpen}
         aria-haspopup="dialog"
-        aria-label={`${customizable ? 'Customize' : 'View'} ${product.name}, ${euro(product.price_cents)}`}
+        aria-label={`View ${product.name}, ${euro(product.price_cents)}`}
         className="group flex h-full w-full scroll-mt-[9rem] gap-4 rounded-sofra border border-sofra-line bg-sofra-field p-4 text-left shadow-sofra-sm transition-colors duration-200 hover:border-sofra-teal lg:scroll-mt-24"
       >
         <span className="flex min-w-0 flex-1 flex-col">

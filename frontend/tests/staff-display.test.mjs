@@ -38,9 +38,9 @@ test('rejected and cancelled orders take no payment and leave nothing pending', 
     assert.equal(managerPaymentLabel(status, null), 'No payment taken')
     assert.equal(itemPreparationLabel(status, 'pending'), 'Not prepared')
     assert.equal(itemPreparationLabel(status, 'in_progress'), 'Not prepared')
-    assert.equal(itemPreparationLabel(status, 'completed'), 'Completed')
+    assert.equal(itemPreparationLabel(status, 'completed'), 'Done')
   }
-  assert.equal(managerPaymentLabel('ready', { status: 'unpaid' }), 'Pay at pickup')
+  assert.equal(managerPaymentLabel('ready', { status: 'unpaid' }), 'Not paid')
   assert.equal(managerPaymentLabel('completed', { status: 'paid' }), 'Paid')
   assert.equal(managerPaymentLabel('pending', null), 'No payment record')
   assert.equal(itemPreparationLabel('accepted', 'pending'), 'Pending')

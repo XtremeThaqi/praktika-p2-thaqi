@@ -86,7 +86,7 @@ test('a pending order without a ready time shows no timer and is not late', () =
 
 const prep = (total, done) => ({ items_total: total, items_completed: done, all_items_completed: total > 0 && done >= total, packaging_confirmed: false })
 
-test('kitchen tickets sit in To start, Cooking or Ready to pack, earliest deadline first', () => {
+test('kitchen tickets sit in To start, Cooking or Ready, earliest deadline first', () => {
   assert.equal(kitchenStage({ status: 'accepted', preparation: prep(2, 0) }), 'start')
   assert.equal(kitchenStage({ status: 'preparing', preparation: prep(2, 1) }), 'cooking')
   assert.equal(kitchenStage({ status: 'preparing', preparation: prep(2, 2) }), 'pack')

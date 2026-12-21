@@ -224,9 +224,9 @@ test('new payloads receive new idempotency keys', () => {
 
 test('rejects an invalid generated idempotency key', () => {
   const store = createIdempotencyKeyStore(() => 'short')
-  assert.throws(() => store.keyFor('fingerprint-a'), /idempotency key is invalid/)
+  assert.throws(() => store.keyFor('fingerprint-a'), /Something went wrong/)
   const punctuation = createIdempotencyKeyStore(() => 'co key with spaces')
-  assert.throws(() => punctuation.keyFor('fingerprint-a'), /idempotency key is invalid/)
+  assert.throws(() => punctuation.keyFor('fingerprint-a'), /Something went wrong/)
 })
 
 test('maps unknown failures to a safe default', () => {
@@ -261,7 +261,7 @@ test('server errors get friendly copy and keep the retry behavior', () => {
   for (const status of [500, 502, 503]) {
     const guidance = checkoutErrorGuidance({ status, code: null, message: 'Server Error', fields: {} })
     assert.deepEqual(guidance, {
-      message: 'Something went wrong on our side. Your cart is saved, so you can try again in a moment.',
+      message: 'Something went wrong. Try again in a moment.',
       recovery: 'retry',
       regenerateKey: false,
     })

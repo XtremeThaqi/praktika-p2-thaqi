@@ -2,7 +2,12 @@
 export function euro(cents: number): string {
   const absolute = Math.abs(Math.trunc(cents))
   const whole = Math.floor(absolute / 100).toLocaleString('en-US')
-  return `${cents < 0 ? '-' : ''}€${whole}.${String(absolute % 100).padStart(2, '0')}`
+  return `${cents < 0 ? '−' : ''}€${whole}.${String(absolute % 100).padStart(2, '0')}`
+}
+
+/** A price change with its sign: "+€0.50", "−€0.50" (a real minus sign), "€0.00". */
+export function signedEuro(cents: number): string {
+  return `${cents > 0 ? '+' : ''}${euro(cents)}`
 }
 
 /** Parse a decimal euro amount exactly into integer cents. */

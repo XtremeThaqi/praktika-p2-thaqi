@@ -1,5 +1,5 @@
 import { request } from './api'
-import { euro } from './money'
+import { signedEuro } from './money'
 import type { FilterOptions } from './discovery-filters'
 
 export { euro } from './money'
@@ -131,7 +131,7 @@ export const publicMenu = {
 
 export function priceDelta(cents: number): string {
   if (cents === 0) return 'No extra charge'
-  return `${cents > 0 ? '+' : '-'}${euro(Math.abs(cents))}`
+  return signedEuro(cents)
 }
 
 export function groupRule(group: Pick<PublicGroup, 'min_selections' | 'max_selections'>): string {
