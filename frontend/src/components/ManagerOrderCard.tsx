@@ -38,6 +38,8 @@ export function ManagerOrderCard(props: Props) {
   const timer = deadlineTimer(order.estimated_ready_at_utc, serverNow)
   const tone = timerTone(order.estimated_ready_at_utc, serverNow)
   const readyBy = order.estimated_ready_at_utc ? formatInZone(order.estimated_ready_at_utc, timeZone, serverNow) : null
+  // Every order starts with a "placed" entry, which "Placed" below already shows; History waits for a real change.
+  const hasHistory = order.status_history.some((entry) => entry.from_status !== null) || order.ready_time_history.length > 0
 
   const accent = overdue
     ? 'border-l-sofra-saffron bg-sofra-warning-soft'
@@ -47,11 +49,11 @@ export function ManagerOrderCard(props: Props) {
 
   let when: ReactNode
   if (section === 'new') {
-    when = <><span>{pickupLine(order.pickup_mode, order.requested_pickup_at_utc, timeZone, serverNow)}</span><span className={overdue ? 'font-semibold text-sofra-warning' : 'text-sofra-muted'}> · waiting {waitingLabel(order.created_at, serverNow)}</span></>
+    when = <><span>{pickupLine(order.pickup_mode, order.requested_pickup_at_utc, timeZone, serverNow)}</span><span className={overdue ? 'font-semibold text-sofra-warning' : 'text-sofra-muted'}>waiting {waitingLabel(order.created_at, serverNow)}</span></>
   } else if (section === 'progress') {
-    when = <><span>Ready by {readyBy ?? 'not set'}</span>{readyBy && <span className={toneText[tone]}> · {timer.label}</span>}</>
+    when = <><span>Ready by {readyBy ?? 'not set'}</span>{readyBy && <span className={toneText[tone]}>{timer.label}</span>}</>
   } else if (section === 'ready') {
-    when = <span>Ready · {pickupLine(order.pickup_mode, order.requested_pickup_at_utc, timeZone, serverNow)}</span>
+    when = <><span>Ready</span><span>{pickupLine(order.pickup_mode, order.requested_pickup_at_utc, timeZone, serverNow)}</span></>
   } else {
     when = <span>{statusLabel(order.status)}</span>
   }
@@ -67,10 +69,12 @@ export function ManagerOrderCard(props: Props) {
             {section === 'progress' && <StatusBadge tone="info">{statusLabel(order.status)}</StatusBadge>}
             <span className="truncate font-semibold text-sofra-ink">{firstName(order.customer?.name)}</span>
           </span>
-          <span className="mt-1 block text-sm leading-6 text-sofra-ink">
+          {/* Gaps, not dot separators: a dot wrapped to the start or end of a line. */}
+          <span className="mt-1 flex flex-wrap items-center gap-x-3 text-sm leading-6 text-sofra-ink">
             {when}
-            <span className="text-sofra-muted"> · {items}&nbsp;{items === 1 ? 'item' : 'items'} · <span className="whitespace-nowrap tabular-nums">{euro(order.total_cents)}</span></span>
-            {!closed && <> <StatusBadge tone={paid ? 'success' : 'warning'} className="align-[1px]">{paid ? 'Paid' : 'Unpaid'}</StatusBadge></>}
+            <span className="whitespace-nowrap text-sofra-muted">{items} {items === 1 ? 'item' : 'items'}</span>
+            <span className="whitespace-nowrap tabular-nums text-sofra-muted">{euro(order.total_cents)}</span>
+            {!closed && <StatusBadge tone={paid ? 'success' : 'warning'}>{paid ? 'Paid' : 'Unpaid'}</StatusBadge>}
           </span>
         </span>
       </button>
@@ -110,7 +114,7 @@ export function ManagerOrderCard(props: Props) {
 
         {section === 'progress' && <button type="button" disabled={busy} className={`${smallSecondary} mt-3`} onClick={props.onChangeTime}>Change ready time</button>}
 
-        {(order.status_history.length > 0 || order.ready_time_history.length > 0) && <details className="mt-3 text-sm">
+        {hasHistory && <details className="mt-3 text-sm">
           <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-sofra-muted hover:text-sofra-burgundy">History</summary>
           <ol className="mt-1 space-y-1.5">
             {order.status_history.map((entry) => <li key={`status-${entry.version}`} className="border-l-2 border-sofra-line bg-sofra-sand/25 px-3 py-1.5"><p className="font-semibold">{entry.from_status ? `${statusLabel(entry.from_status)} → ` : ''}{statusLabel(entry.to_status)}</p><p className="text-xs leading-5 text-sofra-muted">{formatInZone(entry.changed_at_utc, timeZone, serverNow)} · {entry.changed_by?.name ?? 'System'}{entry.reason ? ` · ${entry.reason}` : ''}</p></li>)}

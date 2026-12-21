@@ -326,7 +326,7 @@ export function ManagerOrdersPage() {
               </h2>
               <div id="finished-orders" hidden={!finishedOpen}>
                 {finishedOpen && (list.length
-                  ? <ul className="mt-3 grid gap-2.5 xl:grid-cols-2">{list.map((order) => card(order, section))}</ul>
+                  ? <ul className="mt-3 grid items-start gap-2.5 xl:grid-cols-2">{list.map((order) => card(order, section))}</ul>
                   : <p className="mt-2 text-sm text-sofra-muted">{sectionEmpty[section]}</p>)}
               </div>
             </section>
@@ -336,7 +336,7 @@ export function ManagerOrdersPage() {
               <h2 id={headingId} className="font-display text-xl text-sofra-teal sm:text-2xl">{title} <span className="font-sans text-base tabular-nums text-sofra-muted">({list.length})</span></h2>
             </div>
             {list.length
-              ? <ul className="mt-3 grid gap-2.5 xl:grid-cols-2">{list.map((order) => card(order, section))}</ul>
+              ? <ul className="mt-3 grid items-start gap-2.5 xl:grid-cols-2">{list.map((order) => card(order, section))}</ul>
               : <p className="mt-3 text-sm text-sofra-muted">{sectionEmpty[section]}</p>}
           </section>
         })}
