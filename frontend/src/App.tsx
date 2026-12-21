@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { createBrowserRouter, createRoutesFromElements, Link, Route, RouterProvider } from 'react-router-dom'
+import { createBrowserRouter, createRoutesFromElements, Link, Outlet, Route, RouterProvider, ScrollRestoration } from 'react-router-dom'
 import { SiteLayout } from './components/SiteLayout'
 import { PublicMenuLayout } from './components/PublicMenuLayout'
 import { HomePage } from './pages/HomePage'
@@ -41,8 +41,19 @@ function Page({ dark = false, children }: { dark?: boolean; children: ReactNode 
   return <Suspense fallback={<RouteFallback dark={dark} />}>{children}</Suspense>
 }
 
+/**
+ * A client-side navigation keeps the browser's scroll offset unless something
+ * resets it. React Router's ScrollRestoration opens a new page at the top,
+ * restores the offset on Back/Forward and scrolls to a #hash element when it
+ * is on the page; pages that load their content first follow the hash
+ * themselves (the public menu does).
+ */
+function Root() {
+  return <><ScrollRestoration /><Outlet /></>
+}
+
 const router = createBrowserRouter(createRoutesFromElements(
-  <Route errorElement={<RouteError />}>
+  <Route element={<Root />} errorElement={<RouteError />}>
     <Route element={<PublicMenuLayout />}>
       <Route path="/menu" element={<Page><PublicMenusPage /></Page>} />
       <Route path="/menu/:branchId" element={<Page><PublicMenuPage /></Page>} />
