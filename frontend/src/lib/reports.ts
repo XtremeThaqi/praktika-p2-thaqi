@@ -26,7 +26,7 @@ export type BranchReport = {
   top_products: ReportProduct[]
 }
 
-export type ReportMetric = { key: string; label: string; value: string; detail: string }
+export type ReportMetric = { key: string; label: string; value: string }
 export type ReportProductRow = ReportProduct & { rank: number; share: number }
 export type ReportViewState = 'loading' | 'error' | 'empty' | 'ready'
 
@@ -86,25 +86,21 @@ export function reportMetrics(report: BranchReport, formatEuro: (cents: number) 
       key: 'orders',
       label: 'Orders placed',
       value: String(summary.orders),
-      detail: 'All orders placed, including cancelled and rejected.',
     },
     {
       key: 'revenue',
       label: 'Collected revenue',
       value: formatEuro(summary.collected_revenue_cents),
-      detail: 'Money taken at the counter.',
     },
     {
       key: 'preparation',
       label: 'Average preparation',
       value: formatPreparationDuration(summary.average_preparation_seconds),
-      detail: 'From start to ready.',
     },
     {
       key: 'late',
       label: 'Late ready orders',
       value: String(summary.late_ready_orders),
-      detail: 'Ready after the time the customer was given.',
     },
   ]
 }

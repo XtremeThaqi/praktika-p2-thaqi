@@ -42,6 +42,8 @@ export function KitchenOrdersPage() {
   const membership = user?.memberships.find((entry) => entry.branch_id === id && entry.role === 'kitchen')
   const canPrepare = Boolean(user && (user.is_platform_admin || membership))
   const stationName = viewerStationId === null ? 'All stations' : membership?.station_name ?? `Station #${viewerStationId}`
+  // A branch with one station (or none) has nothing to tell apart.
+  const manyStations = (branch?.station_count ?? 0) > 1
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 10_000)
@@ -139,6 +141,20 @@ export function KitchenOrdersPage() {
     })
   }
 
+  function allDone(order: ManagedOrder, items: ManagedOrderItem[]) {
+    setDelayedError('')
+    schedule<ManagedOrder>({
+      key: String(order.id),
+      group: 'item',
+      label: `All items done · #${order.id}`,
+      verb: `finish the items on order #${order.id}`,
+      apply: (current) => current.status === 'preparing' ? items.reduce((value, item) => withItemCompleted(value, item.id), current) : current,
+      send: async ({ keepalive }) => {
+        for (const item of items) await orderManagement.updateItem(id, order.id, item.id, 'completed', { keepalive })
+      },
+    })
+  }
+
   function packedReady(order: ManagedOrder) {
     setDelayedError('')
     schedule<ManagedOrder>({
@@ -181,7 +197,7 @@ export function KitchenOrdersPage() {
   ]
 
   return <main className="mx-auto w-full max-w-[110rem] flex-1 px-3 pb-36 pt-4 sm:px-6 sm:pt-8">
-    <StaffNav items={navItems} label="Kitchen workspace" trailing={<><span className="text-sm text-sofra-muted">{stationName}</span><ConnectionStatus state={connection} /></>} />
+    <StaffNav items={navItems} label="Kitchen workspace" trailing={<>{manyStations && <span className="text-sm text-sofra-muted">{stationName}</span>}<ConnectionStatus state={connection} /></>} />
 
     <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
@@ -213,10 +229,11 @@ export function KitchenOrdersPage() {
                 stage={stage.id}
                 timeZone={branch?.timezone}
                 serverNow={serverNow}
-                showStations={viewerStationId === null}
+                showStations={manyStations && viewerStationId === null}
                 waiting={waitingKeys.has(String(order.id))}
                 onStart={() => start(order)}
                 onItemDone={(item) => itemDone(order, item)}
+                onAllDone={(items) => allDone(order, items)}
                 onPackedReady={() => packedReady(order)}
                 onChangeTime={() => { setSuccess(''); setTimeFor(order) }}
               />)}

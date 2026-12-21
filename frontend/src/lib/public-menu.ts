@@ -134,13 +134,6 @@ export function priceDelta(cents: number): string {
   return signedEuro(cents)
 }
 
-export function groupRule(group: Pick<PublicGroup, 'min_selections' | 'max_selections'>): string {
-  if (group.min_selections === 0 && group.max_selections === 1) return 'Optional · choose up to 1'
-  if (group.min_selections === 0) return `Optional · choose up to ${group.max_selections}`
-  if (group.min_selections === group.max_selections) return `Required · choose ${group.min_selections}`
-  return `Required · choose ${group.min_selections}–${group.max_selections}`
-}
-
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
 export function weekdayName(weekday: number): string {

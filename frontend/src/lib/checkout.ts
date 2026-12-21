@@ -263,25 +263,20 @@ export function formatPickupSlot(startsAt: string, endsAt: string, timeZone: str
   return `${formatter.format(start)}–${formatter.format(end)}`
 }
 
-export type PartOfDay = 'morning' | 'afternoon' | 'evening'
+export const FIRST_SLOTS = 6
 
-export const partOfDayLabels: Record<PartOfDay, string> = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening' }
-
-export function partOfDay(startsAt: string, timeZone: string): PartOfDay {
-  const start = new Date(startsAt)
-  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(start))
-  if (hour < 12) return 'morning'
-  return hour < 17 ? 'afternoon' : 'evening'
-}
-
-export function groupSlotsByPartOfDay(slots: CheckoutSlot[], timeZone: string): Array<{ part: PartOfDay; slots: CheckoutSlot[]; available: number }> {
-  const parts: PartOfDay[] = ['morning', 'afternoon', 'evening']
-  return parts
-    .map((part) => {
-      const inPart = slots.filter((slot) => partOfDay(slot.starts_at, timeZone) === part)
-      return { part, slots: inPart, available: inPart.filter((slot) => slot.available).length }
-    })
-    .filter((group) => group.slots.length > 0)
+/**
+ * The pickup times to offer: the next few free ones, or all free ones after
+ * "More times". Full slots can't be picked, so they are left out. A picked
+ * time always stays in view.
+ */
+export function slotsToShow(slots: CheckoutSlot[], selectedStart: string, showAll: boolean, limit = FIRST_SLOTS): { shown: CheckoutSlot[]; more: number } {
+  const free = slots.filter((slot) => slot.available)
+  if (showAll || free.length <= limit) return { shown: free, more: 0 }
+  const first = free.slice(0, limit)
+  const selected = free.find((slot) => slot.starts_at === selectedStart)
+  const shown = selected && !first.includes(selected) ? [...first, selected] : first
+  return { shown, more: free.length - shown.length }
 }
 
 export function bookingDayProblem(date: string, today: string, lastDay: string | null): 'past' | 'too-far' | null {

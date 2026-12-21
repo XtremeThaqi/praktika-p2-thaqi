@@ -41,15 +41,12 @@ test('a time from another day carries its date, judged in the branch timezone', 
   assert.equal(pickupWhen(pickup({ estimated_ready_at_utc: '2026-11-17T18:37:00Z', late: true }), 'Europe/Belgrade', now), 'Was due 17 Nov, 19:37')
 })
 
-test('every workspace is linked; kitchen and pickup only for people who hold that role', () => {
-  const managerOnly = workspaceLinks(4, { kitchen: false, pickup: false })
-  assert.deepEqual(managerOnly.map((link) => link.label), ['Orders', 'Kitchen', 'Pickup counter', 'Menu', 'Staff', 'Hours and pickup', 'Reports'])
-  assert.deepEqual(managerOnly.filter((link) => !link.to).map((link) => link.label), ['Kitchen', 'Pickup counter'])
-  assert.match(managerOnly[1].unavailable, /Kitchen staff only/)
-  const admin = workspaceLinks(4, { kitchen: true, pickup: true })
-  assert.equal(admin[1].to, '/kitchen/branches/4/orders')
-  assert.equal(admin[2].to, '/pickup/branches/4')
-  assert.equal(admin[6].to, '/manage/branches/4/reports')
+test('the overview links the kitchen and pickup screens only for people who hold that role', () => {
+  assert.deepEqual(workspaceLinks(4, { kitchen: false, pickup: false }), [], 'the tabs already lead everywhere else')
+  assert.deepEqual(workspaceLinks(4, { kitchen: true, pickup: true }), [
+    { label: 'Kitchen', to: '/kitchen/branches/4/orders' },
+    { label: 'Pickup counter', to: '/pickup/branches/4' },
+  ])
 })
 
 test('the open label never claims a suspended branch is open', () => {

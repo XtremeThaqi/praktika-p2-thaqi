@@ -54,6 +54,8 @@ class StaffBranchController extends Controller
             'city' => $branch->city,
             'timezone' => $branch->timezone,
             'default_prep_minutes' => $branch->default_prep_minutes,
+            // The kitchen hides station labels when there is only one.
+            'station_count' => $branch->stations()->where('is_active', true)->count(),
             'restaurant' => [
                 'id' => $branch->restaurant->id,
                 'name' => $branch->restaurant->name,

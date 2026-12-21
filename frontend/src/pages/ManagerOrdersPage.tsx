@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { ConnectionStatus } from '../components/ConnectionStatus'
 import { ManagementActionDialog } from '../components/ManagementActionDialog'
+import { ORDER_QUICK_REASONS } from '../lib/action-reason'
 import { ManagerOrderCard } from '../components/ManagerOrderCard'
 import { OrderDeadlineDialog } from '../components/OrderDeadlineDialog'
 import { Feedback } from '../components/ManagementUI'
@@ -267,7 +268,6 @@ export function ManagerOrdersPage() {
     { label: 'Menu', to: `/manage/branches/${id}/menu` },
     { label: 'Staff', to: `/manage/branches/${id}/staff` },
     { label: 'Reports', to: `/manage/branches/${id}/reports` },
-    { label: 'Account', to: '/account' },
   ]
 
   const card = (order: ManagedOrder, section: ManagerSection) => {
@@ -346,7 +346,7 @@ export function ManagerOrdersPage() {
 
     {action?.kind === 'accept' && <OrderDeadlineDialog key={`accept-${action.order.id}`} title={`Accept order #${action.order.id}?`} description="Choose when it will be ready. The customer sees this time." confirmLabel="Accept order" initialValue={initialDeadline} requiresReason={false} onConfirm={acceptAt} onDismiss={() => setAction(null)} />}
     {action?.kind === 'deadline' && <OrderDeadlineDialog key={`deadline-${action.order.id}`} title={`Change the ready time for order #${action.order.id}`} description="The customer sees the new time." confirmLabel="Save ready time" initialValue={initialDeadline} requiresReason onConfirm={changeDeadline} onDismiss={() => setAction(null)} />}
-    {action?.kind === 'reject' && <ManagementActionDialog key={`reject-${action.order.id}`} title={`Reject order #${action.order.id}?`} description="We’ll tell the customer why. This can’t be undone." confirmLabel="Reject order" dismissLabel="Keep order" requiresReason destructive onConfirm={rejectOrCancel} onDismiss={() => setAction(null)} />}
-    {action?.kind === 'cancel' && <ManagementActionDialog key={`cancel-${action.order.id}`} title={`Cancel order #${action.order.id}?`} description="We’ll tell the customer why. This can’t be undone." confirmLabel="Cancel order" dismissLabel="Keep order" requiresReason destructive onConfirm={rejectOrCancel} onDismiss={() => setAction(null)} />}
+    {action?.kind === 'reject' && <ManagementActionDialog key={`reject-${action.order.id}`} title={`Reject order #${action.order.id}?`} description="We’ll tell the customer why. This can’t be undone." confirmLabel="Reject order" dismissLabel="Keep order" requiresReason quickReasons={ORDER_QUICK_REASONS} destructive onConfirm={rejectOrCancel} onDismiss={() => setAction(null)} />}
+    {action?.kind === 'cancel' && <ManagementActionDialog key={`cancel-${action.order.id}`} title={`Cancel order #${action.order.id}?`} description="We’ll tell the customer why. This can’t be undone." confirmLabel="Cancel order" dismissLabel="Keep order" requiresReason quickReasons={ORDER_QUICK_REASONS} destructive onConfirm={rejectOrCancel} onDismiss={() => setAction(null)} />}
   </main>
 }

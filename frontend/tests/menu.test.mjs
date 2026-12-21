@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { categoryIdFromHash, centeredScrollLeft, resolveActiveCategory } from '../src/lib/menu-navigation.ts'
-import { selectionExtrasCents, toggleChoiceSelection } from '../src/lib/menu-selection.ts'
+import { groupStatus, selectionExtrasCents, toggleChoiceSelection } from '../src/lib/menu-selection.ts'
 import { addLine, emptyCart, estimatedSubtotal, itemCount, makeLine, unitCents, validateSelection } from '../src/lib/cart-domain.ts'
 
 const size = {
@@ -126,4 +126,10 @@ test('selected option deltas drive the dialog total and the cart snapshot', () =
   assert.equal(itemCount(cart), 2)
   assert.equal(estimatedSubtotal(cart), 2950)
   assert.equal(validateSelection(products.aubergine, cart.lines[0].choiceIds), null)
+})
+
+test('each choice group says once whether it is required and how many are picked', () => {
+  assert.equal(groupStatus({ min_selections: 1, max_selections: 1 }, 0), 'Required · 0/1')
+  assert.equal(groupStatus({ min_selections: 1, max_selections: 1 }, 1), 'Required · 1/1')
+  assert.equal(groupStatus({ min_selections: 0, max_selections: 3 }, 2), 'Optional · 2/3')
 })

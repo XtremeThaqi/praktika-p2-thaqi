@@ -226,7 +226,6 @@ export function BranchStaffPage() {
     { label: 'Menu', to: `/manage/branches/${id}/menu` },
     { label: 'Staff', to: `/manage/branches/${id}/staff`, active: true },
     { label: 'Reports', to: `/manage/branches/${id}/reports` },
-    { label: 'Account', to: '/account' },
   ]
 
   return <main className="sofra-container flex-1 py-8 sm:py-12">

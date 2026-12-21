@@ -45,17 +45,19 @@ class PublicMenuController extends Controller
         $filters = array_map(fn ($value) => is_string($value) ? trim($value) : $value, $filters);
         $schedule = app(OpeningSchedule::class);
         $now = now();
+        // Opening hours are evaluated in PHP (per-branch timezone, overnight shifts),
+        // so the open branches are found first. They filter the page with open_now
+        // (a plain whereIn, so pagination totals stay exact) and always sort first.
+        $openIds = $this->filteredBranches([])
+            ->select('branches.id', 'branches.timezone')
+            ->with('openingHours')
+            ->get()
+            ->filter(fn (Branch $branch) => $schedule->isOpenAt($branch->openingHours, $branch->timezone, $now) === true)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
         if ($request->boolean('open_now')) {
-            // Opening hours are evaluated in PHP (per-branch timezone, overnight shifts),
-            // so the open branches are found first and the page is a plain whereIn:
-            // pagination totals stay exact.
-            $filters['open_ids'] = $this->filteredBranches([])
-                ->select('branches.id', 'branches.timezone')
-                ->with('openingHours')
-                ->get()
-                ->filter(fn (Branch $branch) => $schedule->isOpenAt($branch->openingHours, $branch->timezone, $now) === true)
-                ->pluck('id')
-                ->all();
+            $filters['open_ids'] = $openIds;
         }
 
         $query = $this->filteredBranches($filters)
@@ -80,6 +82,10 @@ class PublicMenuController extends Controller
                 ->orderBy('products.id')
                 ->limit(1)]);
 
+        if ($openIds !== []) {
+            // Whole numbers from the database, so they are safe to inline.
+            $query->orderByRaw('CASE WHEN branches.id IN ('.implode(',', $openIds).') THEN 0 ELSE 1 END');
+        }
         if (($filters['sort'] ?? 'name') === 'dishes') {
             $query->orderByDesc('available_products_count');
         }
@@ -90,7 +96,7 @@ class PublicMenuController extends Controller
             ->orderBy('branches.id')
             ->paginate($filters['per_page'] ?? 12);
 
-        $extra = $request->boolean('featured') ? ['featured' => $this->featuredDishes($page->getCollection())] : [];
+        $extra = $request->boolean('featured') ? ['featured' => $this->featuredDishes($page->getCollection(), $openIds)] : [];
 
         return response()->json([
             ...$extra,
@@ -321,7 +327,13 @@ class PublicMenuController extends Controller
     }
 
     // One dish from each of the first four branches, with a photo when it has one; dishes with a photo come first.
-    private function featuredDishes(Collection $branches): array
+    /**
+     * One dish from each of the first four branches. Open restaurants come first,
+     * so the home page's big dish can be ordered now; then dishes with a photo.
+     *
+     * @param  list<int>  $openIds
+     */
+    private function featuredDishes(Collection $branches, array $openIds = []): array
     {
         $branches = $branches->take(4);
         $dishes = $this->availableProducts(Product::query())
@@ -336,8 +348,7 @@ class PublicMenuController extends Controller
             ->get()
             ->groupBy('branch_id');
 
-        $withPhoto = [];
-        $withoutPhoto = [];
+        $ranked = [[], [], [], []];
         foreach ($branches as $branch) {
             $menu = $dishes->get($branch->id);
             if ($menu === null) {
@@ -354,14 +365,10 @@ class PublicMenuController extends Controller
                     'image_url' => filled($dish->image_path) ? Storage::disk('public')->url($dish->image_path) : null,
                 ],
             ];
-            if (filled($dish->image_path)) {
-                $withPhoto[] = $entry;
-            } else {
-                $withoutPhoto[] = $entry;
-            }
+            $ranked[(in_array($branch->id, $openIds, true) ? 0 : 2) + (filled($dish->image_path) ? 0 : 1)][] = $entry;
         }
 
-        return [...$withPhoto, ...$withoutPhoto];
+        return array_merge(...$ranked);
     }
 
     private function availableProducts(Builder $query): Builder

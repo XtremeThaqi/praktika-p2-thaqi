@@ -20,14 +20,12 @@ import {
   dateInTimeZone,
   extraFieldMessages,
   formatPickupSlot,
-  groupSlotsByPartOfDay,
-  partOfDayLabels,
+  slotsToShow,
   toCheckoutFailure,
   type CheckoutBlocker,
   type CheckoutRecovery,
   type CheckoutSlot,
   type IdempotencyKeyStore,
-  type PartOfDay,
   type PickupMode,
 } from '../lib/checkout'
 import { euro, publicMenu, type PublicMenu, type PublicProduct } from '../lib/public-menu'
@@ -217,7 +215,7 @@ export function CartPage() {
   const [slotsError, setSlotsError] = useState('')
   const [slotsAttempt, setSlotsAttempt] = useState(0)
   const [selectedSlotStart, setSelectedSlotStart] = useState('')
-  const [slotPart, setSlotPart] = useState<PartOfDay | null>(null)
+  const [allSlots, setAllSlots] = useState(false)
   // Re-read every half minute, so "Closed now" and today's date follow the clock while the page is open.
   const [now, setNow] = useState(() => new Date())
   const [submitting, setSubmitting] = useState(false)
@@ -309,7 +307,7 @@ export function CartPage() {
     return () => controller.abort()
   }, [pickupMode, branchId, scheduledDate, slotsAttempt, dayProblem])
 
-  useEffect(() => { setSelectedSlotStart(''); setSlotPart(null) }, [pickupMode, scheduledDate])
+  useEffect(() => { setSelectedSlotStart(''); setAllSlots(false) }, [pickupMode, scheduledDate])
   useEffect(() => {
     if (!selectedSlotStart) return
     if (!slots.some((slot) => slot.starts_at === selectedSlotStart && slot.available)) setSelectedSlotStart('')
@@ -346,11 +344,7 @@ export function CartPage() {
   const selectedSlot = selectedSlotStart ? slots.find((slot) => slot.starts_at === selectedSlotStart) ?? null : null
   const scheduledReady = pickupMode === 'asap' ? asapOpen : Boolean(selectedSlot?.available && selectedSlot.remaining > 0)
   const canSubmit = Boolean(user && !authLoading && reviewed && scheduledReady && !submitting && !checking && !quoteError)
-  const slotGroups = timezone ? groupSlotsByPartOfDay(slots, timezone) : []
-  const selectedPart = selectedSlot ? slotGroups.find((group) => group.slots.includes(selectedSlot))?.part : undefined
-  const activePart = slotGroups.some((group) => group.part === slotPart)
-    ? slotPart
-    : selectedPart ?? slotGroups.find((group) => group.available > 0)?.part ?? slotGroups[0]?.part ?? null
+  const offered = slotsToShow(slots, selectedSlotStart, allSlots)
   const needsSignIn = !authLoading && !user
   const acknowledge = () => { if (!quote?.valid) return; cart.acknowledgePrices(Object.fromEntries(quote.lines.filter((line) => line.unit_price_cents !== null).map((line) => [line.id, line.unit_price_cents as number]))) }
 
@@ -604,33 +598,18 @@ export function CartPage() {
                 <button type="button" onClick={() => setSlotsAttempt((value) => value + 1)} className={buttonStyles({ variant: 'secondary', size: 'sm' })}>Try again</button>
                 {asapOpen && <button type="button" onClick={switchToAsap} className={buttonStyles({ variant: 'text', size: 'sm' })}>Pick up as soon as possible</button>}
               </>}>{slotsError}</CartNotice>}
-              {!slotsLoading && !slotsError && !dayProblem && timezone && slots.length === 0 && <p className="text-sm text-sofra-muted">No pickup times are left on this day. Try another day.</p>}
-              {timezone && slots.length > 0 && <fieldset>
+              {!slotsLoading && !slotsError && !dayProblem && timezone && offered.shown.length === 0 && <p className="text-sm text-sofra-muted">No pickup times are left on this day. Try another day.</p>}
+              {timezone && offered.shown.length > 0 && <fieldset>
                 <legend id="available-times" tabIndex={-1} className="text-sm font-semibold text-sofra-ink outline-none">Available times</legend>
-                {/* Desktop: one part of the day at a time, so the summary stays short. Mobile keeps the full list. */}
-                {slotGroups.length > 1 && <div role="group" aria-label="Part of the day" className="mt-2 hidden gap-1 rounded-sofra border border-sofra-line bg-sofra-field p-1 lg:flex">
-                  {slotGroups.map((group) => {
-                    const active = group.part === activePart
-                    return <button key={group.part} type="button" aria-pressed={active} onClick={() => setSlotPart(group.part)}
-                      className={`min-h-11 flex-1 rounded-sofra-sm px-2 py-1 text-sm font-semibold leading-tight transition-colors duration-200 ${active ? 'bg-sofra-teal text-sofra-on-teal' : 'text-sofra-teal hover:bg-sofra-teal-soft'}`}>
-                      {partOfDayLabels[group.part]}
-                      <span className={`block text-xs font-normal ${active ? 'text-sofra-on-teal-muted' : 'text-sofra-muted'}`}>{group.available} free</span>
-                    </button>
-                  })}
-                </div>}
-                <div className="mt-2 grid grid-cols-2 gap-2 lg:max-h-40 lg:grid-cols-3 lg:overflow-y-auto lg:p-0.5">
-                  {slots.map((slot) => {
-                    const label = formatPickupSlot(slot.starts_at, slot.ends_at, timezone)
-                    const otherPart = activePart !== null && !slotGroups.find((group) => group.part === activePart)?.slots.includes(slot)
-                    return <label key={slot.starts_at} className={`${choiceCard} items-center p-2.5 lg:justify-center lg:px-1 lg:py-2 ${otherPart ? 'lg:hidden' : ''}`}>
-                      <input type="radio" name="pickup-slot" value={slot.starts_at} checked={selectedSlotStart === slot.starts_at} disabled={!slot.available || submitting} onChange={() => setSelectedSlotStart(slot.starts_at)} className="sr-only" />
-                      <ChoiceDot className="lg:hidden" />
-                      <span className={`text-sm tabular-nums ${slot.available ? 'text-sofra-ink' : 'text-sofra-muted line-through'}`}>{label}</span>
-                      {!slot.available && <span className="ml-auto text-xs text-sofra-muted lg:sr-only">Full</span>}
-                    </label>
-                  })}
+                {/* On desktop the summary is sticky, so a long list scrolls inside it. */}
+                <div className={`mt-2 grid grid-cols-2 gap-2 lg:grid-cols-3 ${allSlots ? 'lg:max-h-60 lg:overflow-y-auto lg:p-0.5' : ''}`}>
+                  {offered.shown.map((slot) => <label key={slot.starts_at} className={`${choiceCard} items-center p-2.5 lg:justify-center lg:px-1 lg:py-2`}>
+                    <input type="radio" name="pickup-slot" value={slot.starts_at} checked={selectedSlotStart === slot.starts_at} disabled={submitting} onChange={() => setSelectedSlotStart(slot.starts_at)} className="sr-only" />
+                    <ChoiceDot className="lg:hidden" />
+                    <span className="text-sm tabular-nums text-sofra-ink">{formatPickupSlot(slot.starts_at, slot.ends_at, timezone)}</span>
+                  </label>)}
                 </div>
-                {selectedSlot && <p className="mt-2 hidden text-sm text-sofra-muted lg:block">Pickup at <span className="font-semibold tabular-nums text-sofra-ink">{formatPickupSlot(selectedSlot.starts_at, selectedSlot.ends_at, timezone)}</span></p>}
+                {offered.more > 0 && <button type="button" onClick={() => setAllSlots(true)} className={buttonStyles({ variant: 'text', size: 'sm', className: 'mt-1 px-0' })}>More times ({offered.more})</button>}
               </fieldset>}
             </div>}
 
