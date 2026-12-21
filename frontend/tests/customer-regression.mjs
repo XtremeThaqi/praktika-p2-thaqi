@@ -442,14 +442,14 @@ async function runPaymentMatrix() {
       name: 'cancelled/paid',
       fixture: orderFixture({ status: 'cancelled', payment: { status: 'paid' }, status_history: history(['pending', 'accepted', 'ready', 'cancelled']) }),
       status: 'Cancelled',
-      payment: 'Payment was recorded before cancellation. Contact the branch about your payment.',
-      banner: 'Payment was recorded before cancellation. Contact the branch about your payment.',
+      payment: 'Paid before it was cancelled. Contact the restaurant about a refund.',
+      banner: 'Paid before it was cancelled. Contact the restaurant about a refund.',
     },
     {
       name: 'pending/unpaid',
       fixture: orderFixture({ status: 'pending', payment: { status: 'unpaid' } }),
       status: 'Placed',
-      payment: 'Pay at pickup.',
+      payment: 'Not paid. Pay at the counter.',
       banner: null,
     },
     {
@@ -468,7 +468,7 @@ async function runPaymentMatrix() {
     if (testCase.banner) {
       check(`payment ${testCase.name}: banner`, state.statusText.includes(testCase.banner), state.statusText.slice(0, 160))
     }
-    const contradiction = state.statusText.includes('No payment was collected.') && (state.payment === 'Pay at pickup.' || state.payment === 'Paid.')
+    const contradiction = state.statusText.includes('No payment was collected.') && (state.payment === 'Not paid. Pay at the counter.' || state.payment === 'Paid.')
     check(`payment ${testCase.name}: no contradiction`, !contradiction, `${state.statusText.slice(0, 120)} | ${state.payment}`)
     results[`payment_${testCase.name}`] = state
   }
@@ -747,7 +747,7 @@ async function runSoldOut() {
     check(`sold-out card fits the screen at ${width}px`, state.fits, JSON.stringify(state))
   }
   await page.locator('#menu-product-102').click({ force: true })
-  check('clicking a sold-out dish opens no dialog', (await page.locator('[role="dialog"]').count()) === 0)
+  check('clicking a sold-out dish opens no dialog', (await page.locator('dialog[open]').count()) === 0)
   menuSoldOut = false
   await page.setViewportSize({ width: 1280, height: 900 })
 }
@@ -817,10 +817,11 @@ async function runAdminCategories() {
   await addForm.getByRole('button', { name: 'Add type' }).click()
   check('a duplicate name is caught before sending', (await addForm.getByText('Another type already has this name.').count()) === 1 && !categoryRequests.some((entry) => entry.method === 'POST'))
   await addForm.getByRole('textbox', { name: /^Name/ }).fill('Ëmbëlsira & Kafe')
-  check('the web address name follows the name', (await addForm.getByRole('textbox', { name: /^Web address name/ }).inputValue()) === 'embelsira-kafe')
   await addForm.getByRole('button', { name: 'Add type' }).click()
   await page.getByText('Ëmbëlsira & Kafe added.').waitFor({ timeout: 10000 })
   const posted = categoryRequests.find((entry) => entry.method === 'POST')?.body
+  // The form has no web address field: the name typed above decides it.
+  check('the web address name follows the name', posted?.slug === 'embelsira-kafe', JSON.stringify(posted))
   check('adding a type sends only name, slug and description', JSON.stringify(posted) === JSON.stringify({ name: 'Ëmbëlsira & Kafe', slug: 'embelsira-kafe', description: null }), JSON.stringify(posted))
   await page.locator('main li', { hasText: 'Bakery' }).getByRole('button', { name: 'Deactivate' }).click()
   const dialog = page.getByRole('dialog')
