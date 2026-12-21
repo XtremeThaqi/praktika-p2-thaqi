@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { ApiError, customerOrders, staffBranches, type CustomerOrderDetail, type StaffBranch } from '../lib/api'
 import { accountSummary, customerStatusLabel, pickupInstructionsFor, formatCustomerDateTime, formatCustomerTimeOrDate, groupCustomerOrders, itemsSummary, orderCardTitle, ORDER_STEPS, orderStepIndex, pickupChoiceLabel, staffRoleLabel } from '../lib/customer-display'
@@ -143,6 +143,7 @@ export function AccountPage() {
   const [showAllPast, setShowAllPast] = useState(false)
   const staff = Boolean(user?.is_platform_admin || user?.memberships.length)
   const orderGroups = groupCustomerOrders(orders)
+  const { hash } = useLocation()
 
   useEffect(() => {
     if (!staff) return
@@ -170,6 +171,14 @@ export function AccountPage() {
     })
     return () => { active = false }
   }, [sessionExpired, ordersAttempt])
+
+  // A link to #orders or #branches arrives before this page and its orders have
+  // loaded, so ScrollRestoration finds nothing to scroll to. Follow the hash once
+  // the orders, which sit above #branches, are in place.
+  useEffect(() => {
+    if (ordersStatus === 'loading' || !hash) return
+    document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
+  }, [ordersStatus, hash])
 
   function retryBranches() {
     setStatus('loading')

@@ -64,7 +64,8 @@
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
-    scroll-behavior: smooth;
+    /* No smooth scroll-behavior: it would also animate React Router's reset to
+       the top of a new page. Scripts that want smooth scrolling ask for it. */
     /* Keeps the scrollbar's space when a dialog locks scrolling, so the page doesn't shift sideways. */
     scrollbar-gutter: stable;
   }
@@ -258,10 +259,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
   *,
   *::before,
   *::after {
